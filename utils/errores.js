@@ -35,7 +35,7 @@ function manejarErrores(enProduccion) {
       // RAISE EXCEPTION de nuestras funciones SQL: el mensaje ya está escrito para la persona
       estado = 422; mensaje = err.message;
     } else if (err && err.code === 'LIMIT_FILE_SIZE') {
-      estado = 413; mensaje = 'La imagen pesa más de 4 MB.';
+      estado = 413; mensaje = 'La imagen debe pesar menos de 3 MB.';
     } else if (err && err.name === 'MulterError') {
       estado = 422; mensaje = 'No se pudo leer el archivo enviado.';
     } else if (traducirErrorDB(err)) {

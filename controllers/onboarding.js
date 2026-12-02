@@ -103,7 +103,7 @@ const logo = paso(3, async (req, res, negocio) => {
     throw new V.ErrorValidacion(`El logo mide ${dim.ancho} x ${dim.alto} píxeles. Necesita al menos ${LOGO_MINIMO} x ${LOGO_MINIMO} para verse bien en pantalla y en las facturas.`);
   }
   const anterior = (await Negocio.obtenerCrudo()).logo_url || null;
-  const url = await Storage.subirImagen(req.file.buffer, dim.tipo === 'png' ? 'image/png' : 'image/jpeg');
+  const url = await Storage.subirImagen(req.file, { tipos: ['image/png', 'image/jpeg'] });   // valida tipo, peso y contenido
   await Negocio.guardarLogo(url);
   if (anterior && anterior !== url && anterior !== Negocio.LOGO_GENERICO) await Storage.eliminarImagen(anterior);
   await anotar(req, 'Asistente inicial: subió el logo del negocio');

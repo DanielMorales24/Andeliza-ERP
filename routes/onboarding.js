@@ -2,12 +2,14 @@
 const express = require('express');
 const multer = require('multer');
 const { requireAuth } = require('../middlewares/auth');
+const { TAMANO_MAXIMO } = require('../services/storageService');
 const C = require('../controllers/onboarding');
 
-const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
+// storageService.validarImagen revisa después el tipo exacto, el peso (< 3 MB) y el contenido real
+const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: TAMANO_MAXIMO, files: 1 } });
 // Si el archivo es demasiado grande, el paso lo explica en pantalla en lugar de responder con un error genérico
 const subirLogo = (req, res, next) => subida.single('logo')(req, res, (err) => {
-  if (err) req.errorSubida = err.code === 'LIMIT_FILE_SIZE' ? 'El logo no puede pesar más de 3 MB.' : 'No se pudo leer el archivo. Intenta con otro.';
+  if (err) req.errorSubida = err.code === 'LIMIT_FILE_SIZE' ? 'El logo debe pesar menos de 3 MB.' : 'No se pudo leer el archivo. Intenta con otro.';
   next();
 });
 

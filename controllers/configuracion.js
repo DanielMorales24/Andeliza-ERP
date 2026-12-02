@@ -63,8 +63,8 @@ const guardarNegocio = aprobar(async (req, res) => {
   let logoUrl = anterior;
 
   if (req.file) {
-    if (req.file.size > 3 * 1024 * 1024) throw new V.ErrorValidacion('El logo no puede pesar más de 3 MB.');
-    logoUrl = await Storage.subirImagen(req.file.buffer, req.file.mimetype);
+    // El logo se imprime en el PDF, que solo lee PNG y JPG. storageService valida tipo, peso (< 3 MB) y contenido.
+    logoUrl = await Storage.subirImagen(req.file, { tipos: ['image/png', 'image/jpeg'] });
   } else if (V.booleano(req.body.quitar_logo)) {
     logoUrl = null;
   }

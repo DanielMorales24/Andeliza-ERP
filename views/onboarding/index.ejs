@@ -76,7 +76,7 @@
 
     <% } else if (paso === 3) { %>
       <h1 class="font-titulo text-2xl font-semibold">Logo del negocio</h1>
-      <p class="mt-1 text-sm text-gray-600">Imagen PNG o JPG de al menos <%= logoMinimo %> × <%= logoMinimo %> píxeles y hasta 3 MB. Se muestra en el sistema y se imprime en tus documentos.</p>
+      <p class="mt-1 text-sm text-gray-600">Imagen PNG o JPG de al menos <%= logoMinimo %> × <%= logoMinimo %> píxeles y de menos de 3 MB. Se muestra en el sistema y se imprime en tus documentos.</p>
       <form method="post" action="/onboarding/3" enctype="multipart/form-data" x-data="onbLogo" data-minimo="<%= logoMinimo %>" data-actual="<%= negocio.logoPropio ? negocio.logoUrl : '' %>" class="mt-5">
         <div class="flex flex-col items-center gap-5 sm:flex-row">
           <div class="flex h-40 w-40 flex-none items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-borde bg-fondo" data-vista-logo>

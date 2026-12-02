@@ -2,15 +2,17 @@ const express = require('express');
 const multer = require('multer');
 const { requireAuth, requirePermiso, requireFuncionalidad } = require('../middlewares/auth');
 const { ErrorValidacion } = require('../utils/validar');
+const { TIPOS_PERMITIDOS, TAMANO_MAXIMO } = require('../services/storageService');
 const controlador = require('../controllers/inventario');
 
-// La imagen llega en memoria y se sube a Supabase Storage. Vercel limita el cuerpo
-// de la petición a unos 4.5 MB; la interfaz ya la reduce antes de enviarla.
+// La imagen llega en memoria y se sube a Supabase Storage. La interfaz ya la reduce a 1200 px antes de enviarla.
+// multer corta lo que pase de 3 MB y descarta lo que no se declare como imagen; storageService.validarImagen
+// revisa después el tipo exacto, el peso y el contenido real antes de subirla.
 const subida = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
+  limits: { fileSize: TAMANO_MAXIMO, files: 1 },
   fileFilter: (req, file, cb) => {
-    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) return cb(null, true);
+    if (TIPOS_PERMITIDOS.includes(file.mimetype)) return cb(null, true);
     cb(new ErrorValidacion('La imagen debe ser JPG, PNG o WebP.'));
   },
 });

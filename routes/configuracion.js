@@ -9,12 +9,14 @@ const express = require('express');
 const multer = require('multer');
 const { requireAuth, requirePermiso } = require('../middlewares/auth');
 const { ErrorValidacion } = require('../utils/validar');
+const { TAMANO_MAXIMO } = require('../services/storageService');
 const C = require('../controllers/configuracion');
 
 // El logo llega en memoria y se sube a Supabase Storage. El PDF solo admite PNG y JPEG.
+// storageService.validarImagen revisa después el tipo exacto, el peso (< 3 MB) y el contenido real.
 const subidaLogo = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
+  limits: { fileSize: TAMANO_MAXIMO, files: 1 },
   fileFilter: (req, file, cb) => {
     if (['image/jpeg', 'image/png'].includes(file.mimetype)) return cb(null, true);
     cb(new ErrorValidacion('El logo debe ser PNG o JPG (el PDF no admite otros formatos).'));

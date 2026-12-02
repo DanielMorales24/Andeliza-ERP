@@ -13,13 +13,17 @@ const CFG = {
   },
 };
 
+// Object.hasOwn y no CFG[tipo]: así "constructor", "toString" u otra propiedad heredada no cuenta como un tipo
+// válido. El nombre de la tabla y de la columna que se arma en el SQL sale SIEMPRE de esta lista fija.
 function config(tipo) {
-  if (!CFG[tipo]) throw new ErrorValidacion('Tipo de cartera no válido.');
+  if (!Object.hasOwn(CFG, tipo)) throw new ErrorValidacion('Tipo de cartera no válido.');
   return CFG[tipo];
 }
 
 function origenValido(tipo, origen) {
-  if (!config(tipo).columnas[origen]) throw new ErrorValidacion('El tipo de documento no es válido.');
+  if (typeof origen !== 'string' || !Object.hasOwn(config(tipo).columnas, origen)) {
+    throw new ErrorValidacion('El tipo de documento no es válido.');
+  }
 }
 
 // Todo lo pendiente, lo más vencido primero (los pendientes son pocos: se filtran en pantalla)
