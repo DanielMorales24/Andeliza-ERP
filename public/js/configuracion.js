@@ -44,7 +44,7 @@ document.addEventListener('alpine:init', function () {
         this.errN = '';
         if (!a) return;
         if (['image/png', 'image/jpeg'].indexOf(a.type) === -1) { this.errN = 'El logo debe ser PNG o JPG.'; ev.target.value = ''; return; }
-        if (a.size > 3 * 1024 * 1024) { this.errN = 'El logo no puede pesar más de 3 MB.'; ev.target.value = ''; return; }
+        if (a.size >= 3000000) { this.errN = 'El logo debe pesar menos de 3 MB.'; ev.target.value = ''; return; }
         this.logoArchivo = a;
         this.quitarLogo = false;
         this.logoVista = URL.createObjectURL(a);

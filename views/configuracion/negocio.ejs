@@ -21,7 +21,7 @@
           <input id="logo" type="file" accept="image/png,image/jpeg" class="sr-only" @change="elegirLogo($event)">
         </label>
         <button type="button" class="btn-texto ml-2" x-show="logoVista && (n.logoPropio || logoArchivo)" @click="quitarLogoActual()">Quitar</button>
-        <p class="mt-1 text-xs text-gray-500">PNG o JPG, hasta 3 MB.</p>
+        <p class="mt-1 text-xs text-gray-500">PNG o JPG, de menos de 3 MB.</p>
       </div>
     </div>
 

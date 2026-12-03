@@ -1,6 +1,6 @@
 # Integración continua de Andeliza ERP: en cada push y en cada Pull Request hacia main se instalan las
-# dependencias, se levanta un PostgreSQL 15 desechable, se aplican las migraciones 01 → 09 y se corren
-# las pruebas unitarias, de integración y de extremo a extremo (E2E).
+# dependencias, se levanta un PostgreSQL 15 desechable, se aplican las migraciones 01 → 09, functions.sql y
+# seguridad.sql, y se corren las pruebas unitarias, de integración y de extremo a extremo (E2E).
 #
 # La base es SIEMPRE la del contenedor de este job (localhost, nombre andeliza_test): no hay secretos ni
 # URL de Supabase en este archivo, y tests/soporte/guardas.js detiene las pruebas si la URL no es local.
@@ -67,13 +67,18 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Semana 8: falla si una dependencia que llega a producción tiene una vulnerabilidad alta o crítica.
+      # Las de desarrollo (Jest, Playwright) no se publican en Vercel; su reporte completo se ve con npm audit.
+      - name: Revisar vulnerabilidades de las dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Revisar la sintaxis de todos los archivos JavaScript
         run: git ls-files '*.js' | xargs -n 1 node --check
 
       - name: Comprobar que la base es local y de pruebas
         run: node -e "console.log('Base de pruebas:', require('./tests/soporte/guardas').validarBaseDePruebas(process.env.DATABASE_URL))"
 
-      - name: Aplicar las migraciones 01 → 09 y functions.sql
+      - name: Aplicar las migraciones 01 → 09, functions.sql y seguridad.sql
         env:
           PGOPTIONS: -c client_min_messages=warning   # sin los avisos de "ya existe, se omite"
         run: |
@@ -83,6 +88,8 @@ jobs:
           done
           echo "▶ db/functions.sql"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/functions.sql
+          echo "▶ db/seguridad.sql"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/seguridad.sql
           psql "$DATABASE_URL" -At -c "SELECT 'Tablas y vistas: ' || COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"
 
       - name: Pruebas unitarias y de integración

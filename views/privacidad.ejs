@@ -1,0 +1,141 @@
+<%
+  // Política de privacidad (Semana 8). Pública: se ve con sesión o sin ella.
+  // El responsable es el negocio de esta instancia; sus datos de contacto salen de Configuración → Negocio.
+  const n = negocioActual;
+  const ACTUALIZADA = '30 de noviembre de 2026';
+  const contacto = [
+    n.correo ? { etiqueta: 'Correo', valor: n.correo, enlace: 'mailto:' + n.correo } : null,
+    n.telefono ? { etiqueta: 'Teléfono', valor: n.telefono } : null,
+    n.direccion ? { etiqueta: 'Dirección', valor: n.direccion } : null,
+  ].filter(Boolean);
+%>
+<div class="min-h-screen bg-fondo">
+  <header class="border-b border-borde bg-white">
+    <div class="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
+      <img src="<%= n.logoUrl %>" alt="" class="h-10 w-10 flex-none rounded object-contain" onerror="this.remove()">
+      <p class="min-w-0 flex-1 truncate font-titulo text-xl font-semibold"><%= n.nombre %></p>
+      <a href="<%= conSesion ? '/' : '/login' %>" class="btn btn-secundario">
+        <%= conSesion ? 'Volver al sistema' : 'Volver a iniciar sesión' %>
+      </a>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-3xl px-5 py-10">
+    <article class="text-[0.97rem] leading-relaxed text-gray-700">
+      <h1 class="font-titulo text-4xl font-semibold text-tinta">Política de Privacidad</h1>
+      <p class="mt-2 text-sm text-gray-500">Última actualización: <%= ACTUALIZADA %></p>
+
+      <p class="mt-6">
+        Esta política explica qué datos personales se registran en el sistema de gestión de
+        <strong class="text-tinta"><%= n.nombre %></strong>, para qué se usan, cómo se protegen y qué derechos tienen
+        las personas a quienes pertenecen. Se aplica a quienes trabajan en el negocio y usan el sistema, y a sus
+        clientes y proveedores.
+      </p>
+
+      <section class="mt-9" aria-labelledby="p-responsable">
+        <h2 id="p-responsable" class="font-titulo text-2xl font-semibold text-tinta">1. Responsable de los datos</h2>
+        <p class="mt-3">
+          El responsable de los datos es <strong class="text-tinta"><%= n.nombre %></strong><%= n.rtn ? ', RTN ' + n.rtn : '' %>.
+          El sistema es la herramienta con la que el negocio registra sus operaciones; el negocio decide qué datos se
+          registran y quién puede consultarlos.
+        </p>
+        <% if (contacto.length) { %>
+          <dl class="mt-4 grid gap-x-6 gap-y-2 rounded-lg border border-borde bg-white px-5 py-4 text-sm sm:grid-cols-[auto_1fr]">
+            <% contacto.forEach((c) => { %>
+              <dt class="font-medium text-tinta"><%= c.etiqueta %></dt>
+              <dd class="break-words"><% if (c.enlace) { %><a href="<%= c.enlace %>" class="text-primario underline-offset-2 hover:underline"><%= c.valor %></a><% } else { %><%= c.valor %><% } %></dd>
+            <% }) %>
+          </dl>
+        <% } %>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-datos">
+        <h2 id="p-datos" class="font-titulo text-2xl font-semibold text-tinta">2. Datos que se registran</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li><strong class="text-tinta">Personal del negocio que usa el sistema:</strong> nombre, nombre de usuario, rol y contraseña. La contraseña se guarda cifrada de forma irreversible: nadie, ni siquiera el administrador, puede leerla.</li>
+          <li><strong class="text-tinta">Clientes:</strong> nombre, RTN, teléfono, correo electrónico y dirección, cuando se proporcionan, junto con sus compras, facturas, créditos y abonos.</li>
+          <li><strong class="text-tinta">Proveedores:</strong> nombre, RTN y datos de contacto, junto con las compras y los pagos realizados.</li>
+          <li><strong class="text-tinta">Registro de actividad:</strong> qué acción se realizó, quién la realizó, la fecha y la hora, y la dirección IP desde donde se hizo; por ejemplo, un inicio de sesión, una venta o la anulación de una factura.</li>
+        </ul>
+        <p class="mt-3">El sistema no registra datos de tarjetas de crédito o débito: cuando una venta se paga con tarjeta, solo se anota el método de pago.</p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-fines">
+        <h2 id="p-fines" class="font-titulo text-2xl font-semibold text-tinta">3. Para qué se usan</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>Registrar ventas y emitir facturas y comprobantes.</li>
+          <li>Cumplir las obligaciones tributarias y contables del negocio.</li>
+          <li>Administrar créditos, cobros, compras y pagos.</li>
+          <li>Proteger el sistema: controlar quién entra, qué puede hacer cada persona y dejar constancia de las operaciones importantes.</li>
+        </ul>
+        <p class="mt-3">Los datos no se venden, no se ceden a terceros con fines comerciales y no se usan para publicidad.</p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-terceros">
+        <h2 id="p-terceros" class="font-titulo text-2xl font-semibold text-tinta">4. Con quién se comparten</h2>
+        <p class="mt-3">
+          Para funcionar, el sistema se apoya en proveedores de infraestructura que guardan y procesan los datos por
+          cuenta del negocio: Supabase (base de datos y almacenamiento de imágenes) y Vercel (alojamiento de la
+          aplicación). Sus servidores pueden estar fuera de Honduras. Fuera de ellos, los datos solo se entregan a una
+          autoridad competente cuando la ley lo exige.
+        </p>
+        <p class="mt-3">
+          Las páginas cargan tipografías y bibliotecas desde servicios públicos (Google Fonts, jsDelivr y el servicio
+          de Tailwind CSS). Como ocurre al visitar cualquier sitio web, estos servicios pueden recibir la dirección IP
+          del navegador; no reciben ningún dato registrado en el sistema.
+        </p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-seguridad">
+        <h2 id="p-seguridad" class="font-titulo text-2xl font-semibold text-tinta">5. Cómo se protegen</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>Toda la comunicación con el sistema viaja cifrada por HTTPS.</li>
+          <li>Cada persona entra con su propio usuario y contraseña. Después de cinco intentos fallidos, la cuenta se bloquea durante quince minutos.</li>
+          <li>Cada rol solo puede ver y hacer lo que tiene permitido, y el servidor lo verifica en cada solicitud.</li>
+          <li>Las sesiones se cierran solas después de doce horas.</li>
+          <li>El registro de actividad no se puede modificar ni borrar.</li>
+          <li>Las imágenes que se suben se revisan antes de guardarse: solo se aceptan imágenes JPG, PNG o WebP de menos de 3 MB.</li>
+        </ul>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-cookies">
+        <h2 id="p-cookies" class="font-titulo text-2xl font-semibold text-tinta">6. Cookies</h2>
+        <p class="mt-3">
+          El sistema usa una sola cookie, necesaria para mantener la sesión abierta. Está firmada para que no se pueda
+          alterar, no es accesible desde el código de la página y no se usa para rastreo ni publicidad.
+        </p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-conservacion">
+        <h2 id="p-conservacion" class="font-titulo text-2xl font-semibold text-tinta">7. Cuánto tiempo se conservan</h2>
+        <p class="mt-3">
+          Las facturas, los registros contables y el registro de actividad se conservan durante el plazo que exige la
+          legislación tributaria y contable. Por esa razón, una factura anulada no se borra: queda marcada como anulada,
+          con su motivo. Los datos de contacto de un cliente o proveedor se pueden corregir en cualquier momento.
+        </p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-derechos">
+        <h2 id="p-derechos" class="font-titulo text-2xl font-semibold text-tinta">8. Derechos de las personas</h2>
+        <p class="mt-3">
+          Toda persona cuyos datos estén registrados puede solicitar al negocio que le informe qué datos suyos tiene,
+          que los corrija o actualice, y que deje de usarlos o los elimine cuando no exista una obligación legal de
+          conservarlos. Estos derechos se apoyan en la garantía de hábeas data que reconoce la Constitución de la
+          República de Honduras.
+        </p>
+        <p class="mt-3">
+          La solicitud se dirige a <strong class="text-tinta"><%= n.nombre %></strong><%= n.correo ? ' al correo ' : '' %><% if (n.correo) { %><a href="mailto:<%= n.correo %>" class="text-primario underline-offset-2 hover:underline"><%= n.correo %></a><% } %><%= n.correo ? '' : ' por los medios de contacto del negocio' %>.
+          El negocio responderá en un plazo razonable y podrá pedir que la persona se identifique antes de entregar o
+          cambiar sus datos.
+        </p>
+      </section>
+
+      <section class="mt-9" aria-labelledby="p-cambios">
+        <h2 id="p-cambios" class="font-titulo text-2xl font-semibold text-tinta">9. Cambios a esta política</h2>
+        <p class="mt-3">
+          Si esta política cambia, la nueva versión se publicará en esta misma página con su fecha de actualización.
+        </p>
+      </section>
+    </article>
+  </main>
+</div>

@@ -6,6 +6,8 @@
 %>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<%# Token de propiedad de la aplicación (Semana 8): lo busca el revisor en cualquier página. No cambiarlo. %>
+<meta name="verification" content="LEARN-CAP-0F81B0C6">
 <title><%= titulo ? titulo + ' | ' : '' %><%= _nombreNegocio %></title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,5 +38,6 @@
 </script>
 <style>:root { --primario: <%= _marca.primario %>; --acento: <%= _marca.acento %>; --acento-fuerte: <%= _marca.acentoFuerte %>; --color-primario: <%= _marca.primario %>; --color-acento: <%= _marca.acento %>; --tinta: #1f2430; --borde: #dfe2e8; --fondo: #f4f5f7; }</style>
 <link rel="stylesheet" href="/css/app.css">
-<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<%# Versión exacta (Semana 8): con 3.x.x cada carga podía traer una versión nueva sin pasar por las pruebas. %>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
 <%- style %>

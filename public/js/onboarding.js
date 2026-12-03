@@ -35,7 +35,7 @@ document.addEventListener('alpine:init', function () {
         this.aviso = ''; this.medidas = '';
         if (!archivo) { this.archivoValido = false; return; }
         if (!/^image\/(png|jpeg)$/.test(archivo.type)) return this.rechazar(entrada, 'El logo debe ser una imagen PNG o JPG.');
-        if (archivo.size > 3 * 1024 * 1024) return this.rechazar(entrada, 'El logo no puede pesar más de 3 MB.');
+        if (archivo.size >= 3000000) return this.rechazar(entrada, 'El logo debe pesar menos de 3 MB.');
         const lector = new FileReader();
         lector.onload = () => {
           const imagen = new Image();

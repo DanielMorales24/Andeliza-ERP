@@ -14,7 +14,8 @@ function archivosDeInstalacion() {
     .filter((f) => /^\d{2}_.*\.sql$/.test(f))
     .sort()
     .map((f) => path.join(DB, 'migrations', f));
-  return [...migraciones, path.join(DB, 'functions.sql'), path.join(__dirname, '..', 'fixtures', 'datos-prueba.sql')];
+  // Igual que una instancia real: migraciones, functions.sql y seguridad.sql (Semana 8), y después los datos
+  return [...migraciones, path.join(DB, 'functions.sql'), path.join(DB, 'seguridad.sql'), path.join(__dirname, '..', 'fixtures', 'datos-prueba.sql')];
 }
 
 // Borra el esquema y lo vuelve a crear. Antes de borrar, la propia base confirma que es de pruebas.

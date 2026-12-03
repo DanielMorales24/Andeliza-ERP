@@ -182,7 +182,7 @@ async function guardar(req, res, next) {
 
     // Imagen: se sube al final de las validaciones para no dejar archivos huérfanos
     const quitar = V.booleano(b.quitar_imagen);
-    if (req.file) urlNueva = await Storage.subirImagen(req.file.buffer, req.file.mimetype);
+    if (req.file) urlNueva = await Storage.subirImagen(req.file);   // valida tipo, peso y contenido antes de subir
     const imagen = { cambiar: Boolean(req.file) || quitar, url: urlNueva };
 
     const resultado = await Productos.guardar(id, datos, variantes, componentes, imagen);

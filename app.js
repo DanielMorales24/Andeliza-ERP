@@ -21,6 +21,27 @@ if (enProduccion && !process.env.SESSION_SECRET) {
 const app = express();
 
 app.set('trust proxy', 1); // Vercel va detrás de un proxy (necesario para la cookie secure)
+app.disable('x-powered-by'); // no anunciar que el servidor es Express
+
+// Cabeceras de seguridad en TODAS las respuestas (Semana 8, docs/seguridad.md). Va antes de express.static
+// para que también las lleven los archivos de public/.
+//   X-Content-Type-Options    el navegador respeta el tipo declarado y no ejecuta como script lo que no lo es
+//   X-Frame-Options           ningún sitio puede mostrar la aplicación dentro de un marco (clickjacking); la app no usa marcos
+//   Content-Security-Policy   lo mismo para navegadores modernos (frame-ancestors) y sin <base>, <object> ni formularios
+//                             hacia otros dominios. No limita los scripts: Tailwind y Alpine llegan de un CDN (deuda declarada)
+//   Referrer-Policy           a otros sitios solo se envía el dominio, nunca la ruta (que puede llevar un número de factura)
+//   Permissions-Policy        la aplicación no usa cámara, micrófono, ubicación ni pagos del navegador
+//   Strict-Transport-Security solo cuando la petición llegó por HTTPS (Vercel): el navegador recuerda un año usar HTTPS
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
@@ -42,6 +63,13 @@ app.use(cookieSession({
   sameSite: 'lax',
   secure: enProduccion,
 }));
+
+// Con la sesión abierta, ninguna página se guarda en la caché del navegador: en una computadora compartida,
+// el botón «Atrás» después de salir no vuelve a mostrar ventas, clientes ni cuentas.
+app.use((req, res, next) => {
+  if (req.session && req.session.usuarioId) res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 // Disponible en todas las vistas
 app.locals.config = config;
@@ -85,6 +113,11 @@ app.get('/salud', async (req, res) => {
 
 // El negocio de esta instancia (nombre, logo, colores, catálogo activo) disponible en todas las vistas, con sesión o sin ella
 app.use(require('./middlewares/negocio'));
+
+// Política de privacidad (Semana 8): pública, sin sesión. Se enlaza desde la pantalla de acceso y desde el pie de página.
+app.get('/privacidad', (req, res) => {
+  res.render('privacidad', { layout: 'layouts/auth', titulo: 'Política de Privacidad', conSesion: Boolean(req.session && req.session.usuarioId) });
+});
 
 app.use('/', require('./routes/auth'));
 app.use('/onboarding', require('./routes/onboarding'));         // asistente de configuración inicial (Fase 6.5)
