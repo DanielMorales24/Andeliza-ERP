@@ -173,7 +173,7 @@ andeliza-erp/
 ├── utils/                Validación, formato regional, catálogo, colores, totales
 ├── views/                EJS: layouts, partials y una carpeta por módulo
 ├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/
-├── db/                   migrations/ 01 a 09, functions.sql, seeds y su README
+├── db/                   migrations/ 01 a 09, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
 ├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request

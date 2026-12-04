@@ -1,0 +1,17 @@
+# Prueba de mutaciones de la semana 8 (2026-11-30): se rompe a propósito cada protección y se corren sus pruebas
+
+Sin X-Content-Type-Options                    DETECTADA      8 pruebas fallaron
+X-Frame-Options permite marcos                DETECTADA      8 pruebas fallaron
+HSTS también por HTTP                         DETECTADA      1 pruebas fallaron
+Sin el token de propiedad                     DETECTADA      2 pruebas fallaron
+Sin enlace a la política en el acceso         DETECTADA      1 pruebas fallaron
+No revisa la firma del contenido              DETECTADA      7 pruebas fallaron
+Acepta exactamente 3000000 bytes              DETECTADA      3 pruebas fallaron
+Confía en el tamaño declarado                 DETECTADA      1 pruebas fallaron
+Valida después de contactar Supabase          DETECTADA      3 pruebas fallaron
+Tipos comparados sin exactitud (incluye)      DETECTADA      2 pruebas fallaron
+Sin hasOwn en cartera                         DETECTADA      1 pruebas fallaron
+seguridad.sql no activa RLS                   DETECTADA      5 pruebas fallaron
+seguridad.sql deja las vistas como definer    DETECTADA      1 pruebas fallaron
+seguridad.sql deja funciones para PUBLIC      DETECTADA      2 pruebas fallaron
+El esquema exportado incluye datos            DETECTADA      1 pruebas fallaron

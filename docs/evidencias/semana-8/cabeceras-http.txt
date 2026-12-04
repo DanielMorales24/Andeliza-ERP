@@ -1,0 +1,29 @@
+# Cabeceras de respuesta de la aplicación (servidor local de pruebas, 2026-11-30)
+
+$ curl -sI http://127.0.0.1:3100/login
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Content-Type: text/html; charset=utf-8
+Content-Length: 14668
+
+
+$ curl -sI -H "X-Forwarded-Proto: https" http://127.0.0.1:3100/login   (como llega desde Vercel)
+Strict-Transport-Security: max-age=31536000
+
+$ curl -sI http://127.0.0.1:3100/css/app.css
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+$ curl -s http://127.0.0.1:3100/login | grep -o "<meta name=\"verification\"[^>]*>"
+<meta name="verification" content="LEARN-CAP-0F81B0C6">
+
+$ curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3100/privacidad
+200

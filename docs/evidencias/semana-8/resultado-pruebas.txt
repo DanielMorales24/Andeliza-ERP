@@ -1,0 +1,242 @@
+# Corrida local del 2026-11-30 · Node v22.23.4 · PostgreSQL 16.15 · base andeliza_test (local, reconstruida en cada archivo)
+
+$ npm test -- --verbose
+> sistema-erp-base@0.1.0 test
+> jest --verbose
+PASS integracion tests/integration/seguridad.test.js
+  cabeceras de seguridad en todas las respuestas
+    ✓ la pantalla de acceso (/login) (11 ms)
+    ✓ la política de privacidad (/privacidad) (5 ms)
+    ✓ un archivo estático (/css/app.css) (7 ms)
+    ✓ la comprobación del despliegue (/salud) (3 ms)
+    ✓ una página que no existe (/no-existe) (4 ms)
+    ✓ una página protegida sin sesión (redirige al acceso) (/facturas) (5 ms)
+    ✓ también en las respuestas JSON con sesión y en los errores de permiso (61 ms)
+    ✓ HSTS solo cuando la petición llegó por HTTPS (en Vercel, detrás de su proxy) (9 ms)
+    ✓ con la sesión abierta, las páginas no se guardan en la caché del navegador (20 ms)
+  token de propiedad de la aplicación
+    ✓ está en la pantalla de acceso, que es lo primero que ve cualquiera (3 ms)
+    ✓ está en las páginas con sesión y en las públicas (12 ms)
+  política de privacidad
+    ✓ /privacidad es pública y nombra al negocio como responsable (5 ms)
+    ✓ la pantalla de acceso la enlaza (6 ms)
+    ✓ el pie de página de las pantallas con sesión la enlaza (6 ms)
+    ✓ con la sesión abierta ofrece volver al sistema (3 ms)
+  acceso roto: nadie descarga el comprobante de una venta ajena cambiando el número en la dirección
+    ✓ el vendedor (solo ve lo propio) recibe 404, sin confirmar que la venta existe (58 ms)
+    ✓ quien sí puede ver todas las facturas lo descarga, y el PDF también lleva las cabeceras (31 ms)
+  inyección: lo que escribe la persona viaja como dato, nunca como SQL
+    ✓ la búsqueda de facturas trata "' OR 1=1 --" como texto y no encuentra nada (11 ms)
+    ✓ la búsqueda de facturas trata "'; DROP TABLE ventas; --" como texto y no encuentra nada (8 ms)
+    ✓ la búsqueda de facturas trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto y no encuentra nada (7 ms)
+    ✓ el libro diario trata "' OR 1=1 --" como texto (9 ms)
+    ✓ el libro diario trata "'; DROP TABLE ventas; --" como texto (4 ms)
+    ✓ el libro diario trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto (3 ms)
+    ✓ un tipo de documento que no está en la lista fija se rechaza (antes "constructor" daba error 500) (18 ms)
+  subida del logo: validación estricta antes de llegar a Supabase
+    ✓ un SVG (puede llevar scripts) se rechaza por su tipo (10 ms)
+    ✓ un HTML con script disfrazado de PNG se rechaza por su contenido (8 ms)
+    ✓ un archivo de exactamente 3000000 bytes se rechaza (debe pesar menos de 3 MB) (14 ms)
+    ✓ un archivo más grande lo corta multer antes de leerlo completo (413) (14 ms)
+    ✓ un PNG válido pasa la validación y recién entonces se intenta usar el almacenamiento (5 ms)
+PASS integracion tests/integration/usuarios.test.js
+  ✓ una contraseña débil no se acepta al crear la cuenta (31 ms)
+  ✓ el administrador crea la cuenta con rol Vendedor y contraseña provisional, y queda en la auditoría (63 ms)
+  ✓ al entrar con la provisional, solo puede cambiarla: cualquier otra pantalla la devuelve al cambio (58 ms)
+  ✓ cambia la contraseña y desde entonces usa el sistema con los permisos de su rol (285 ms)
+  ✓ si el administrador la desactiva, su sesión abierta se cierra en la siguiente petición (60 ms)
+PASS integracion tests/integration/gastos.test.js
+  registrar un gasto
+    ✓ pagado en efectivo: Debe Gasto operativo / Haber Caja por el monto (13 ms)
+    ✓ pagado desde Bancos: el Haber va a Bancos (7 ms)
+    ✓ por pagar: Debe Gasto / Haber Cuentas por pagar, y aparece en Cuentas por pagar con su saldo (18 ms)
+    ✓ rechaza una categoría que no existe (422) y no registra nada (6 ms)
+    ✓ rechaza monto cero (422) y no registra nada (4 ms)
+    ✓ rechaza más de 2 decimales (422) y no registra nada (4 ms)
+    ✓ rechaza sin descripción (422) y no registra nada (3 ms)
+    ✓ rechaza pagado sin decir de qué cuenta sale (422) y no registra nada (4 ms)
+    ✓ un vencimiento anterior a la fecha del gasto se rechaza (5 ms)
+  pagar un gasto por pagar
+    ✓ un pago parcial desde Bancos: Debe Cuentas por pagar / Haber Bancos, y el saldo baja (11 ms)
+    ✓ pagar más que el saldo se rechaza (4 ms)
+    ✓ el resto desde Caja deja el gasto pagado y fuera de Cuentas por pagar (18 ms)
+    ✓ un gasto ya pagado no se puede volver a pagar (6 ms)
+    ✓ Cuentas por pagar queda en cero para este gasto: lo que se acreditó se debitó (1 ms)
+  anular un gasto
+    ✓ un gasto pagado se anula con la contrapartida exacta y sale de los totales (24 ms)
+    ✓ un gasto con pagos vigentes NO se anula; anulado el pago, sí, y Cuentas por pagar se compensa (43 ms)
+    ✓ un gasto anulado no se puede pagar ni anular otra vez (29 ms)
+  lo que ve la persona
+    ✓ la lista de gastos dice cuánto se ha pagado, el saldo y de qué cuenta salió (40 ms)
+    ✓ "Ver asiento contable" de un gasto muestra el gasto, sus pagos y sus anulaciones, y nada más (40 ms)
+    ✓ la pantalla de movimientos ofrece Pagar y Ver asiento a quien tiene permiso (20 ms)
+    ✓ al final de todo el flujo, cada partida y la balanza cuadran (1 ms)
+PASS integracion tests/integration/auditoria.test.js
+  la función registrar_auditoria
+    ✓ existe, devuelve el id y completa el nombre de quien actuó (8 ms)
+  inicio y cierre de sesión
+    ✓ un inicio de sesión correcto queda anotado con el usuario y la IP (55 ms)
+    ✓ una contraseña incorrecta queda anotada como login_fallido (56 ms)
+    ✓ un usuario que no existe también queda anotado, sin usuario asociado (56 ms)
+    ✓ cerrar sesión queda anotado (62 ms)
+  anulación de ventas
+    ✓ anular una factura anota quién, cuál, por cuánto, el motivo y el stock devuelto (75 ms)
+  cambios de configuración
+    ✓ actualizar los datos del negocio queda anotado (6 ms)
+    ✓ cambiar la paleta de colores queda anotado (6 ms)
+  la bitácora no se puede alterar
+    ✓ modificar una fila se rechaza en la base (8 ms)
+    ✓ borrar una fila se rechaza en la base (1 ms)
+PASS integracion tests/integration/anulacion.test.js
+  anular_venta: la contrapartida y el stock
+    ✓ la venta descontó lo vendido (control de la preparación)
+    ✓ el supervisor la anula y la respuesta dice que se revirtió la contabilidad (1 ms)
+    ✓ el stock vuelve exactamente a como estaba: producto, variante y cada componente del kit (1 ms)
+    ✓ la contrapartida es la partida original con el Debe y el Haber invertidos, línea por línea (2 ms)
+    ✓ la contrapartida queda ligada a la original y entre las dos cada cuenta suma cero (2 ms)
+    ✓ no se borra nada: la venta, su detalle y su partida siguen, marcadas y con el motivo (1 ms)
+    ✓ queda la constancia en la auditoría con el stock devuelto (1 ms)
+    ✓ no se puede anular dos veces ni se crea una segunda contrapartida (6 ms)
+  anular_venta: una factura con abonos vigentes se rechaza
+    ✓ por HTTP: responde 422 con el mensaje de anular primero los abonos (4 ms)
+    ✓ llamando a la base directamente: la función también la rechaza (3 ms)
+    ✓ el rechazo no cambia nada: ni la venta, ni el stock, ni la contabilidad (5 ms)
+    ✓ anulado el abono, la factura sí se anula, vuelve el stock y sale de Cuentas por cobrar (20 ms)
+  anular_venta: otras reglas
+    ✓ sin motivo, o con menos de 5 caracteres, no se anula (14 ms)
+    ✓ el número de una factura anulada no se reutiliza (23 ms)
+PASS integracion tests/integration/permisos.test.js
+  el vendedor no entra a Finanzas
+    ✓ GET /finanzas responde 403 (la página de "Sin permiso") (5 ms)
+    ✓ tampoco por las rutas de datos que usan las pantallas (JSON) (10 ms)
+    ✓ ni puede registrar un gasto (4 ms)
+  anular una factura es solo para administrador y supervisor
+    ✓ el vendedor recibe 403, aunque sea su propia venta, y la factura sigue vigente (4 ms)
+    ✓ el contador también recibe 403 (3 ms)
+    ✓ el supervisor sí puede (control: la ruta funciona para quien tiene el permiso) (8 ms)
+  sin sesión
+    ✓ una página protegida manda al inicio de sesión (2 ms)
+    ✓ una acción protegida no se ejecuta (1 ms)
+PASS integracion tests/integration/dinero-ventas.test.js
+  contabilizar_venta: a qué cuenta va el dinero
+    ✓ una venta en efectivo carga Caja por el total y no toca Bancos ni Cuentas por cobrar (18 ms)
+    ✓ una venta con tarjeta carga Bancos por el total y no toca Caja (6 ms)
+    ✓ una venta por transferencia también va a Bancos (6 ms)
+    ✓ una venta al crédito carga Cuentas por cobrar y no guarda método aunque el navegador mande uno (7 ms)
+    ✓ la partida completa: Ventas por el subtotal, Impuesto por pagar por el ISV y el costo contra Inventario (6 ms)
+    ✓ un cobro sin método (pantalla de la versión anterior) se toma como efectivo (6 ms)
+    ✓ un método que no existe o que el negocio no activó se rechaza y no crea la venta (5 ms)
+    ✓ la base rechaza un método desconocido aunque alguien llame a la función sin pasar por la aplicación (5 ms)
+    ✓ después de todas las ventas, cada partida y la balanza cuadran (1 ms)
+  cobrar desde Facturas una venta al crédito
+    ✓ "Marcar pagada" con transferencia registra el abono en Bancos y baja Cuentas por cobrar (14 ms)
+PASS integracion tests/integration/api-supabase.test.js
+  ✓ todas las tablas tienen la seguridad por filas activa (2 ms)
+  ✓ aunque tenga permiso sobre las tablas, el rol de la API no lee ni una fila (5 ms)
+  ✓ las vistas de cartera no sirven de atajo: se consultan con los permisos de quien pregunta (6 ms)
+  ✓ el rol de la API no puede escribir: ni crear un usuario ni borrar la auditoría (1 ms)
+  ✓ las funciones del sistema ya no se ejecutan por PUBLIC: crear_usuario por la API se rechaza (6 ms)
+  ✓ seguridad.sql se puede repetir sin errores (6 ms)
+PASS integracion tests/integration/esquema.test.js
+  ✓ tiene más de 20 tablas, cada una con llave primaria y columnas (6 ms)
+  ✓ incluye las tablas, vistas y funciones de las que depende la seguridad
+  ✓ las llaves foráneas dicen a qué tabla apuntan
+  ✓ no trae ningún dato: ni el negocio, ni los productos, ni los usuarios, ni las contraseñas
+  ✓ omite las funciones de extensiones como pgcrypto
+PASS unit tests/unit/imagenes.test.js
+  validarImagen: tipo declarado
+    ✓ acepta image/jpeg con su contenido real y devuelve su extensión
+    ✓ acepta image/png con su contenido real y devuelve su extensión
+    ✓ acepta image/webp con su contenido real y devuelve su extensión
+    ✓ rechaza el tipo "image/svg+xml" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    ✓ rechaza el tipo "text/html" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    ✓ rechaza el tipo "image/gif" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo "application/pdf" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo "application/octet-stream" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo "image/jpg" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo "IMAGE/JPEG" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo "image/jpeg; charset=utf-8" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    ✓ rechaza el tipo "" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ rechaza el tipo undefined (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    ✓ el logo solo admite PNG y JPG: WebP se rechaza aunque sea válido (1 ms)
+    ✓ una lista de tipos no puede ampliar la lista permitida
+  validarImagen: peso menor a 3 MB (3000000 bytes)
+    ✓ el límite es exactamente 3000000 bytes
+    ✓ acepta 2999999 bytes (2 ms)
+    ✓ rechaza 3000000 bytes (3 ms)
+    ✓ rechaza 3000001 bytes (2 ms)
+    ✓ rechaza 4500000 bytes (3 ms)
+    ✓ no confía en el tamaño declarado: mide el contenido (2 ms)
+    ✓ rechaza un archivo vacío
+  validarImagen: el contenido debe coincidir con el tipo declarado
+    ✓ rechaza un HTML con script disfrazado de JPG
+    ✓ rechaza un SVG con script disfrazado de PNG
+    ✓ rechaza un PNG declarado como JPG
+    ✓ rechaza un JPG declarado como WebP (1 ms)
+    ✓ rechaza un RIFF que no es WebP (audio WAV)
+    ✓ rechaza lo que no es un archivo de multer (1 ms)
+  nombre con el que se guarda
+    ✓ es un UUID aleatorio con la extensión del tipo validado
+    ✓ nunca se repite
+  subirImagen valida ANTES de contactar a Supabase
+    ✓ un archivo inválido se rechaza por su contenido, sin llegar a pedir el almacenamiento (1 ms)
+    ✓ un archivo válido pasa la validación y recién entonces se intenta usar el almacenamiento
+PASS unit tests/unit/errores.test.js
+  manejarErrores
+    ✓ un rechazo de la base (P0001) llega como 422 con el mismo mensaje
+    ✓ un ErrorValidacion también es 422
+    ✓ un error desconocido es 500 y no muestra detalles internos (1 ms)
+  traducirErrorDB
+    ✓ un SKU repetido se explica en palabras (1 ms)
+    ✓ un error que no conoce devuelve null
+PASS unit tests/unit/validar.test.js
+  dinero
+    ✓ acepta montos con hasta 2 decimales y coma o punto decimal
+    ✓ rechaza "" con el mensaje "es obligatorio" (2 ms)
+    ✓ rechaza "0" con el mensaje "debe ser mayor que cero"
+    ✓ rechaza "-5" con el mensaje "debe ser mayor que cero" (1 ms)
+    ✓ rechaza "10.005" con el mensaje "no puede tener más de 2 decimales" (1 ms)
+    ✓ rechaza "diez" con el mensaje "debe ser un número"
+  eleccion (métodos de pago, categorías)
+    ✓ devuelve el valor si está entre los permitidos
+    ✓ sin valor usa el predeterminado (una pantalla vieja que no manda el método)
+    ✓ un valor que el negocio no tiene activo se rechaza
+  cuentaEfectivo
+    ✓ solo acepta caja o bancos
+  fechaISO
+    ✓ acepta fechas reales y rechaza las imposibles
+  idOpcional
+    ✓ convierte ids válidos y rechaza los que no son enteros positivos (1 ms)
+PASS unit tests/unit/guardas.test.js
+  validarBaseDePruebas
+    ✓ acepta una base local cuyo nombre termina en _test
+    ✓ rechaza Supabase (producción) (2 ms)
+    ✓ rechaza otro servidor
+    ✓ rechaza base de desarrollo
+    ✓ rechaza base sin nombre
+    ✓ rechaza vacía
+    ✓ rechaza otro motor
+    ✓ el mensaje de error no muestra la contraseña
+PASS unit tests/unit/totales.test.js
+  calcularTotales: impuesto aparte (como está configurado el negocio)
+    ✓ una línea de L 100 con ISV 15 % da subtotal 100, impuesto 15 y total 115 (1 ms)
+    ✓ suma varias líneas y redondea el impuesto a 2 decimales (mitad hacia arriba)
+    ✓ el total siempre es subtotal + impuesto, exacto al centavo (1 ms)
+  calcularTotales: precios con el impuesto incluido
+    ✓ L 115 con ISV incluido se separa en 100 de subtotal y 15 de impuesto
+    ✓ L 100 con ISV incluido: 86.96 + 13.04 (el total no cambia)
+  importeLinea
+    ✓ cantidades con decimales se redondean al centavo, sin errores de coma flotante
+Test Suites: 14 passed, 14 total
+Tests:       171 passed, 171 total
+Snapshots:   0 total
+Time:        7.03 s
+Ran all test suites in 2 projects.
+
+$ npm run test:e2e
+> sistema-erp-base@0.1.0 test:e2e
+> playwright test
+[WebServer] Servidor de pruebas E2E en http://127.0.0.1:3100
+Running 1 test using 1 worker
+  ✓  1 [chromium] › tests/e2e/flujo-venta.spec.js:12:1 › el administrador cobra una venta en efectivo, ve el comprobante y el stock se descuenta (2.3s)
+  1 passed (3.6s)

@@ -24,7 +24,7 @@ Stack: Node.js 20 + Express, EJS, PostgreSQL (Supabase), Tailwind y Alpine.js po
 
 ## Puesta en marcha local
 
-La instalación paso a paso está en el [README](../README.md#instalación). Resumen del orden de la base de datos: `db/migrations/01` a `08`, luego `db/functions.sql` y al final **un** seed: `db/seed.sql` para desarrollo o `db/seed-produccion.sql` para la instancia de un cliente. El detalle de cada caso está en [db/README.md](../db/README.md).
+La instalación paso a paso está en el [README](../README.md#instalación). Resumen del orden de la base de datos: `db/migrations/01` a `09`, luego `db/functions.sql`, `db/seguridad.sql` y al final **un** seed: `db/seed.sql` para desarrollo o `db/seed-produccion.sql` para la instancia de un cliente. El detalle de cada caso está en [db/README.md](../db/README.md).
 
 ## Estructura
 
@@ -56,7 +56,7 @@ models/dashboard.js     Panel de inicio: ventas del día, cobranza, stock, factu
 public/js/iconos.js     Íconos de línea compartidos por el servidor (EJS) y el navegador (Alpine)
 public/js/estadisticas.js, dashboard.js   Filtros y gráficos de Chart.js
 views/                 EJS: layouts, partials y una carpeta por módulo
-db/                    migrations/ (01 a 09), functions.sql, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
+db/                    migrations/ (01 a 09), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
 docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs/decisiones/ guarda los ADR
 ```
 
@@ -407,7 +407,7 @@ Lo único que distingue a una instancia de otra está en tres lugares: las **var
 
 **Cómo se instala un cliente nuevo.**
 
-1. **Supabase.** Crear un proyecto nuevo y guardar la contraseña de la base. En *SQL Editor* ejecutar en orden `db/migrations/01` a `08`, `db/functions.sql` y `db/seed-produccion.sql`. **Antes de ejecutar el seed**, reemplazar en una copia local el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal (8 caracteres o más, con letras y números): si se ejecuta sin reemplazarlo, la política de contraseñas lo detiene y no se crea ningún usuario. El seed también se detiene con un mensaje si falta la migración 07 o `functions.sql`, y no cambia nada si la base ya tiene usuarios.
+1. **Supabase.** Crear un proyecto nuevo y guardar la contraseña de la base. En *SQL Editor* ejecutar en orden `db/migrations/01` a `09`, `db/functions.sql`, `db/seguridad.sql` y `db/seed-produccion.sql`. **Antes de ejecutar el seed**, reemplazar en una copia local el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal (8 caracteres o más, con letras y números): si se ejecuta sin reemplazarlo, la política de contraseñas lo detiene y no se crea ningún usuario. El seed también se detiene con un mensaje si falta la migración 07 o `functions.sql`, y no cambia nada si la base ya tiene usuarios.
 2. **Vercel.** Crear un proyecto nuevo e importarle **este mismo repositorio**. Configurar sus cuatro variables: la `DATABASE_URL` del *Transaction pooler* de la base nueva (puerto 6543), un `SESSION_SECRET` largo y distinto del de las otras instancias, y la `SUPABASE_URL` y la `SUPABASE_KEY` (`service_role`, solo en el servidor) de ese mismo proyecto.
 3. **Primer despliegue.** Abrir `/salud`: debe decir `ok` y `conectada`.
 4. **Cuentas.** Antes de compartir la dirección, entrar con `soporte` (con la contraseña temporal que se puso en el seed) y cambiarla; después con `admin` y cambiarla. El sistema obliga a las dos cosas.

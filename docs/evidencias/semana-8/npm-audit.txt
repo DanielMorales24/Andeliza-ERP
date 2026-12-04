@@ -1,0 +1,21 @@
+# npm audit · 2026-11-30 · v22.23.4
+
+$ npm audit --omit=dev
+found 0 vulnerabilities
+
+$ npm audit --omit=dev --audit-level=high   (paso del pipeline)
+found 0 vulnerabilities
+código de salida: 0
+
+$ npm audit   (incluye las dependencias de desarrollo)
+glob  9.0.0 - 13.0.7
+Severity: moderate
+Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal - https://github.com/advisories/GHSA-3g3m-2fjr-6pw4
+fix available via `npm audit fix --force`
+Will install jest@29.7.0, which is a breaking change
+minimatch  7.0.0 - 11.0.0
+Severity: moderate
+minimatch has potential denial of service via globparts amplification - https://github.com/advisories/GHSA-g3hv-75wg-m249
+fix available via `npm audit fix --force`
+Will install jest@29.7.0, which is a breaking change
+18 moderate severity vulnerabilities

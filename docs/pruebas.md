@@ -21,19 +21,27 @@ Andeliza maneja dinero, impuestos e inventario de negocios reales (JCL Sport y L
 
 Además, `unit/guardas.test.js` cubre lo que protege a todo lo anterior: que las pruebas nunca puedan correr contra una base real (sección 4).
 
+Desde la semana 8 hay un quinto foco, **Seguridad**: cabeceras, token de propiedad, política de privacidad, validación de imágenes, intentos de inyección, auditoría, el alta de usuarios (quinto flujo completo) y el cierre de la Data API de Supabase. El detalle de cada amenaza está en [`docs/seguridad.md`](seguridad.md).
+
 | Archivo | Nivel | Foco principal | Pruebas |
 |---|---|---|---|
 | `tests/unit/totales.test.js` | Unitaria | Dinero | 6 |
 | `tests/unit/validar.test.js` | Unitaria | Reglas | 12 |
 | `tests/unit/errores.test.js` | Unitaria | Reglas | 5 |
 | `tests/unit/guardas.test.js` | Unitaria | Aislamiento | 8 |
+| `tests/unit/imagenes.test.js` | Unitaria | Seguridad (subida de imágenes) | 32 |
 | `tests/integration/dinero-ventas.test.js` | Integración | Dinero | 10 |
 | `tests/integration/anulacion.test.js` | Integración | Dinero y reglas | 14 |
 | `tests/integration/permisos.test.js` | Integración | Permisos | 8 |
 | `tests/integration/gastos.test.js` | Integración | Dinero y reglas (tercer flujo) | 21 |
+| `tests/integration/seguridad.test.js` | Integración | Seguridad (cabeceras, token, privacidad, acceso, inyección, subida) | 29 |
+| `tests/integration/auditoria.test.js` | Integración | Seguridad (bitácora de auditoría) | 10 |
+| `tests/integration/usuarios.test.js` | Integración | Permisos (quinto flujo: alta de usuario y primer acceso) | 5 |
+| `tests/integration/api-supabase.test.js` | Integración | Seguridad (Data API de Supabase cerrada) | 6 |
+| `tests/integration/esquema.test.js` | Integración | Esquema exportado sin datos | 5 |
 | `tests/e2e/flujo-venta.spec.js` | Extremo a extremo | Flujo central | 1 |
 
-**En total: 31 unitarias, 53 de integración y 1 de extremo a extremo.** Las 84 de Jest corren en unos 5 segundos (cada archivo de integración, alrededor de 1 segundo con la base reconstruida) y la E2E en unos 5.
+**En total: 63 unitarias, 108 de integración y 1 de extremo a extremo** (en la semana 7 eran 31, 53 y 1). Las 171 de Jest corren en unos 7 segundos (cada archivo de integración, alrededor de 1 segundo con la base reconstruida) y la E2E en unos 5.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -147,7 +155,7 @@ Las pruebas **borran y vuelven a crear** su base en cada corrida. Correrlas cont
 
 **Cómo se garantiza**, en capas:
 
-1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con las mismas migraciones 01 → 09 y `functions.sql` que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
+1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con las mismas migraciones 01 → 09, `functions.sql` y `seguridad.sql` que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
 2. **Guardas antes de tocar nada** (`tests/soporte/guardas.js`). Las pruebas se detienen si `DATABASE_URL` menciona Supabase, si el servidor no es `localhost` o si el nombre de la base no termina en `_test`. Antes de borrar, la propia base confirma con `current_database()` que es de pruebas. Las guardas tienen sus propias pruebas unitarias.
 3. **El `.env` nunca se lee en pruebas.** Con `NODE_ENV=test`, `app.js` no carga `.env` (donde puede estar la URL de producción). Las variables salen del pipeline, de `.env.test` (que está en `.gitignore`) o de `.env.test.example`. Las credenciales de Supabase Storage se fuerzan a vacío.
 4. **En el pipeline la base es un contenedor desechable** (`postgres:15`) que se crea y se destruye en cada ejecución. El workflow no tiene secretos ni URL de Supabase.
@@ -209,10 +217,10 @@ No hace falta preparar la base a mano: cada archivo de integración y el servido
 El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en cada `push` y en cada Pull Request hacia `main`:
 
 1. Descarga el código y prepara Node.js (20, la versión pedida para el pipeline, y 24, la que usa Vercel en producción según `package.json`). Con Node 20, `@supabase/supabase-js` muestra un aviso de que dejará de ser compatible con esa versión; no hace fallar nada.
-2. `npm ci` con el lockfile.
+2. `npm ci` con el lockfile, y `npm audit --omit=dev --audit-level=high` (semana 8): falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
 3. Revisa la sintaxis de todos los archivos `.js`.
 4. Comprueba con las guardas que la base es local y de pruebas.
-5. Levanta `postgres:15` como servicio y aplica con `psql` las migraciones 01 → 09 y `functions.sql`, igual que se hace en Supabase.
+5. Levanta `postgres:15` como servicio y aplica con `psql` las migraciones 01 → 09, `functions.sql` y `seguridad.sql`, igual que se hace en Supabase.
 6. `npm test` (unitarias e integración).
 7. Instala Chromium y corre `npm run test:e2e`.
 8. Si algo falla, guarda el reporte de Playwright como artefacto durante 7 días.

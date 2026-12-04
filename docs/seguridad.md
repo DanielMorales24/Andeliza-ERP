@@ -1,0 +1,288 @@
+# Seguridad de Andeliza ERP
+
+Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos negocios reales (JCL Sport y Las Flores). En la semana 8 se revisó la aplicación contra las cinco amenazas de OWASP que más pesan en un sistema así. Para cada una se registra qué se revisó, qué se encontró y cómo se cerró. Cada cierre tiene una prueba automática que corre en el pipeline, para que no vuelva a abrirse sin que nadie lo note.
+
+| Qué | Dónde |
+|---|---|
+| Cabeceras de seguridad | `app.js` |
+| Validación de imágenes | `services/storageService.js` |
+| Política de privacidad | `/privacidad` (`views/privacidad.ejs`) |
+| Cierre de la Data API de Supabase | `db/seguridad.sql` |
+| Esquema de la base, sin datos | `docs/db-export.json` (se genera con `db/exportar-esquema.js`) |
+| Pruebas de seguridad | `tests/integration/seguridad.test.js`, `auditoria.test.js`, `usuarios.test.js`, `api-supabase.test.js`, `esquema.test.js` y `tests/unit/imagenes.test.js` |
+| Permisos por rol | [`docs/permisos.md`](permisos.md) |
+
+## Revisión de las 5 amenazas OWASP
+
+### 1. Acceso roto (OWASP A01:2021)
+
+**Qué revisamos.**
+
+- **Las 111 rutas de la aplicación**, leídas directamente de Express. 104 exigen sesión. Las 7 públicas son `GET /salud`, `GET /privacidad`, `GET` y `POST /login`, `POST /logout`, y `GET` y `POST /recuperar`.
+- **El permiso de cada módulo.** Se comprobó que lo exija el servidor (`requirePermiso`) y no solo la pantalla al esconder un botón.
+- **La propiedad de los datos.** Cambiar el número de una factura en la dirección no debe dar acceso a una factura ajena.
+- **El ciclo de una cuenta:**
+  - contraseña provisional;
+  - cambio obligatorio;
+  - bloqueo tras 5 intentos fallidos durante 15 minutos;
+  - cierre de las sesiones abiertas al desactivar a la persona o al cambiarle la contraseña.
+- **Los parámetros que eligen una tabla o una columna**, por ejemplo el tipo de documento en Cuentas por cobrar y por pagar.
+
+**Qué encontramos.**
+
+- **El control de acceso de la Fase 7 aguanta:**
+  - el vendedor y el contador reciben 403 en Finanzas y al anular facturas;
+  - el PDF de una venta ajena responde 404, sin confirmar que existe;
+  - una cuenta desactivada pierde su sesión en la siguiente petición.
+- **Un hallazgo en `models/cartera.js`.** El tipo de documento se validaba con `columnas[origen]`, y en JavaScript eso también acepta propiedades heredadas de cualquier objeto, como `constructor` o `toString`.
+  - En el historial de un documento, el texto de esa propiedad terminaba dentro del SQL como nombre de columna, y la consulta fallaba con un error 500.
+  - Al registrar un pago, ese tipo se trataba como si fuera el segundo tipo de documento.
+  - No daba acceso a nada que la persona no tuviera ya, porque la ruta igual exige el permiso de Finanzas. Aun así, era una validación que confiaba en algo que no controlaba.
+
+**Cómo lo cerramos.**
+
+- **`models/cartera.js` usa `Object.hasOwn`.** Solo cuentan los tipos de la lista fija (`venta`, `ingreso`, `compra`, `gasto`). Cualquier otro valor responde 422 con «El tipo de documento no es válido.».
+- **El quinto flujo completo queda probado de punta a punta** en `tests/integration/usuarios.test.js` (5 pruebas):
+  - alta con rol y contraseña provisional;
+  - rechazo de contraseñas débiles;
+  - cambio obligatorio antes de usar el sistema;
+  - solo los permisos del rol;
+  - sesión cerrada al desactivar la cuenta.
+- **`seguridad.test.js` cubre el PDF ajeno y los tipos de documento inventados.** Esas pruebas se suman a las 8 de `permisos.test.js` de la semana 7.
+
+### 2. Inyección (OWASP A03:2021)
+
+**Qué revisamos.**
+
+- **SQL.** Un barrido automático de `models/`, `controllers/`, `middlewares/`, `utils/`, `services/` y `routes/` encontró:
+  - **134 llamadas a `query` en 15 archivos**;
+  - **71 plantillas de texto con SQL**;
+  - **30 de esas plantillas que interpolan algo con `${…}`.** Se revisó cada interpolación hasta su origen.
+- **Los modelos clave:** las 23 consultas de `models/ventas.js` y las 16 de `models/contabilidad.js`.
+- **Las funciones de la base.** Se buscó SQL dinámico armado con datos de la persona.
+- **HTML (XSS):**
+  - cada salida sin escapar (`<%-`) de las vistas EJS;
+  - cada `x-html` y `innerHTML` del navegador.
+- **Archivos.** Una imagen puede llevar código: un SVG con `onload`, o un HTML renombrado a `.jpg`.
+
+**Qué encontramos.**
+
+- **Ningún dato escrito por la persona se concatena en el SQL.** Todos los valores viajan como parámetros `$1, $2…`. Lo que sí se interpola es siempre del código:
+  - nombres de tabla, vista o columna de listas fijas (`cartera.js`, `entidad.js`);
+  - listas de columnas constantes (`negocio.js`, `productos.js`);
+  - marcas `$n` que genera una función `param()` (`ventas.js`, `contabilidad.js`, `movimientos.js`);
+  - la dirección del orden, que solo puede ser `ASC` o `DESC`;
+  - `LIMIT` y `OFFSET`, validados como enteros con un máximo de 100 000.
+- **Las búsquedas con `LIKE` escapan `%` y `_`.**
+- **En la base no hay SQL dinámico con datos de la persona.** El único `EXECUTE` de las migraciones es un texto fijo.
+- **El HTML está protegido:**
+  - EJS escapa todo lo que se imprime con `<%=`;
+  - los `<%-` solo imprimen íconos del código o JSON incrustado con `<` convertido en `<`;
+  - el único `x-html` dibuja íconos del código.
+- **La subida de imágenes sí tenía huecos:**
+  - solo se revisaba el tipo que declaraba el navegador, que se puede falsificar, y nunca el contenido real;
+  - se aceptaban hasta 4 MB;
+  - el asistente inicial no revisaba el tipo declarado;
+  - el nombre del archivo era la hora más 4 bytes aleatorios, en lugar de un identificador único.
+
+**Cómo lo cerramos.**
+
+- **`storageService.validarImagen` revisa cada archivo antes de que salga del servidor:**
+  1. el tipo declarado (`req.file.mimetype`) debe ser exactamente `image/jpeg`, `image/png` o `image/webp`;
+  2. el peso debe ser menor a 3 MB (3000000 bytes), medido sobre el contenido y no sobre el tamaño declarado;
+  3. los primeros bytes deben ser la firma real de ese formato;
+  4. el archivo se guarda como `<UUID>.<extensión del tipo validado>`, con `upsert: false`.
+- **El nombre original no se usa nunca.**
+- **multer corta en 3000000 bytes** en las tres rutas que reciben imágenes: productos, logo en Configuración y logo en el asistente.
+- **El logo solo admite PNG y JPG**, porque el PDF no lee WebP.
+- **Pruebas:**
+  - **`imagenes.test.js` (32).** Cubre SVG y HTML disfrazados, `image/jpg`, mayúsculas, 2999999, 3000000 y 3000001 bytes, el tamaño declarado falso, la unicidad del UUID, y que la validación ocurre antes de contactar a Supabase.
+  - **`seguridad.test.js`** prueba por HTTP:
+    - la subida del logo;
+    - `' OR 1=1 --`, `'; DROP TABLE ventas; --` y un `UNION SELECT` en las búsquedas de facturas y del libro diario, que devuelven cero resultados y dejan intactas tablas y ventas.
+
+### 3. Datos expuestos (OWASP A02:2021)
+
+**Qué revisamos.**
+
+- **Contraseñas.** bcrypt con costo 10 (pgcrypto); nunca se guardan ni se muestran en texto.
+- **La cookie de sesión.** Firmada, `HttpOnly`, `SameSite=Lax`, `Secure` en producción y con 12 horas de vida. En producción la aplicación no arranca sin `SESSION_SECRET`.
+- **Los secretos.**
+  - `.env` está en `.gitignore`.
+  - La llave de Supabase Storage solo se usa en el servidor.
+  - Las pruebas nunca leen `.env` (semana 7).
+- **Los errores.** En producción, un error inesperado no muestra su detalle.
+- **Lo que el navegador guarda o envía:**
+  - la caché de las páginas con sesión;
+  - el encabezado `Referer` hacia otros sitios (Google Fonts, jsDelivr y Tailwind);
+  - el uso de HTTPS.
+- **Lo que se publica sobre la base.** El esquema para la entrega (`db-export.json`) no debe llevar datos.
+
+**Qué encontramos.**
+
+- **La caché del navegador.** Las páginas con sesión no decían nada sobre caché. En una computadora compartida, como la caja de la tienda, el botón «Atrás» después de cerrar sesión podía volver a mostrar ventas o cuentas guardadas en la caché.
+- **El encabezado `Referer`.** Llevaba la ruta completa a otros sitios, y la ruta puede incluir un número de factura.
+- **HSTS.** La aplicación no enviaba `Strict-Transport-Security`, así que dependía de lo que agregara la plataforma.
+- **La política de privacidad.** No existía una que dijera qué datos se guardan y para qué.
+
+**Cómo lo cerramos.**
+
+- **`Cache-Control: no-store`** en toda respuesta con sesión.
+- **`Referrer-Policy: strict-origin-when-cross-origin`.** A otros sitios solo se envía el dominio.
+- **`Strict-Transport-Security: max-age=31536000`**, solo cuando la petición llegó por HTTPS. Por HTTP el navegador lo ignoraría de todas formas, y así no afecta el desarrollo local.
+- **La política de privacidad publicada en `/privacidad`.** Es pública y se enlaza desde la pantalla de acceso y desde el pie de página. Cubre:
+  - el responsable, con los datos de contacto que el negocio llenó en Configuración;
+  - qué datos se guardan y para qué;
+  - con quién se comparten (Supabase y Vercel);
+  - cómo se protegen;
+  - la cookie;
+  - cuánto tiempo se conservan;
+  - los derechos de las personas.
+- **`db/exportar-esquema.js` solo consulta el catálogo de PostgreSQL**, dentro de una transacción de solo lectura. `esquema.test.js` comprueba que el JSON no trae el nombre del negocio, ni productos, ni clientes, ni hashes de contraseñas.
+
+### 4. Configuración insegura (OWASP A05:2021)
+
+**Qué revisamos.**
+
+- **Las cabeceras HTTP** de las respuestas.
+- **La configuración de Supabase.** Qué expone su Data API (REST y GraphQL), que Supabase publica para el esquema `public` con los roles `anon` y `authenticated`.
+- **Las vistas de la base.**
+- **Lo que viene de fábrica:**
+  - las credenciales del seed;
+  - CORS;
+  - el encabezado `X-Powered-By`.
+
+**Qué encontramos.**
+
+- **Ninguna cabecera de seguridad.** La aplicación no enviaba ninguna y sí anunciaba `X-Powered-By: Express`. Cualquier sitio podía mostrarla dentro de un marco (*clickjacking*).
+- **La Data API de Supabase estaba abierta** (el hallazgo más serio de la semana). Las tablas no tenían seguridad por filas (RLS); el bloque para activarla estaba comentado en la migración 01. Supabase les da a `anon` y `authenticated` todos los permisos sobre `public`.
+  - **Cómo se comprobó.** Se imitó esa configuración en PostgreSQL 15, con la aplicación entrando como dueña de las tablas, sin ser superusuario. Quien tuviera la llave pública del proyecto pudo:
+    - leer los 4 usuarios con sus hashes;
+    - borrar filas;
+    - **darse de alta como administrador** llamando a `crear_usuario` por la API.
+  - **Qué tan expuesto estaba en la práctica.** La aplicación nunca publica esa llave: el servidor usa `DATABASE_URL` y la llave secreta. Pero Supabase considera pública la llave `anon`, y su *Security Advisor* marca esta configuración como error.
+- **Las vistas `v_cxc` y `v_cxp`** se ejecutaban con los permisos de su dueño. Aun con RLS, habrían servido de atajo para leer la cartera.
+- **Lo que ya estaba bien:**
+  - el seed de producción no trae contraseña (`CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR`) y obliga a cambiar la temporal;
+  - no hay CORS: solo el mismo origen puede llamar a la API de la aplicación.
+
+**Cómo lo cerramos.**
+
+- **Las cabeceras de `app.js`.** Se envían en todas las respuestas, incluidos los archivos estáticos, los JSON, los errores y los PDF:
+
+  | Cabecera | Valor | Para qué |
+  |---|---|---|
+  | `X-Content-Type-Options` | `nosniff` | El navegador respeta el tipo declarado y no ejecuta como script lo que no lo es |
+  | `X-Frame-Options` | `DENY` | Nadie puede mostrar la aplicación dentro de un marco (la aplicación no usa marcos) |
+  | `Content-Security-Policy` | `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'` | Lo mismo para navegadores modernos, y sin `<base>`, `<object>` ni formularios hacia otros dominios |
+  | `Referrer-Policy` | `strict-origin-when-cross-origin` | A otros sitios solo se envía el dominio |
+  | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | La aplicación no usa esas funciones del navegador |
+  | `Strict-Transport-Security` | `max-age=31536000` | Solo por HTTPS: el navegador recuerda un año usar HTTPS |
+
+  `X-Powered-By` ya no se envía.
+
+- **`db/seguridad.sql` cierra la Data API** sin cambiar nada de lo que usa la aplicación:
+  1. activa RLS en las 26 tablas, sin políticas;
+  2. pasa las vistas a `security_invoker`;
+  3. quita todo permiso a `anon` y `authenticated`, también para los objetos que se creen después;
+  4. deja las funciones del sistema solo para su dueño.
+
+  Antes de cambiar nada, se detiene si quien lo ejecuta no es dueño de las tablas.
+- **Cómo se verificó `seguridad.sql`** con la misma imitación de Supabase:
+  - **Después de aplicarlo**, las cuatro operaciones de antes dieron «permission denied».
+  - **La aplicación sigue igual**: 165 pruebas de Jest (todas menos las 6 que necesitan crear un rol de prueba) y la E2E pasaron conectadas con el mismo usuario no superusuario.
+  - **Se puede repetir** sin errores.
+  - **Con otro usuario** se detiene sin cambiar nada.
+
+  El pipeline lo aplica en cada corrida. `api-supabase.test.js` (6 pruebas) imita el rol `anon` con los permisos de Supabase y comprueba que no lee ninguna fila, que las vistas no sirven de atajo y que no puede escribir ni ejecutar funciones.
+- **`seguridad.test.js` comprueba cada cabecera** en 8 tipos de respuesta, y que HSTS solo aparece por HTTPS.
+
+### 5. Componentes vulnerables (OWASP A06:2021)
+
+**Qué revisamos.**
+
+- **`npm audit`**, completo y solo producción (`--omit=dev`), el 30 de noviembre de 2026. El proyecto tiene 9 dependencias de producción y 3 de desarrollo: 470 paquetes en total, 136 de producción y 334 de desarrollo.
+- **Lo que se carga desde un CDN:**
+  - Tailwind;
+  - Alpine.js;
+  - Chart.js;
+  - Google Fonts.
+
+**Qué encontramos.**
+
+- **Producción: 0 vulnerabilidades.**
+- **Desarrollo: 18 avisos de severidad moderada, 0 altos y 0 críticos.** Los 18 vienen de solo dos avisos, en paquetes internos de Jest 30.5.2 (que ya es la versión más reciente):
+  - `glob`: [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4);
+  - `minimatch`: [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+
+  Los dos solo importan si un atacante controla los patrones de búsqueda de archivos, y Jest solo usa los del proyecto. Además, no llegan a Vercel.
+- **Las salidas que ofrece `npm audit` no sirven aquí:**
+  - `npm audit fix --force` instalaría Jest 29, un cambio que rompe;
+  - `npm audit fix` no corrige nada (solo agrega binarios opcionales).
+- **Alpine.js se cargaba como `alpinejs@3.x.x`.** Cada visita podía traer una versión nueva que nunca pasó por las pruebas.
+
+**Cómo lo cerramos.**
+
+- **Alpine.js queda fijo en `alpinejs@3.17.5`**, la versión que ya se estaba sirviendo; la E2E pasa con ella. Chart.js ya estaba fijo en 4.4.7.
+- **El pipeline tiene un paso nuevo:** `npm audit --omit=dev --audit-level=high`. Falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
+- **No se fuerza la corrección de las 18 moderadas de Jest.** Queda anotado para actualizar cuando Jest publique una versión con `glob` y `minimatch` corregidos.
+
+## Declaración de los 5 Flujos Completos
+
+Cada flujo se recorre de punta a punta, deja su asiento contable o su registro de auditoría cuando corresponde, y tiene sus propias pruebas automáticas.
+
+| Flujo | Pantalla (URL) | Archivo de código principal | Lógica en la base | Pruebas |
+|---|---|---|---|---|
+| Flujo 1: Venta en el punto de venta (agregar productos, elegir cómo paga, cobrar y comprobante) | `/pos` | `controllers/pos.js` | `crear_venta`, `contabilizar_venta` (Caja o Bancos según el método) | `e2e/flujo-venta.spec.js`, `integration/dinero-ventas.test.js` |
+| Flujo 2: Anulación de factura con contrapartida (stock de vuelta, partida invertida y auditoría) | `/facturas` | `controllers/facturas.js` | `anular_venta` | `integration/anulacion.test.js`, `integration/auditoria.test.js` |
+| Flujo 3: Registro y pago de gasto (pagado o por pagar, pagos parciales y anulación) | `/finanzas/movimientos` | `controllers/movimientos.js` | `registrar_gasto`, `registrar_pago_proveedor`, `anular_gasto` | `integration/gastos.test.js` |
+| Flujo 4: Venta al crédito y cobro (cuentas por cobrar, abonos y su anulación) | `/finanzas/cxc` | `controllers/cartera.js` | `registrar_abono_cliente`, `anular_abono_cliente`, vista `v_cxc` | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js` |
+| Flujo 5: Alta de usuario con rol y primer acceso (contraseña provisional, cambio obligatorio y permisos del rol) | `/configuracion/usuarios` | `controllers/configuracion.js` | `crear_usuario`, `autenticar_usuario`, `cambiar_contrasena` | `integration/usuarios.test.js`, `integration/permisos.test.js` |
+
+## Bitácora de auditoría
+
+La tabla `auditoria` y la función `registrar_auditoria` están operativas. `auditoria.test.js` (10 pruebas) lo comprueba contra la base:
+
+| Acción | Quién la anota | Qué guarda |
+|---|---|---|
+| Inicio de sesión correcto (`login`) | `autenticar_usuario` en la base | Usuario, fecha y hora, IP |
+| Contraseña incorrecta o usuario inexistente (`login_fallido`) y bloqueo de la cuenta (`cuenta_bloqueada`) | `autenticar_usuario` | Usuario (si existe) o el nombre que se intentó, IP |
+| Cierre de sesión (`logout`) | `controllers/auth.js` | Usuario, IP |
+| Anulación de una factura (`anular_venta`) | `anular_venta` en la base | Número, total, motivo, partidas y stock devuelto |
+| Cambios de configuración (`actualizar_negocio`, `actualizar_paleta`, `actualizar_regional`, `actualizar_catalogo`, `activar_sar`/`desactivar_sar`) | `controllers/configuracion.js` | Qué cambió y quién lo cambió |
+| Acceso denegado (`acceso_denegado`) | `middlewares/auth.js` | Ruta que se intentó abrir, usuario, IP |
+
+**La bitácora no se puede alterar.** Un disparador de la base (`trg_auditoria_inmutable`, migración 05) rechaza todo `UPDATE` y `DELETE`, y la prueba lo confirma. Se consulta en *Configuración → Auditoría*.
+
+## Token de propiedad
+
+`views/partials/head.ejs` incluye `<meta name="verification" content="LEARN-CAP-0F81B0C6">`. Las tres plantillas de página (`main`, `auth` y `onboarding`) usan ese encabezado, así que el token está en todas las páginas, empezando por la de acceso. `seguridad.test.js` lo comprueba en la página de acceso, en una página con sesión, en `/privacidad` y en la página de error 404.
+
+## Cómo verificarlo
+
+```bash
+# Cabeceras en producción (cambia la dirección por la de la instancia)
+curl -sI https://<instancia>.vercel.app/login | grep -iE "x-content-type|x-frame|content-security|referrer|permissions|strict-transport"
+
+# Token y política de privacidad
+curl -s https://<instancia>.vercel.app/login | grep -o 'LEARN-CAP-0F81B0C6'
+curl -s -o /dev/null -w "%{http_code}\n" https://<instancia>.vercel.app/privacidad      # 200
+
+# Dependencias
+npm audit                     # todas (las 18 moderadas de Jest)
+npm audit --omit=dev          # solo producción: 0 vulnerabilidades
+
+# Pruebas (necesitan la base local andeliza_test, ver docs/pruebas.md)
+npm test && npm run test:e2e
+```
+
+En Supabase, *Advisors → Security Advisor* deja de mostrar «RLS Disabled in Public» después de ejecutar `db/seguridad.sql`.
+
+## Deuda declarada
+
+- **Una política de contenido completa (`script-src`).** Tailwind se compila en el navegador desde su CDN, y Alpine.js evalúa expresiones. Una política que limite los scripts exige compilar los estilos y usar la versión de Alpine compatible con CSP. Por ahora la CSP cubre marcos, `<base>`, `<object>` y formularios.
+- **Tailwind desde su CDN sin versión fija.** Se resuelve con el mismo cambio: compilar los estilos.
+- **Un token CSRF por formulario.** Hoy protegen la cookie `SameSite=Lax` (otro sitio no puede enviar un formulario con la sesión) y que las acciones de las pantallas son `fetch` con JSON (otro origen no puede hacerlas sin CORS). Un token agregaría una tercera barrera.
+- **Un límite de intentos por IP.** El bloqueo actual es por cuenta. Probar muchas cuentas desde una misma dirección no se frena.
+- **Recuperación de contraseña por correo.** Hoy el código de recuperación lo da un administrador.
+- **Los 18 avisos moderados de Jest**, hasta que Jest publique la corrección.

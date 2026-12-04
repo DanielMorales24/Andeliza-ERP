@@ -90,9 +90,10 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 2. **Crear la base de datos.** En un proyecto nuevo de Supabase abre *SQL Editor* y ejecuta en este orden:
 
-   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/08_migracion_fase6.5_categorias.sql` (ocho archivos, en orden)
+   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/09_migracion_semana6.sql` (nueve archivos, en orden)
    2. `db/functions.sql`
-   3. Un solo seed, según el camino:
+   3. `db/seguridad.sql`, que cierra la Data API de Supabase (semana 8)
+   4. Un solo seed, según el camino:
       - **Desarrollo local:** `db/seed.sql`, con datos de prueba completos (productos, clientes, proveedores, ventas y contabilidad).
       - **Instalación de un cliente:** `db/seed-produccion_*.sql`, con lo mínimo para que su administrador entre y configure el negocio con el asistente. En `db/` hay tres para elegir:
         - `db/seed-produccion.sql`: plantilla estándar (cualquier rubro).
@@ -164,11 +165,15 @@ andeliza-erp/
 │   ├── referencia-tecnica.md  Pantallas, endpoints y reglas de negocio
 │   ├── pruebas-usuarios.md    Pruebas con usuarias reales
 │   ├── pruebas.md             Estrategia de pruebas automatizadas
+│   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
+│   ├── db-export.json         Esquema de la base en JSON (sin datos)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/
 │   ├── migrations/            01 a 09: de la Fase 1 a la semana 6 (la 05 es la Fase 7)
 │   ├── functions.sql          Funciones y triggers (se puede repetir)
+│   ├── seguridad.sql          Cierra la Data API de Supabase (después de functions.sql)
+│   ├── exportar-esquema.js    Escribe docs/db-export.json (solo estructura)
 │   ├── seed.sql               Datos de prueba (desarrollo)
 │   ├── seed-produccion.sql    Datos mínimos de una instancia nueva (producción)
 │   └── README.md              Orden de ejecución
@@ -204,6 +209,7 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Referencia técnica](docs/referencia-tecnica.md)
 - [Pruebas con usuarios](docs/pruebas-usuarios.md)
 - [Estrategia de pruebas automatizadas](docs/pruebas.md)
+- [Seguridad: revisión OWASP y los 5 flujos completos](docs/seguridad.md)
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
 - [Bitácoras semanales](docs/bitacora/)
 
@@ -211,16 +217,17 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 
 Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avanzar con foco. Conviene tenerlas presentes antes de usarlo con datos reales.
 
-- **Sin protección CSRF.** La cookie de sesión es `HttpOnly` y `SameSite=Lax`, pero falta un token en cada formulario. Está pendiente.
+- **Seguridad revisada contra OWASP (semana 8).** Cabeceras de seguridad, validación estricta de imágenes, política de privacidad en `/privacidad` y auditoría comprobada; el detalle y la deuda están en [docs/seguridad.md](docs/seguridad.md).
+- **Sin token CSRF por formulario.** La cookie de sesión es `HttpOnly` y `SameSite=Lax`, y las acciones de las pantallas son `fetch` con JSON. Un token por formulario está pendiente.
 - **El bloqueo por intentos fallidos es por cuenta, no por IP.** Un atacante que pruebe muchos usuarios distintos no se frena con eso. Las contraseñas ya se guardan con bcrypt, las cuentas se bloquean 15 minutos tras 5 intentos fallidos y todo acceso denegado queda en la auditoría (detalle en [docs/permisos.md](docs/permisos.md)).
-- **Sin RLS en Supabase.** Solo el servidor habla con la base, con credenciales en variables de entorno. La clave secreta nunca debe llegar al navegador.
+- **La Data API de Supabase se cierra con `db/seguridad.sql`** (semana 8): RLS en todas las tablas sin políticas, sin permisos para `anon` y `authenticated`. Solo el servidor habla con la base, con credenciales en variables de entorno, y la clave secreta nunca llega al navegador. Hay que ejecutarlo en cada base y repetirlo cada vez que se vuelva a correr `functions.sql` ([docs/seguridad.md](docs/seguridad.md)).
 - **Tailwind se carga por CDN.** Es una decisión pragmática. Compilar el CSS para producción queda pendiente.
 - **Una instancia por cliente.** No hay tenencia compartida: cada negocio tiene su propia base y su propio despliegue, con el mismo código (decisión D-07).
 - **Contraseña temporal del seed de producción.** El repositorio solo trae un marcador; la contraseña se pone en una copia local al instalar y el sistema obliga a cambiarla. Hay que hacerlo antes de dar a conocer la dirección de la instancia.
 - **Facturación fiscal.** El sistema controla la numeración, el rango y la fecha límite del CAI e imprime los datos requeridos, pero no está certificado ni envía facturas al SAR. El formato debe validarse con un contador.
 - **Anulación de facturas.** Es total (no hay devoluciones parciales) y no emite una nota de crédito: el número de una factura con CAI anulada queda usado y, si ya se entregó al cliente, el contador decide cómo regularizarla.
 - **Pruebas automatizadas acotadas a los focos de riesgo.** Cubren el dinero, las reglas de anulación, los permisos, el flujo de gastos y el cobro en el punto de venta de punta a punta ([docs/pruebas.md](docs/pruebas.md)). Las demás pantallas y el contenido de los PDF todavía se revisan a mano.
-- **Pendientes de producto.** Métodos de pago, devoluciones y notas de crédito, y crédito fiscal sobre las compras.
+- **Pendientes de producto.** Devoluciones y notas de crédito, y crédito fiscal sobre las compras.
 
 ## Autor
 
