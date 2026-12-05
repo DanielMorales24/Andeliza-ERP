@@ -1,3645 +1,1537 @@
 {
-  "descripcion": "Esquema de la base de datos de Andeliza ERP: solo la estructura, sin datos. Generado con db/exportar-esquema.js.",
-  "generado_en": "2026-11-30T23:12:27.323Z",
-  "postgresql": "15.20",
-  "base": "andeliza",
-  "esquema": "public",
-  "resumen": {
-    "tablas": 26,
-    "vistas": 2,
-    "columnas": 259,
-    "llaves_foraneas": 38,
-    "indices": 85,
-    "disparadores": 6,
-    "funciones": 59
-  },
-  "tablas": [
-    {
-      "nombre": "abonos_clientes",
-      "seguridad_por_filas": true,
-      "columnas": [
+    "motor": "postgresql",
+    "control_acceso": "servidor",
+    "verificacion_path": "middlewares/auth.js",
+    "tablas": [
         {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('abonos_clientes_id_seq'::regclass)"
-        },
-        {
-          "nombre": "venta_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "ingreso_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "anulado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "motivo_anulacion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "abonos_clientes_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "detalle_compra",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "compra_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "variante_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "precio_unitario"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "compra_id",
+                    "tabla_destino": "compras",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "variante_id",
+                    "tabla_destino": "variantes_producto",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "abonos_clientes_ingreso_id_fkey",
-          "columnas": [
-            "ingreso_id"
-          ],
-          "referencia": {
-            "tabla": "ingresos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "codigos_temporales",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "codigo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "expira_en"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "usado"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "abonos_clientes_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "partidas",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "numero"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "origen_tipo"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "origen_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "reversa_de"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "reversa_de",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "abonos_clientes_venta_id_fkey",
-          "columnas": [
-            "venta_id"
-          ],
-          "referencia": {
-            "tabla": "ventas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "partida_lineas",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "debe"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "haber"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "detalle"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "abonos_clientes_monto_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((monto > (0)::numeric))"
         },
         {
-          "nombre": "chk_abono_origen",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((((venta_id IS NOT NULL))::integer + ((ingreso_id IS NOT NULL))::integer) = 1))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "abonos_clientes_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX abonos_clientes_pkey ON public.abonos_clientes USING btree (id)"
-        },
-        {
-          "nombre": "idx_abonos_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_abonos_fecha ON public.abonos_clientes USING btree (fecha)"
-        },
-        {
-          "nombre": "idx_abonos_ingreso",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_abonos_ingreso ON public.abonos_clientes USING btree (ingreso_id) WHERE (ingreso_id IS NOT NULL)"
-        },
-        {
-          "nombre": "idx_abonos_venta",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_abonos_venta ON public.abonos_clientes USING btree (venta_id) WHERE (venta_id IS NOT NULL)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "auditoria",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('auditoria_id_seq'::regclass)"
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "accion",
-          "tipo": "character varying(50)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "entidad",
-          "tipo": "character varying(50)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "entidad_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "detalles",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "usuario_nombre",
-          "tipo": "character varying(150)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "ip",
-          "tipo": "character varying(64)",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "auditoria_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX auditoria_pkey ON public.auditoria USING btree (id)"
-        },
-        {
-          "nombre": "idx_auditoria_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_auditoria_fecha ON public.auditoria USING btree (creado_en DESC, id DESC)"
-        }
-      ],
-      "disparadores": [
-        {
-          "nombre": "trg_auditoria_completar",
-          "definicion": "CREATE TRIGGER trg_auditoria_completar BEFORE INSERT ON public.auditoria FOR EACH ROW EXECUTE FUNCTION completar_auditoria()"
-        },
-        {
-          "nombre": "trg_auditoria_inmutable",
-          "definicion": "CREATE TRIGGER trg_auditoria_inmutable BEFORE DELETE OR UPDATE ON public.auditoria FOR EACH ROW EXECUTE FUNCTION bloquear_cambios_auditoria()"
-        }
-      ]
-    },
-    {
-      "nombre": "categorias",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('categorias_id_seq'::regclass)"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(100)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [
-        {
-          "nombre": "categorias_nombre_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (nombre)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "categorias_nombre_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX categorias_nombre_key ON public.categorias USING btree (nombre)"
-        },
-        {
-          "nombre": "categorias_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX categorias_pkey ON public.categorias USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "clientes",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('clientes_id_seq'::regclass)"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(150)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "tipo",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false,
-          "por_defecto": "'natural'::character varying"
-        },
-        {
-          "nombre": "rtn",
-          "tipo": "character varying(20)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "telefono",
-          "tipo": "character varying(30)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "correo",
-          "tipo": "character varying(150)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "direccion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "clientes_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX clientes_pkey ON public.clientes USING btree (id)"
-        },
-        {
-          "nombre": "idx_clientes_correo",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_clientes_correo ON public.clientes USING btree (correo)"
-        },
-        {
-          "nombre": "idx_clientes_nombre",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_clientes_nombre ON public.clientes USING btree (nombre)"
-        },
-        {
-          "nombre": "idx_clientes_rtn",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_clientes_rtn ON public.clientes USING btree (rtn)"
-        },
-        {
-          "nombre": "idx_clientes_telefono",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_clientes_telefono ON public.clientes USING btree (telefono)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "codigos_temporales",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('codigos_temporales_id_seq'::regclass)"
-        },
-        {
-          "nombre": "codigo",
-          "tipo": "character varying(6)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "expira_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "usado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "codigos_temporales_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX codigos_temporales_pkey ON public.codigos_temporales USING btree (id)"
-        },
-        {
-          "nombre": "idx_codigos_codigo",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_codigos_codigo ON public.codigos_temporales USING btree (codigo)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "componentes_producto",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('componentes_producto_id_seq'::regclass)"
-        },
-        {
-          "nombre": "producto_padre_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "producto_hijo_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "cantidad",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "componentes_producto_producto_hijo_id_fkey",
-          "columnas": [
-            "producto_hijo_id"
-          ],
-          "referencia": {
-            "tabla": "productos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "plan_cuentas",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "codigo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "clave"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "es_efectivo"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "es_sistema"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "RESTRICT",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "componentes_producto_producto_padre_id_fkey",
-          "columnas": [
-            "producto_padre_id"
-          ],
-          "referencia": {
-            "tabla": "productos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "ventas",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cliente_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "impuesto"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "total"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "estado"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "numero_factura"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "tipo_documento"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "clave_cliente"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "metodo_pago"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "anulada"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "anulada_en"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "anulada_por"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "motivo_anulacion"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "anulada_por",
+                    "tabla_destino": "usuarios",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "cliente_id",
+                    "tabla_destino": "clientes",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "usuario_id",
+                    "tabla_destino": "usuarios",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "componentes_producto_cantidad_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((cantidad > (0)::numeric))"
         },
         {
-          "nombre": "componentes_producto_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((producto_padre_id <> producto_hijo_id))"
-        },
-        {
-          "nombre": "componentes_producto_producto_padre_id_producto_hijo_id_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (producto_padre_id, producto_hijo_id)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "componentes_producto_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX componentes_producto_pkey ON public.componentes_producto USING btree (id)"
-        },
-        {
-          "nombre": "componentes_producto_producto_padre_id_producto_hijo_id_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX componentes_producto_producto_padre_id_producto_hijo_id_key ON public.componentes_producto USING btree (producto_padre_id, producto_hijo_id)"
-        },
-        {
-          "nombre": "idx_componentes_padre",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_componentes_padre ON public.componentes_producto USING btree (producto_padre_id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "compras",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('compras_id_seq'::regclass)"
-        },
-        {
-          "nombre": "proveedor_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "total",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false,
-          "por_defecto": "CURRENT_DATE"
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "estado_pago",
-          "tipo": "character varying(1)",
-          "acepta_nulo": false,
-          "por_defecto": "'C'::character varying"
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "compras_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "ingresos",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "estado_cobro"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cliente_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cliente_id",
+                    "tabla_destino": "clientes",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "compras_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "categorias",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "compras_proveedor_id_fkey",
-          "columnas": [
-            "proveedor_id"
-          ],
-          "referencia": {
-            "tabla": "proveedores",
+            "pk": [
+                "id"
+            ],
+            "nombre": "productos",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "sku"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "categoria_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "proveedor_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "precio_compra"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "precio_venta"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "unidad"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "stock"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "stock_minimo"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "imagen_url"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "es_compuesto"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "categoria_id",
+                    "tabla_destino": "categorias",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "proveedor_id",
+                    "tabla_destino": "proveedores",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "compras_estado_pago_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((estado_pago)::text = ANY ((ARRAY['P'::character varying, 'C'::character varying])::text[])))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "compras_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX compras_pkey ON public.compras USING btree (id)"
         },
         {
-          "nombre": "idx_compras_estado",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_compras_estado ON public.compras USING btree (estado_pago)"
-        },
-        {
-          "nombre": "idx_compras_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_compras_fecha ON public.compras USING btree (fecha)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "configuracion_fiscal",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('configuracion_fiscal_id_seq'::regclass)"
-        },
-        {
-          "nombre": "cai",
-          "tipo": "character varying(100)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "rango_inicio",
-          "tipo": "integer",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "rango_fin",
-          "tipo": "integer",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "numero_actual",
-          "tipo": "integer",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha_limite",
-          "tipo": "date",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "tasa_impuesto",
-          "tipo": "numeric(5,4)",
-          "acepta_nulo": false,
-          "por_defecto": "0.1500"
-        },
-        {
-          "nombre": "moneda",
-          "tipo": "character varying(10)",
-          "acepta_nulo": false,
-          "por_defecto": "'L'::character varying"
-        },
-        {
-          "nombre": "pie_legal",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [
-        {
-          "nombre": "chk_fiscal_actual",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((numero_actual >= (rango_inicio - 1)) AND (numero_actual <= rango_fin)))"
-        },
-        {
-          "nombre": "chk_fiscal_rango",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((rango_fin >= rango_inicio))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "configuracion_fiscal_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX configuracion_fiscal_pkey ON public.configuracion_fiscal USING btree (id)"
-        },
-        {
-          "nombre": "uq_configuracion_fiscal_activo",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_configuracion_fiscal_activo ON public.configuracion_fiscal USING btree (activo) WHERE activo"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "configuracion_negocio",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "1"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(150)",
-          "acepta_nulo": false,
-          "por_defecto": "'Mi Negocio'::character varying"
-        },
-        {
-          "nombre": "logo_url",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "rtn",
-          "tipo": "character varying(20)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "direccion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "telefono",
-          "tipo": "character varying(30)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "correo",
-          "tipo": "character varying(150)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "prefijo_factura_interna",
-          "tipo": "character varying(10)",
-          "acepta_nulo": false,
-          "por_defecto": "'INT'::character varying"
-        },
-        {
-          "nombre": "numero_factura_interna",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "zona_horaria",
-          "tipo": "character varying(60)",
-          "acepta_nulo": false,
-          "por_defecto": "'America/Tegucigalpa'::character varying"
-        },
-        {
-          "nombre": "dias_credito",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "30"
-        },
-        {
-          "nombre": "contabilidad_inicio",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "numero_partida_actual",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "moneda",
-          "tipo": "character varying(5)",
-          "acepta_nulo": false,
-          "por_defecto": "'L'::character varying"
-        },
-        {
-          "nombre": "formato_fecha",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false,
-          "por_defecto": "'DD/MM/YYYY'::character varying"
-        },
-        {
-          "nombre": "tasa_impuesto",
-          "tipo": "numeric(5,4)",
-          "acepta_nulo": false,
-          "por_defecto": "0.15"
-        },
-        {
-          "nombre": "paleta_id",
-          "tipo": "character varying(30)",
-          "acepta_nulo": false,
-          "por_defecto": "'azul-deportivo'::character varying"
-        },
-        {
-          "nombre": "color_primario",
-          "tipo": "character varying(7)",
-          "acepta_nulo": false,
-          "por_defecto": "'#1E40AF'::character varying"
-        },
-        {
-          "nombre": "color_acento",
-          "tipo": "character varying(7)",
-          "acepta_nulo": false,
-          "por_defecto": "'#F59E0B'::character varying"
-        },
-        {
-          "nombre": "unidades_activas",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "tipos_variante_activos",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "opciones_variante_activas",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "categorias_gasto_activas",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "tipos_ingreso_activos",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "onboarding_completado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "onboarding_paso",
-          "tipo": "smallint",
-          "acepta_nulo": false,
-          "por_defecto": "1"
-        },
-        {
-          "nombre": "onboarding_completado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "metodos_pago_activos",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [
-        {
-          "nombre": "chk_negocio_catalogo",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((((unidades_activas IS NULL) OR (jsonb_typeof(unidades_activas) = 'array'::text)) AND ((tipos_variante_activos IS NULL) OR (jsonb_typeof(tipos_variante_activos) = 'array'::text)) AND ((opciones_variante_activas IS NULL) OR (jsonb_typeof(opciones_variante_activas) = 'object'::text)) AND ((categorias_gasto_activas IS NULL) OR (jsonb_typeof(categorias_gasto_activas) = 'array'::text)) AND ((tipos_ingreso_activos IS NULL) OR (jsonb_typeof(tipos_ingreso_activos) = 'array'::text))))"
-        },
-        {
-          "nombre": "chk_negocio_colores",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((((color_primario)::text ~ '^#[0-9A-Fa-f]{6}$'::text) AND ((color_acento)::text ~ '^#[0-9A-Fa-f]{6}$'::text)))"
-        },
-        {
-          "nombre": "chk_negocio_metodos_pago",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((metodos_pago_activos IS NULL) OR (jsonb_typeof(metodos_pago_activos) = 'array'::text)))"
-        },
-        {
-          "nombre": "chk_negocio_onboarding",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((onboarding_paso >= 1) AND (onboarding_paso <= 6)))"
-        },
-        {
-          "nombre": "chk_negocio_regional",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((tasa_impuesto >= (0)::numeric) AND (tasa_impuesto <= (1)::numeric) AND (btrim((moneda)::text) <> ''::text) AND (btrim((formato_fecha)::text) <> ''::text)))"
-        },
-        {
-          "nombre": "configuracion_negocio_id_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((id = 1))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "configuracion_negocio_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX configuracion_negocio_pkey ON public.configuracion_negocio USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "detalle_compra",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('detalle_compra_id_seq'::regclass)"
-        },
-        {
-          "nombre": "compra_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "producto_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "variante_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cantidad",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "precio_unitario",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "subtotal",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "detalle_compra_compra_id_fkey",
-          "columnas": [
-            "compra_id"
-          ],
-          "referencia": {
-            "tabla": "compras",
+            "pk": [
+                "id"
+            ],
+            "nombre": "proveedores",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "rtn"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "contacto"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "correo"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "direccion"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "detalle_compra_producto_id_fkey",
-          "columnas": [
-            "producto_id"
-          ],
-          "referencia": {
-            "tabla": "productos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "variantes_producto",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "sku"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre_variante"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "atributos"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "stock"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "stock_minimo"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "RESTRICT",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "detalle_compra_variante_id_fkey",
-          "columnas": [
-            "variante_id"
-          ],
-          "referencia": {
-            "tabla": "variantes_producto",
+            "pk": [
+                "id"
+            ],
+            "nombre": "clientes",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "rtn"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "correo"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "direccion"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "SET NULL",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "detalle_compra_cantidad_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((cantidad > (0)::numeric))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "detalle_compra_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX detalle_compra_pkey ON public.detalle_compra USING btree (id)"
         },
         {
-          "nombre": "idx_detalle_compra_compra",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_detalle_compra_compra ON public.detalle_compra USING btree (compra_id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "detalle_venta",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('detalle_venta_id_seq'::regclass)"
-        },
-        {
-          "nombre": "venta_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "producto_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "variante_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cantidad",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "precio_unitario",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "costo_unitario",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "subtotal",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "componentes",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "detalle_venta_producto_id_fkey",
-          "columnas": [
-            "producto_id"
-          ],
-          "referencia": {
-            "tabla": "productos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "componentes_producto",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "producto_padre_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "producto_hijo_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_hijo_id",
+                    "tabla_destino": "productos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "producto_padre_id",
+                    "tabla_destino": "productos",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "RESTRICT",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "detalle_venta_variante_id_fkey",
-          "columnas": [
-            "variante_id"
-          ],
-          "referencia": {
-            "tabla": "variantes_producto",
+            "pk": [
+                "id"
+            ],
+            "nombre": "configuracion_fiscal",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "cai"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "rango_inicio"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "rango_fin"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "numero_actual"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_limite"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "tasa_impuesto"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "moneda"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "pie_legal"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "SET NULL",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "detalle_venta_venta_id_fkey",
-          "columnas": [
-            "venta_id"
-          ],
-          "referencia": {
-            "tabla": "ventas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "detalle_venta",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "venta_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "variante_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "precio_unitario"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "costo_unitario"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "componentes"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "variante_id",
+                    "tabla_destino": "variantes_producto",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "venta_id",
+                    "tabla_destino": "ventas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "chk_detalle_componentes",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((componentes IS NULL) OR (jsonb_typeof(componentes) = 'array'::text)))"
         },
         {
-          "nombre": "detalle_venta_cantidad_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((cantidad > (0)::numeric))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "detalle_venta_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX detalle_venta_pkey ON public.detalle_venta USING btree (id)"
-        },
-        {
-          "nombre": "idx_detalle_venta_prod",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_detalle_venta_prod ON public.detalle_venta USING btree (producto_id)"
-        },
-        {
-          "nombre": "idx_detalle_venta_venta",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_detalle_venta_venta ON public.detalle_venta USING btree (venta_id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "gastos",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('gastos_id_seq'::regclass)"
-        },
-        {
-          "nombre": "categoria",
-          "tipo": "character varying(30)",
-          "acepta_nulo": false,
-          "por_defecto": "'otros'::character varying"
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "character varying(255)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false,
-          "por_defecto": "CURRENT_DATE"
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "estado_pago",
-          "tipo": "character varying(1)",
-          "acepta_nulo": false,
-          "por_defecto": "'C'::character varying"
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "proveedor_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "gastos_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "abonos_clientes",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "venta_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "ingreso_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "anulado_en"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "motivo_anulacion"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "ingreso_id",
+                    "tabla_destino": "ingresos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "venta_id",
+                    "tabla_destino": "ventas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "gastos_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "compras",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "proveedor_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "total"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "estado_pago"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "proveedor_id",
+                    "tabla_destino": "proveedores",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "gastos_proveedor_id_fkey",
-          "columnas": [
-            "proveedor_id"
-          ],
-          "referencia": {
-            "tabla": "proveedores",
+            "pk": [
+                "id"
+            ],
+            "nombre": "gastos",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "categoria"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "estado_pago"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "proveedor_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "proveedor_id",
+                    "tabla_destino": "proveedores",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "gastos_estado_pago_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((estado_pago)::text = ANY ((ARRAY['P'::character varying, 'C'::character varying])::text[])))"
         },
         {
-          "nombre": "gastos_monto_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((monto >= (0)::numeric))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "gastos_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX gastos_pkey ON public.gastos USING btree (id)"
-        },
-        {
-          "nombre": "idx_gastos_estado",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_gastos_estado ON public.gastos USING btree (estado_pago)"
-        },
-        {
-          "nombre": "idx_gastos_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_gastos_fecha ON public.gastos USING btree (fecha)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "ingresos",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('ingresos_id_seq'::regclass)"
-        },
-        {
-          "nombre": "tipo",
-          "tipo": "character varying(30)",
-          "acepta_nulo": false,
-          "por_defecto": "'otros'::character varying"
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "character varying(255)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false,
-          "por_defecto": "CURRENT_DATE"
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "estado_cobro",
-          "tipo": "character varying(1)",
-          "acepta_nulo": false,
-          "por_defecto": "'C'::character varying"
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cliente_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "ingresos_cliente_id_fkey",
-          "columnas": [
-            "cliente_id"
-          ],
-          "referencia": {
-            "tabla": "clientes",
+            "pk": [
+                "id"
+            ],
+            "nombre": "pagos_proveedores",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "compra_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "gasto_id"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "anulado_en"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "motivo_anulacion"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "compra_id",
+                    "tabla_destino": "compras",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "gasto_id",
+                    "tabla_destino": "gastos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "ingresos_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "permisos",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "modulo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "accion"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "ingresos_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "recuperacion_contrasena",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "codigo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "expiracion"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "usado"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "creado_por"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "usado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "usuario_id",
+                    "tabla_destino": "usuarios",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "ingresos_estado_cobro_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((estado_cobro)::text = ANY ((ARRAY['P'::character varying, 'C'::character varying])::text[])))"
         },
         {
-          "nombre": "ingresos_monto_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((monto >= (0)::numeric))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_ingresos_estado",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ingresos_estado ON public.ingresos USING btree (estado_cobro)"
-        },
-        {
-          "nombre": "idx_ingresos_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ingresos_fecha ON public.ingresos USING btree (fecha)"
-        },
-        {
-          "nombre": "ingresos_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX ingresos_pkey ON public.ingresos USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "pagos_proveedores",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('pagos_proveedores_id_seq'::regclass)"
-        },
-        {
-          "nombre": "compra_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "gasto_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "anulado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "motivo_anulacion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "pagos_proveedores_compra_id_fkey",
-          "columnas": [
-            "compra_id"
-          ],
-          "referencia": {
-            "tabla": "compras",
+            "pk": [
+                "id"
+            ],
+            "nombre": "roles",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "es_sistema"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "pagos_proveedores_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "rol_id",
+                "permiso_id"
+            ],
+            "nombre": "roles_permisos",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "rol_id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "permiso_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "permiso_id",
+                    "tabla_destino": "permisos",
+                    "columna_destino": "id"
+                },
+                {
+                    "columna": "rol_id",
+                    "tabla_destino": "roles",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "pagos_proveedores_gasto_id_fkey",
-          "columnas": [
-            "gasto_id"
-          ],
-          "referencia": {
-            "tabla": "gastos",
+            "pk": [
+                "id"
+            ],
+            "nombre": "usuarios",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "usuario"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "contrasena"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "rol_id"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "debe_cambiar_contrasena"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "intentos_fallidos"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "bloqueado_hasta"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "sesion_version"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "ultimo_acceso"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "contrasena_cambiada_en"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "onboarding_pendiente"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "rol_id",
+                    "tabla_destino": "roles",
+                    "columna_destino": "id"
+                }
+            ],
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         },
         {
-          "nombre": "pagos_proveedores_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "auditoria",
             "columnas": [
-              "id"
+                {
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "accion"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "entidad"
+                },
+                {
+                    "tipo": "bigint",
+                    "nombre": "entidad_id"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "detalles"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "usuario_nombre"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "ip"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "chk_pago_origen",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((((compra_id IS NOT NULL))::integer + ((gasto_id IS NOT NULL))::integer) = 1))"
         },
         {
-          "nombre": "pagos_proveedores_monto_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK ((monto > (0)::numeric))"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_pagos_compra",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_pagos_compra ON public.pagos_proveedores USING btree (compra_id) WHERE (compra_id IS NOT NULL)"
-        },
-        {
-          "nombre": "idx_pagos_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_pagos_fecha ON public.pagos_proveedores USING btree (fecha)"
-        },
-        {
-          "nombre": "idx_pagos_gasto",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_pagos_gasto ON public.pagos_proveedores USING btree (gasto_id) WHERE (gasto_id IS NOT NULL)"
-        },
-        {
-          "nombre": "pagos_proveedores_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX pagos_proveedores_pkey ON public.pagos_proveedores USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "partida_lineas",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('partida_lineas_id_seq'::regclass)"
-        },
-        {
-          "nombre": "partida_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "cuenta_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "debe",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "haber",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "detalle",
-          "tipo": "character varying(200)",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "partida_lineas_cuenta_id_fkey",
-          "columnas": [
-            "cuenta_id"
-          ],
-          "referencia": {
-            "tabla": "plan_cuentas",
+            "pk": [
+                "id"
+            ],
+            "nombre": "configuracion_negocio",
             "columnas": [
-              "id"
+                {
+                    "tipo": "integer",
+                    "nombre": "id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "logo_url"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "rtn"
+                },
+                {
+                    "tipo": "text",
+                    "nombre": "direccion"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "correo"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "prefijo_factura_interna"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "numero_factura_interna"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "zona_horaria"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "dias_credito"
+                },
+                {
+                    "tipo": "date",
+                    "nombre": "contabilidad_inicio"
+                },
+                {
+                    "tipo": "integer",
+                    "nombre": "numero_partida_actual"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "moneda"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "formato_fecha"
+                },
+                {
+                    "tipo": "numeric",
+                    "nombre": "tasa_impuesto"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "paleta_id"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "color_primario"
+                },
+                {
+                    "tipo": "character varying",
+                    "nombre": "color_acento"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "unidades_activas"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "tipos_variante_activos"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "opciones_variante_activas"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "categorias_gasto_activas"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "tipos_ingreso_activos"
+                },
+                {
+                    "tipo": "boolean",
+                    "nombre": "onboarding_completado"
+                },
+                {
+                    "tipo": "smallint",
+                    "nombre": "onboarding_paso"
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "nombre": "onboarding_completado_en"
+                },
+                {
+                    "tipo": "jsonb",
+                    "nombre": "metodos_pago_activos"
+                }
+            ],
+            "relaciones": null,
+            "politicas_rls": [
             ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        },
-        {
-          "nombre": "partida_lineas_partida_id_fkey",
-          "columnas": [
-            "partida_id"
-          ],
-          "referencia": {
-            "tabla": "partidas",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
         }
-      ],
-      "restricciones": [
-        {
-          "nombre": "chk_partida_linea",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((debe >= (0)::numeric) AND (haber >= (0)::numeric) AND ((debe > (0)::numeric) <> (haber > (0)::numeric))))"
-        },
-        {
-          "nombre": "trg_partida_balanceada",
-          "tipo": "t",
-          "definicion": "TRIGGER DEFERRABLE INITIALLY DEFERRED"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_partida_lineas_cuenta",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_partida_lineas_cuenta ON public.partida_lineas USING btree (cuenta_id)"
-        },
-        {
-          "nombre": "idx_partida_lineas_partida",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_partida_lineas_partida ON public.partida_lineas USING btree (partida_id)"
-        },
-        {
-          "nombre": "partida_lineas_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX partida_lineas_pkey ON public.partida_lineas USING btree (id)"
-        }
-      ],
-      "disparadores": [
-        {
-          "nombre": "trg_partida_balanceada",
-          "definicion": "CREATE CONSTRAINT TRIGGER trg_partida_balanceada AFTER INSERT ON public.partida_lineas DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verificar_partida_balanceada()"
-        },
-        {
-          "nombre": "trg_partida_lineas_inmutables",
-          "definicion": "CREATE TRIGGER trg_partida_lineas_inmutables BEFORE DELETE OR UPDATE ON public.partida_lineas FOR EACH ROW EXECUTE FUNCTION bloquear_cambios_partidas()"
-        }
-      ]
-    },
-    {
-      "nombre": "partidas",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('partidas_id_seq'::regclass)"
-        },
-        {
-          "nombre": "numero",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "fecha",
-          "tipo": "date",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "character varying(300)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "origen_tipo",
-          "tipo": "character varying(30)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "origen_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "reversa_de",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "partidas_reversa_de_fkey",
-          "columnas": [
-            "reversa_de"
-          ],
-          "referencia": {
-            "tabla": "partidas",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "partidas_numero_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (numero)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_partidas_fecha",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_partidas_fecha ON public.partidas USING btree (fecha, id)"
-        },
-        {
-          "nombre": "idx_partidas_origen",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_partidas_origen ON public.partidas USING btree (origen_tipo, origen_id)"
-        },
-        {
-          "nombre": "partidas_numero_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX partidas_numero_key ON public.partidas USING btree (numero)"
-        },
-        {
-          "nombre": "partidas_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX partidas_pkey ON public.partidas USING btree (id)"
-        },
-        {
-          "nombre": "uq_partidas_reversa",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_partidas_reversa ON public.partidas USING btree (reversa_de) WHERE (reversa_de IS NOT NULL)"
-        }
-      ],
-      "disparadores": [
-        {
-          "nombre": "trg_partidas_inmutables",
-          "definicion": "CREATE TRIGGER trg_partidas_inmutables BEFORE DELETE OR UPDATE ON public.partidas FOR EACH ROW EXECUTE FUNCTION bloquear_cambios_partidas()"
-        }
-      ]
-    },
-    {
-      "nombre": "permisos",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('permisos_id_seq'::regclass)"
-        },
-        {
-          "nombre": "modulo",
-          "tipo": "character varying(30)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "accion",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "character varying(200)",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [
-        {
-          "nombre": "uq_permisos",
-          "tipo": "unica",
-          "definicion": "UNIQUE (modulo, accion)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "permisos_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX permisos_pkey ON public.permisos USING btree (id)"
-        },
-        {
-          "nombre": "uq_permisos",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_permisos ON public.permisos USING btree (modulo, accion)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "plan_cuentas",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('plan_cuentas_id_seq'::regclass)"
-        },
-        {
-          "nombre": "codigo",
-          "tipo": "character varying(10)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "clave",
-          "tipo": "character varying(40)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(120)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "tipo",
-          "tipo": "character varying(12)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "es_efectivo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "es_sistema",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [
-        {
-          "nombre": "plan_cuentas_tipo_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((tipo)::text = ANY ((ARRAY['activo'::character varying, 'pasivo'::character varying, 'patrimonio'::character varying, 'ingreso'::character varying, 'gasto'::character varying])::text[])))"
-        },
-        {
-          "nombre": "plan_cuentas_clave_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (clave)"
-        },
-        {
-          "nombre": "plan_cuentas_codigo_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (codigo)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "plan_cuentas_clave_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX plan_cuentas_clave_key ON public.plan_cuentas USING btree (clave)"
-        },
-        {
-          "nombre": "plan_cuentas_codigo_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX plan_cuentas_codigo_key ON public.plan_cuentas USING btree (codigo)"
-        },
-        {
-          "nombre": "plan_cuentas_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX plan_cuentas_pkey ON public.plan_cuentas USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "productos",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('productos_id_seq'::regclass)"
-        },
-        {
-          "nombre": "sku",
-          "tipo": "character varying(50)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(200)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "categoria_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "proveedor_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "precio_compra",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "precio_venta",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "unidad",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false,
-          "por_defecto": "'unidad'::character varying"
-        },
-        {
-          "nombre": "stock",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "stock_minimo",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "imagen_url",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "es_compuesto",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "productos_categoria_id_fkey",
-          "columnas": [
-            "categoria_id"
-          ],
-          "referencia": {
-            "tabla": "categorias",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "SET NULL",
-          "al_actualizar": "NO ACTION"
-        },
-        {
-          "nombre": "productos_proveedor_id_fkey",
-          "columnas": [
-            "proveedor_id"
-          ],
-          "referencia": {
-            "tabla": "proveedores",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "SET NULL",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "productos_sku_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (sku)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_productos_categoria",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_productos_categoria ON public.productos USING btree (categoria_id)"
-        },
-        {
-          "nombre": "idx_productos_nombre",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_productos_nombre ON public.productos USING btree (nombre)"
-        },
-        {
-          "nombre": "idx_productos_proveedor",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_productos_proveedor ON public.productos USING btree (proveedor_id)"
-        },
-        {
-          "nombre": "productos_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX productos_pkey ON public.productos USING btree (id)"
-        },
-        {
-          "nombre": "productos_sku_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX productos_sku_key ON public.productos USING btree (sku)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "proveedores",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('proveedores_id_seq'::regclass)"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(150)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "tipo",
-          "tipo": "character varying(20)",
-          "acepta_nulo": false,
-          "por_defecto": "'empresa'::character varying"
-        },
-        {
-          "nombre": "rtn",
-          "tipo": "character varying(20)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "contacto",
-          "tipo": "character varying(150)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "telefono",
-          "tipo": "character varying(30)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "correo",
-          "tipo": "character varying(150)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "direccion",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "notas",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "idx_proveedores_correo",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_proveedores_correo ON public.proveedores USING btree (correo)"
-        },
-        {
-          "nombre": "idx_proveedores_nombre",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_proveedores_nombre ON public.proveedores USING btree (nombre)"
-        },
-        {
-          "nombre": "idx_proveedores_rtn",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_proveedores_rtn ON public.proveedores USING btree (rtn)"
-        },
-        {
-          "nombre": "proveedores_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX proveedores_pkey ON public.proveedores USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "recuperacion_contrasena",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('recuperacion_contrasena_id_seq'::regclass)"
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "codigo",
-          "tipo": "character varying(64)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "expiracion",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "usado",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "creado_por",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "usado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "recuperacion_contrasena_usuario_id_fkey",
-          "columnas": [
-            "usuario_id"
-          ],
-          "referencia": {
-            "tabla": "usuarios",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "idx_recuperacion_usuario",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_recuperacion_usuario ON public.recuperacion_contrasena USING btree (usuario_id, usado)"
-        },
-        {
-          "nombre": "recuperacion_contrasena_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX recuperacion_contrasena_pkey ON public.recuperacion_contrasena USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "roles",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('roles_id_seq'::regclass)"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(40)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "descripcion",
-          "tipo": "character varying(200)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "es_sistema",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "roles_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (id)"
-        },
-        {
-          "nombre": "uq_roles_nombre",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_roles_nombre ON public.roles USING btree (lower((nombre)::text))"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "roles_permisos",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "rol_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "permiso_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        }
-      ],
-      "llave_primaria": [
-        "rol_id",
-        "permiso_id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "roles_permisos_permiso_id_fkey",
-          "columnas": [
-            "permiso_id"
-          ],
-          "referencia": {
-            "tabla": "permisos",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        },
-        {
-          "nombre": "roles_permisos_rol_id_fkey",
-          "columnas": [
-            "rol_id"
-          ],
-          "referencia": {
-            "tabla": "roles",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [],
-      "indices": [
-        {
-          "nombre": "idx_roles_permisos_permiso",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_roles_permisos_permiso ON public.roles_permisos USING btree (permiso_id)"
-        },
-        {
-          "nombre": "roles_permisos_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX roles_permisos_pkey ON public.roles_permisos USING btree (rol_id, permiso_id)"
-        }
-      ],
-      "disparadores": [
-        {
-          "nombre": "trg_roles_permisos_configuracion",
-          "definicion": "CREATE TRIGGER trg_roles_permisos_configuracion BEFORE INSERT ON public.roles_permisos FOR EACH ROW EXECUTE FUNCTION validar_permiso_rol()"
-        }
-      ]
-    },
-    {
-      "nombre": "usuarios",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('usuarios_id_seq'::regclass)"
-        },
-        {
-          "nombre": "nombre",
-          "tipo": "character varying(150)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "usuario",
-          "tipo": "character varying(60)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "contrasena",
-          "tipo": "character varying(255)",
-          "acepta_nulo": false,
-          "descripcion": "Hash bcrypt (pgcrypto). Nunca texto plano."
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "rol_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "debe_cambiar_contrasena",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "intentos_fallidos",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "bloqueado_hasta",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "sesion_version",
-          "tipo": "integer",
-          "acepta_nulo": false,
-          "por_defecto": "1"
-        },
-        {
-          "nombre": "ultimo_acceso",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "contrasena_cambiada_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "onboarding_pendiente",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "usuarios_rol_id_fkey",
-          "columnas": [
-            "rol_id"
-          ],
-          "referencia": {
-            "tabla": "roles",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "chk_contrasena_hash",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((contrasena)::text ~ '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$'::text))"
-        },
-        {
-          "nombre": "usuarios_usuario_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (usuario)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_usuarios_rol",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_usuarios_rol ON public.usuarios USING btree (rol_id)"
-        },
-        {
-          "nombre": "uq_usuarios_usuario_minuscula",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_usuarios_usuario_minuscula ON public.usuarios USING btree (lower((usuario)::text))"
-        },
-        {
-          "nombre": "usuarios_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX usuarios_pkey ON public.usuarios USING btree (id)"
-        },
-        {
-          "nombre": "usuarios_usuario_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX usuarios_usuario_key ON public.usuarios USING btree (usuario)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "variantes_producto",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('variantes_producto_id_seq'::regclass)"
-        },
-        {
-          "nombre": "producto_id",
-          "tipo": "bigint",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "sku",
-          "tipo": "character varying(50)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "nombre_variante",
-          "tipo": "character varying(100)",
-          "acepta_nulo": false
-        },
-        {
-          "nombre": "atributos",
-          "tipo": "jsonb",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "stock",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "stock_minimo",
-          "tipo": "numeric(12,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "activo",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "true"
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "variantes_producto_producto_id_fkey",
-          "columnas": [
-            "producto_id"
-          ],
-          "referencia": {
-            "tabla": "productos",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "CASCADE",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "variantes_producto_producto_id_nombre_variante_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (producto_id, nombre_variante)"
-        },
-        {
-          "nombre": "variantes_producto_sku_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (sku)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_variantes_producto",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_variantes_producto ON public.variantes_producto USING btree (producto_id)"
-        },
-        {
-          "nombre": "variantes_producto_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX variantes_producto_pkey ON public.variantes_producto USING btree (id)"
-        },
-        {
-          "nombre": "variantes_producto_producto_id_nombre_variante_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX variantes_producto_producto_id_nombre_variante_key ON public.variantes_producto USING btree (producto_id, nombre_variante)"
-        },
-        {
-          "nombre": "variantes_producto_sku_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX variantes_producto_sku_key ON public.variantes_producto USING btree (sku)"
-        }
-      ],
-      "disparadores": []
-    },
-    {
-      "nombre": "ventas",
-      "seguridad_por_filas": true,
-      "columnas": [
-        {
-          "nombre": "id",
-          "tipo": "bigint",
-          "acepta_nulo": false,
-          "por_defecto": "nextval('ventas_id_seq'::regclass)"
-        },
-        {
-          "nombre": "cliente_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "usuario_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "subtotal",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "impuesto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "total",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": false,
-          "por_defecto": "0"
-        },
-        {
-          "nombre": "estado",
-          "tipo": "character varying(1)",
-          "acepta_nulo": false,
-          "por_defecto": "'P'::character varying"
-        },
-        {
-          "nombre": "numero_factura",
-          "tipo": "character varying(80)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "creado_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": false,
-          "por_defecto": "now()"
-        },
-        {
-          "nombre": "tipo_documento",
-          "tipo": "character varying(10)",
-          "acepta_nulo": false,
-          "por_defecto": "'fiscal'::character varying"
-        },
-        {
-          "nombre": "clave_cliente",
-          "tipo": "character varying(64)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "metodo_pago",
-          "tipo": "character varying(20)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulada",
-          "tipo": "boolean",
-          "acepta_nulo": false,
-          "por_defecto": "false"
-        },
-        {
-          "nombre": "anulada_en",
-          "tipo": "timestamp with time zone",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "anulada_por",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "motivo_anulacion",
-          "tipo": "character varying(300)",
-          "acepta_nulo": true
-        }
-      ],
-      "llave_primaria": [
-        "id"
-      ],
-      "llaves_foraneas": [
-        {
-          "nombre": "ventas_anulada_por_fkey",
-          "columnas": [
-            "anulada_por"
-          ],
-          "referencia": {
-            "tabla": "usuarios",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        },
-        {
-          "nombre": "ventas_cliente_id_fkey",
-          "columnas": [
-            "cliente_id"
-          ],
-          "referencia": {
-            "tabla": "clientes",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "SET NULL",
-          "al_actualizar": "NO ACTION"
-        },
-        {
-          "nombre": "ventas_usuario_id_fkey",
-          "columnas": [
-            "usuario_id"
-          ],
-          "referencia": {
-            "tabla": "usuarios",
-            "columnas": [
-              "id"
-            ]
-          },
-          "al_borrar": "NO ACTION",
-          "al_actualizar": "NO ACTION"
-        }
-      ],
-      "restricciones": [
-        {
-          "nombre": "chk_ventas_anulacion",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((anulada AND (anulada_en IS NOT NULL) AND (motivo_anulacion IS NOT NULL)) OR ((NOT anulada) AND (anulada_en IS NULL) AND (anulada_por IS NULL) AND (motivo_anulacion IS NULL))))"
-        },
-        {
-          "nombre": "chk_ventas_metodo_pago",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((metodo_pago IS NULL) OR ((metodo_pago)::text = ANY ((ARRAY['efectivo'::character varying, 'tarjeta'::character varying, 'transferencia'::character varying, 'cheque'::character varying])::text[]))))"
-        },
-        {
-          "nombre": "ventas_estado_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((estado)::text = ANY ((ARRAY['P'::character varying, 'C'::character varying])::text[])))"
-        },
-        {
-          "nombre": "ventas_tipo_documento_check",
-          "tipo": "verificacion",
-          "definicion": "CHECK (((tipo_documento)::text = ANY ((ARRAY['fiscal'::character varying, 'interno'::character varying])::text[])))"
-        },
-        {
-          "nombre": "ventas_numero_factura_key",
-          "tipo": "unica",
-          "definicion": "UNIQUE (numero_factura)"
-        }
-      ],
-      "indices": [
-        {
-          "nombre": "idx_ventas_anuladas",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_anuladas ON public.ventas USING btree (anulada_en) WHERE anulada"
-        },
-        {
-          "nombre": "idx_ventas_cliente",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_cliente ON public.ventas USING btree (cliente_id)"
-        },
-        {
-          "nombre": "idx_ventas_creado_en",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_creado_en ON public.ventas USING btree (creado_en)"
-        },
-        {
-          "nombre": "idx_ventas_estado",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_estado ON public.ventas USING btree (estado)"
-        },
-        {
-          "nombre": "idx_ventas_tipo",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_tipo ON public.ventas USING btree (tipo_documento)"
-        },
-        {
-          "nombre": "idx_ventas_usuario",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_usuario ON public.ventas USING btree (usuario_id)"
-        },
-        {
-          "nombre": "idx_ventas_vencimiento",
-          "unico": false,
-          "primario": false,
-          "definicion": "CREATE INDEX idx_ventas_vencimiento ON public.ventas USING btree (fecha_vencimiento) WHERE ((estado)::text = 'P'::text)"
-        },
-        {
-          "nombre": "uq_ventas_clave_cliente",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX uq_ventas_clave_cliente ON public.ventas USING btree (clave_cliente) WHERE (clave_cliente IS NOT NULL)"
-        },
-        {
-          "nombre": "ventas_numero_factura_key",
-          "unico": true,
-          "primario": false,
-          "definicion": "CREATE UNIQUE INDEX ventas_numero_factura_key ON public.ventas USING btree (numero_factura)"
-        },
-        {
-          "nombre": "ventas_pkey",
-          "unico": true,
-          "primario": true,
-          "definicion": "CREATE UNIQUE INDEX ventas_pkey ON public.ventas USING btree (id)"
-        }
-      ],
-      "disparadores": []
-    }
-  ],
-  "vistas": [
-    {
-      "nombre": "v_cxc",
-      "materializada": false,
-      "columnas": [
-        {
-          "nombre": "origen",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "doc_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "cliente_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "tercero",
-          "tipo": "character varying",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "referencia",
-          "tipo": "character varying",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "fecha_doc",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "saldo",
-          "tipo": "numeric",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "vence",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "plazo_estimado",
-          "tipo": "boolean",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "dias_vencido",
-          "tipo": "integer",
-          "acepta_nulo": true
-        }
-      ],
-      "definicion": " SELECT x.origen,\n    x.doc_id,\n    x.cliente_id,\n    x.tercero,\n    x.referencia,\n    x.fecha_doc,\n    x.fecha_vencimiento,\n    x.monto,\n    x.saldo,\n    COALESCE(x.fecha_vencimiento, x.fecha_doc + n.dias_credito) AS vence,\n    x.fecha_vencimiento IS NULL AS plazo_estimado,\n    hoy_negocio() - COALESCE(x.fecha_vencimiento, x.fecha_doc + n.dias_credito) AS dias_vencido\n   FROM ( SELECT 'venta'::text AS origen,\n            v.id AS doc_id,\n            v.cliente_id,\n            COALESCE(c.nombre, 'Consumidor Final'::character varying) AS tercero,\n                CASE\n                    WHEN v.tipo_documento::text = 'fiscal'::text THEN ('Factura '::text || regexp_replace(v.numero_factura::text, '^.*-'::text, ''::text))::character varying\n                    ELSE v.numero_factura\n                END AS referencia,\n            fecha_local(v.creado_en) AS fecha_doc,\n            v.fecha_vencimiento,\n            v.total AS monto,\n            round(v.total - COALESCE(( SELECT sum(a.monto) AS sum\n                   FROM abonos_clientes a\n                  WHERE a.venta_id = v.id AND NOT a.anulado), 0::numeric), 2) AS saldo\n           FROM ventas v\n             LEFT JOIN clientes c ON c.id = v.cliente_id\n          WHERE v.estado::text = 'P'::text AND NOT v.anulada\n        UNION ALL\n         SELECT 'ingreso'::text AS text,\n            i.id,\n            i.cliente_id,\n            COALESCE(c.nombre, 'Sin cliente'::character varying) AS \"coalesce\",\n            i.descripcion,\n            i.fecha,\n            i.fecha_vencimiento,\n            i.monto,\n            round(i.monto - COALESCE(( SELECT sum(a.monto) AS sum\n                   FROM abonos_clientes a\n                  WHERE a.ingreso_id = i.id AND NOT a.anulado), 0::numeric), 2) AS round\n           FROM ingresos i\n             LEFT JOIN clientes c ON c.id = i.cliente_id\n          WHERE i.estado_cobro::text = 'P'::text AND NOT i.anulado) x\n     CROSS JOIN ( SELECT configuracion_negocio.dias_credito\n           FROM configuracion_negocio\n          WHERE configuracion_negocio.id = 1) n;"
-    },
-    {
-      "nombre": "v_cxp",
-      "materializada": false,
-      "columnas": [
-        {
-          "nombre": "origen",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "doc_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "proveedor_id",
-          "tipo": "bigint",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "tercero",
-          "tipo": "character varying",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "referencia",
-          "tipo": "text",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "fecha_doc",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "fecha_vencimiento",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "monto",
-          "tipo": "numeric(18,2)",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "saldo",
-          "tipo": "numeric",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "vence",
-          "tipo": "date",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "plazo_estimado",
-          "tipo": "boolean",
-          "acepta_nulo": true
-        },
-        {
-          "nombre": "dias_vencido",
-          "tipo": "integer",
-          "acepta_nulo": true
-        }
-      ],
-      "definicion": " SELECT x.origen,\n    x.doc_id,\n    x.proveedor_id,\n    x.tercero,\n    x.referencia,\n    x.fecha_doc,\n    x.fecha_vencimiento,\n    x.monto,\n    x.saldo,\n    COALESCE(x.fecha_vencimiento, x.fecha_doc + n.dias_credito) AS vence,\n    x.fecha_vencimiento IS NULL AS plazo_estimado,\n    hoy_negocio() - COALESCE(x.fecha_vencimiento, x.fecha_doc + n.dias_credito) AS dias_vencido\n   FROM ( SELECT 'compra'::text AS origen,\n            c.id AS doc_id,\n            c.proveedor_id,\n            COALESCE(p.nombre, 'Sin proveedor'::character varying) AS tercero,\n            'Compra #'::text || c.id AS referencia,\n            c.fecha AS fecha_doc,\n            c.fecha_vencimiento,\n            c.total AS monto,\n            round(c.total - COALESCE(( SELECT sum(a.monto) AS sum\n                   FROM pagos_proveedores a\n                  WHERE a.compra_id = c.id AND NOT a.anulado), 0::numeric), 2) AS saldo\n           FROM compras c\n             LEFT JOIN proveedores p ON p.id = c.proveedor_id\n          WHERE c.estado_pago::text = 'P'::text\n        UNION ALL\n         SELECT 'gasto'::text AS text,\n            g.id,\n            g.proveedor_id,\n            COALESCE(p.nombre, 'Acreedores varios'::character varying) AS \"coalesce\",\n            g.descripcion,\n            g.fecha,\n            g.fecha_vencimiento,\n            g.monto,\n            round(g.monto - COALESCE(( SELECT sum(a.monto) AS sum\n                   FROM pagos_proveedores a\n                  WHERE a.gasto_id = g.id AND NOT a.anulado), 0::numeric), 2) AS round\n           FROM gastos g\n             LEFT JOIN proveedores p ON p.id = g.proveedor_id\n          WHERE g.estado_pago::text = 'P'::text AND NOT g.anulado) x\n     CROSS JOIN ( SELECT configuracion_negocio.dias_credito\n           FROM configuracion_negocio\n          WHERE configuracion_negocio.id = 1) n;"
-    }
-  ],
-  "funciones": [
-    {
-      "nombre": "actualizar_rol",
-      "argumentos": "p_id bigint, p_nombre text, p_descripcion text, p_activo boolean, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "actualizar_usuario",
-      "argumentos": "p_id bigint, p_nombre text, p_rol_id bigint, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_abono_cliente",
-      "argumentos": "p_abono_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_gasto",
-      "argumentos": "p_gasto_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_ingreso",
-      "argumentos": "p_ingreso_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_pago_proveedor",
-      "argumentos": "p_pago_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_partida",
-      "argumentos": "p_partida_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_partida_manual",
-      "argumentos": "p_partida_id bigint, p_usuario_id bigint, p_motivo text DEFAULT NULL::text",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "anular_venta",
-      "argumentos": "p_venta_id bigint, p_usuario_id bigint, p_motivo text, p_ip text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "autenticar_usuario",
-      "argumentos": "p_usuario text, p_contrasena text, p_ip text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "bloquear_cambios_auditoria",
-      "argumentos": "",
-      "retorna": "trigger",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "bloquear_cambios_partidas",
-      "argumentos": "",
-      "retorna": "trigger",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "cambiar_contrasena",
-      "argumentos": "p_usuario_id bigint, p_actual text, p_nueva text, p_ip text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "cambiar_estado_usuario",
-      "argumentos": "p_id bigint, p_activo boolean, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "completar_auditoria",
-      "argumentos": "",
-      "retorna": "trigger",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "completar_onboarding",
-      "argumentos": "p_usuario_id bigint, p_ip text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "conciliar_inventario",
-      "argumentos": "p_usuario_id bigint, p_contra character varying DEFAULT 'ajuste'::character varying",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "contabilizar_venta",
-      "argumentos": "p_venta_id bigint",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "crear_partida",
-      "argumentos": "p_fecha date, p_descripcion text, p_origen_tipo character varying, p_origen_id bigint, p_usuario_id bigint, p_lineas jsonb, p_reversa_de bigint DEFAULT NULL::bigint",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "crear_rol",
-      "argumentos": "p_nombre text, p_descripcion text, p_copiar_de bigint, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "crear_usuario",
-      "argumentos": "p_nombre text, p_usuario text, p_contrasena text, p_rol_id bigint, p_debe_cambiar boolean, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "crear_venta",
-      "argumentos": "p_cliente_id bigint, p_usuario_id bigint, p_items jsonb, p_subtotal numeric, p_impuesto numeric, p_total numeric, p_numero_factura character varying DEFAULT NULL::character varying, p_estado character varying DEFAULT 'P'::character varying, p_metodo_pago character varying DEFAULT NULL::character varying",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "cuenta_efectivo",
-      "argumentos": "p_clave character varying",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "cuenta_metodo_pago",
-      "argumentos": "p_metodo character varying",
-      "retorna": "character varying",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "cuenta_por_clave",
-      "argumentos": "p_clave character varying",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "eliminar_rol",
-      "argumentos": "p_id bigint, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_dia_semana",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_kpis",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_lineas",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint",
-      "retorna": "TABLE(venta_id bigint, usuario_id bigint, tipo_documento character varying, estado character varying, creado_en timestamp with time zone, fecha date, producto_id bigint, categoria_id bigint, cantidad numeric, neto numeric, bruto numeric, costo numeric, con_costo boolean)",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_mejor_dia",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_panel",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint, p_agrupar text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_serie",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint, p_agrupar text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_top_categorias",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint, p_limite integer DEFAULT 5",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_top_productos",
-      "argumentos": "p_desde date, p_hasta date, p_vendedor bigint DEFAULT NULL::bigint, p_categoria bigint DEFAULT NULL::bigint, p_limite integer DEFAULT 10",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "estadisticas_vendedores",
-      "argumentos": "p_desde date, p_hasta date, p_categoria bigint DEFAULT NULL::bigint",
-      "retorna": "jsonb",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "fecha_local",
-      "argumentos": "p_ts timestamp with time zone",
-      "retorna": "date",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "generar_apertura_contable",
-      "argumentos": "p_fecha date DEFAULT NULL::date",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "generar_codigo_recuperacion",
-      "argumentos": "p_usuario_id bigint, p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "guardar_permisos_rol",
-      "argumentos": "p_rol_id bigint, p_permiso_ids bigint[], p_actor_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "hash_contrasena",
-      "argumentos": "p_texto text",
-      "retorna": "text",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "hoy_negocio",
-      "argumentos": "",
-      "retorna": "date",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "obtener_siguiente_numero_fiscal",
-      "argumentos": "",
-      "retorna": "character varying",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "obtener_siguiente_numero_interno",
-      "argumentos": "",
-      "retorna": "character varying",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "otros_administradores_activos",
-      "argumentos": "p_excepto bigint",
-      "retorna": "integer",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_abono_cliente",
-      "argumentos": "p_venta_id bigint, p_ingreso_id bigint, p_monto numeric, p_fecha date, p_cuenta_clave character varying, p_notas text, p_usuario_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_auditoria",
-      "argumentos": "p_usuario_id bigint, p_accion character varying, p_entidad character varying, p_entidad_id bigint, p_descripcion text, p_detalles jsonb DEFAULT NULL::jsonb, p_ip text DEFAULT NULL::text",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_compra",
-      "argumentos": "p_proveedor_id bigint, p_items jsonb, p_fecha date, p_notas text, p_estado character varying, p_cuenta_clave character varying, p_fecha_venc date, p_usuario_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_gasto",
-      "argumentos": "p_categoria character varying, p_descripcion text, p_monto numeric, p_fecha date, p_notas text, p_estado character varying, p_cuenta_clave character varying, p_proveedor_id bigint, p_fecha_venc date, p_usuario_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_ingreso",
-      "argumentos": "p_tipo character varying, p_descripcion text, p_monto numeric, p_fecha date, p_notas text, p_estado character varying, p_cuenta_clave character varying, p_cliente_id bigint, p_fecha_venc date, p_usuario_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_pago_proveedor",
-      "argumentos": "p_compra_id bigint, p_gasto_id bigint, p_monto numeric, p_fecha date, p_cuenta_clave character varying, p_notas text, p_usuario_id bigint",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_partida_manual",
-      "argumentos": "p_fecha date, p_descripcion text, p_lineas jsonb, p_usuario_id bigint",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "registrar_saldo_inicial",
-      "argumentos": "p_cuenta_clave character varying, p_monto numeric, p_fecha date, p_usuario_id bigint",
-      "retorna": "bigint",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "saldo_cuenta",
-      "argumentos": "p_clave character varying",
-      "retorna": "numeric",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "usar_codigo_recuperacion",
-      "argumentos": "p_usuario text, p_codigo text, p_nueva text, p_ip text DEFAULT NULL::text",
-      "retorna": "jsonb",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "validar_contrasena",
-      "argumentos": "p_texto text, p_usuario text DEFAULT NULL::text",
-      "retorna": "void",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "validar_permiso_rol",
-      "argumentos": "",
-      "retorna": "trigger",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "valor_inventario",
-      "argumentos": "",
-      "retorna": "numeric",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "verificar_partida_balanceada",
-      "argumentos": "",
-      "retorna": "trigger",
-      "lenguaje": "plpgsql",
-      "tipo": "funcion"
-    },
-    {
-      "nombre": "zona_negocio",
-      "argumentos": "",
-      "retorna": "text",
-      "lenguaje": "sql",
-      "tipo": "funcion"
-    }
-  ]
+    ],
+    "generated_at": "2026-12-05T14:37:28.105Z"
 }
