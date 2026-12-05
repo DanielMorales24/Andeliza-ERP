@@ -13,30 +13,37 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "compra_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "producto_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "variante_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "cantidad"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "precio_unitario"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "subtotal"
                 }
@@ -70,18 +77,22 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "codigo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "expira_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "usado"
                 }
@@ -106,38 +117,47 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "numero"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "origen_tipo"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "origen_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "reversa_de"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -164,26 +184,32 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "debe"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "haber"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "detalle"
                 }
@@ -214,34 +240,42 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "codigo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "clave"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "tipo"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "es_efectivo"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "es_sistema"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 }
@@ -271,70 +305,87 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cliente_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "subtotal"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "impuesto"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "total"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "estado"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "numero_factura"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "tipo_documento"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "clave_cliente"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha_vencimiento"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "metodo_pago"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "anulada"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "anulada_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "anulada_por"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "motivo_anulacion"
                 }
@@ -369,58 +420,72 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "tipo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "monto"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "estado_cobro"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha_vencimiento"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cliente_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "anulado"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 }
@@ -454,18 +519,22 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 }
@@ -490,62 +559,77 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "sku"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "categoria_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "proveedor_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "precio_compra"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "precio_venta"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "unidad"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "stock"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "stock_minimo"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "imagen_url"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "es_compuesto"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -577,46 +661,57 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "tipo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "rtn"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "contacto"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "telefono"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "correo"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "direccion"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -640,34 +735,47 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "producto_id"
                 },
                 {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "sku"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre_variante"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "atributos"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "stock"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "stock_minimo"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 }
@@ -696,42 +804,52 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "tipo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "rtn"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "telefono"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "correo"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "direccion"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -754,18 +872,32 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "producto_padre_id"
                 },
                 {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_padre_id"
+                },
+                {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "producto_hijo_id"
                 },
                 {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_hijo_id"
+                },
+                {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "cantidad"
                 }
@@ -795,42 +927,52 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "cai"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "rango_inicio"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "rango_fin"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "numero_actual"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha_limite"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "tasa_impuesto"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "moneda"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "pie_legal"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 }
@@ -853,38 +995,47 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "venta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "producto_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "variante_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "cantidad"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "precio_unitario"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "costo_unitario"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "subtotal"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "componentes"
                 }
@@ -920,54 +1071,67 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "venta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "ingreso_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "monto"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "anulado"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "anulado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "motivo_anulacion"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -1006,46 +1170,57 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "proveedor_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "total"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "estado_pago"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha_vencimiento"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 }
@@ -1080,58 +1255,72 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "categoria"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "monto"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "estado_pago"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha_vencimiento"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "proveedor_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "anulado"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 }
@@ -1167,54 +1356,67 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "compra_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "gasto_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "monto"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "cuenta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "notas"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "partida_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "anulado"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "anulado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "motivo_anulacion"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -1252,18 +1454,22 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "modulo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "accion"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "descripcion"
                 }
@@ -1285,34 +1491,42 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "codigo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "expiracion"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "usado"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "creado_por"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "usado_en"
                 }
@@ -1338,26 +1552,32 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "es_sistema"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 }
@@ -1380,10 +1600,22 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "rol_id"
                 },
                 {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "rol_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "permiso_id"
+                },
+                {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "permiso_id"
                 }
@@ -1415,58 +1647,72 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "usuario"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "contrasena"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "activo"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "rol_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "debe_cambiar_contrasena"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "intentos_fallidos"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "bloqueado_hasta"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "sesion_version"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "ultimo_acceso"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "contrasena_cambiada_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "onboarding_pendiente"
                 }
@@ -1492,42 +1738,52 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "bigint",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "usuario_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "accion"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "entidad"
                 },
                 {
+                    "pk": false,
                     "tipo": "bigint",
                     "nombre": "entidad_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "detalles"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "usuario_nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "descripcion"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "ip"
                 }
@@ -1548,114 +1804,142 @@
             ],
             "columnas": [
                 {
+                    "pk": true,
                     "tipo": "integer",
                     "nombre": "id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "nombre"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "logo_url"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "rtn"
                 },
                 {
+                    "pk": false,
                     "tipo": "text",
                     "nombre": "direccion"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "telefono"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "correo"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "prefijo_factura_interna"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "numero_factura_interna"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "zona_horaria"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "dias_credito"
                 },
                 {
+                    "pk": false,
                     "tipo": "date",
                     "nombre": "contabilidad_inicio"
                 },
                 {
+                    "pk": false,
                     "tipo": "integer",
                     "nombre": "numero_partida_actual"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "moneda"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "formato_fecha"
                 },
                 {
+                    "pk": false,
                     "tipo": "numeric",
                     "nombre": "tasa_impuesto"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "paleta_id"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "color_primario"
                 },
                 {
+                    "pk": false,
                     "tipo": "character varying",
                     "nombre": "color_acento"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "unidades_activas"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "tipos_variante_activos"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "opciones_variante_activas"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "categorias_gasto_activas"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "tipos_ingreso_activos"
                 },
                 {
+                    "pk": false,
                     "tipo": "boolean",
                     "nombre": "onboarding_completado"
                 },
                 {
+                    "pk": false,
                     "tipo": "smallint",
                     "nombre": "onboarding_paso"
                 },
                 {
+                    "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "onboarding_completado_en"
                 },
                 {
+                    "pk": false,
                     "tipo": "jsonb",
                     "nombre": "metodos_pago_activos"
                 }
@@ -1666,7 +1950,7 @@
             ]
         }
     ],
-    "generado_at": "2026-12-05T15:00:17.759Z",
+    "generado_at": "2026-12-05T15:19:10.243Z",
     "control_acceso": "servidor",
     "verificacion_path": "middlewares/auth.js"
 }
