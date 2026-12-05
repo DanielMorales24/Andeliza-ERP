@@ -1,13 +1,16 @@
 {
     "motor": "postgresql",
-    "control_acceso": "servidor",
-    "verificacion_path": "middlewares/auth.js",
     "tablas": [
         {
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "detalle_compra",
+            "indices": [
+                "detalle_compra_pkey",
+                "idx_detalle_compra_compra"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -41,18 +44,15 @@
             "relaciones": [
                 {
                     "columna": "compra_id",
-                    "tabla_destino": "compras",
-                    "columna_destino": "id"
+                    "tabla_destino": "compras"
                 },
                 {
                     "columna": "producto_id",
-                    "tabla_destino": "productos",
-                    "columna_destino": "id"
+                    "tabla_destino": "productos"
                 },
                 {
                     "columna": "variante_id",
-                    "tabla_destino": "variantes_producto",
-                    "columna_destino": "id"
+                    "tabla_destino": "variantes_producto"
                 }
             ],
             "politicas_rls": [
@@ -62,7 +62,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "codigos_temporales",
+            "indices": [
+                "codigos_temporales_pkey",
+                "idx_codigos_codigo"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -81,7 +86,8 @@
                     "nombre": "usado"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -89,7 +95,15 @@
             "pk": [
                 "id"
             ],
+            "filas": 17,
             "nombre": "partidas",
+            "indices": [
+                "partidas_pkey",
+                "partidas_numero_key",
+                "uq_partidas_reversa",
+                "idx_partidas_fecha",
+                "idx_partidas_origen"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -131,8 +145,7 @@
             "relaciones": [
                 {
                     "columna": "reversa_de",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 }
             ],
             "politicas_rls": [
@@ -142,7 +155,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 34,
             "nombre": "partida_lineas",
+            "indices": [
+                "partida_lineas_pkey",
+                "idx_partida_lineas_partida",
+                "idx_partida_lineas_cuenta"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -172,13 +191,11 @@
             "relaciones": [
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 }
             ],
             "politicas_rls": [
@@ -188,7 +205,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 23,
             "nombre": "plan_cuentas",
+            "indices": [
+                "plan_cuentas_pkey",
+                "plan_cuentas_codigo_key",
+                "plan_cuentas_clave_key"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -223,7 +246,8 @@
                     "nombre": "activo"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -231,7 +255,20 @@
             "pk": [
                 "id"
             ],
+            "filas": 18,
             "nombre": "ventas",
+            "indices": [
+                "ventas_pkey",
+                "ventas_numero_factura_key",
+                "idx_ventas_creado_en",
+                "idx_ventas_cliente",
+                "idx_ventas_estado",
+                "uq_ventas_clave_cliente",
+                "idx_ventas_tipo",
+                "idx_ventas_vencimiento",
+                "idx_ventas_usuario",
+                "idx_ventas_anuladas"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -305,18 +342,15 @@
             "relaciones": [
                 {
                     "columna": "anulada_por",
-                    "tabla_destino": "usuarios",
-                    "columna_destino": "id"
+                    "tabla_destino": "usuarios"
                 },
                 {
                     "columna": "cliente_id",
-                    "tabla_destino": "clientes",
-                    "columna_destino": "id"
+                    "tabla_destino": "clientes"
                 },
                 {
                     "columna": "usuario_id",
-                    "tabla_destino": "usuarios",
-                    "columna_destino": "id"
+                    "tabla_destino": "usuarios"
                 }
             ],
             "politicas_rls": [
@@ -326,7 +360,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "ingresos",
+            "indices": [
+                "ingresos_pkey",
+                "idx_ingresos_fecha",
+                "idx_ingresos_estado"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -388,18 +428,15 @@
             "relaciones": [
                 {
                     "columna": "cliente_id",
-                    "tabla_destino": "clientes",
-                    "columna_destino": "id"
+                    "tabla_destino": "clientes"
                 },
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 }
             ],
             "politicas_rls": [
@@ -409,7 +446,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 9,
             "nombre": "categorias",
+            "indices": [
+                "categorias_pkey",
+                "categorias_nombre_key"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -428,7 +470,8 @@
                     "nombre": "activo"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -436,7 +479,15 @@
             "pk": [
                 "id"
             ],
+            "filas": 15,
             "nombre": "productos",
+            "indices": [
+                "productos_pkey",
+                "productos_sku_key",
+                "idx_productos_nombre",
+                "idx_productos_categoria",
+                "idx_productos_proveedor"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -502,13 +553,11 @@
             "relaciones": [
                 {
                     "columna": "categoria_id",
-                    "tabla_destino": "categorias",
-                    "columna_destino": "id"
+                    "tabla_destino": "categorias"
                 },
                 {
                     "columna": "proveedor_id",
-                    "tabla_destino": "proveedores",
-                    "columna_destino": "id"
+                    "tabla_destino": "proveedores"
                 }
             ],
             "politicas_rls": [
@@ -518,7 +567,14 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "proveedores",
+            "indices": [
+                "proveedores_pkey",
+                "idx_proveedores_nombre",
+                "idx_proveedores_rtn",
+                "idx_proveedores_correo"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -565,7 +621,8 @@
                     "nombre": "creado_en"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -573,7 +630,14 @@
             "pk": [
                 "id"
             ],
+            "filas": 74,
             "nombre": "variantes_producto",
+            "indices": [
+                "variantes_producto_pkey",
+                "variantes_producto_sku_key",
+                "variantes_producto_producto_id_nombre_variante_key",
+                "idx_variantes_producto"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -611,8 +675,7 @@
             "relaciones": [
                 {
                     "columna": "producto_id",
-                    "tabla_destino": "productos",
-                    "columna_destino": "id"
+                    "tabla_destino": "productos"
                 }
             ],
             "politicas_rls": [
@@ -622,7 +685,15 @@
             "pk": [
                 "id"
             ],
+            "filas": 22,
             "nombre": "clientes",
+            "indices": [
+                "clientes_pkey",
+                "idx_clientes_nombre",
+                "idx_clientes_telefono",
+                "idx_clientes_rtn",
+                "idx_clientes_correo"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -665,7 +736,8 @@
                     "nombre": "creado_en"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -673,7 +745,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "componentes_producto",
+            "indices": [
+                "componentes_producto_pkey",
+                "componentes_producto_producto_padre_id_producto_hijo_id_key",
+                "idx_componentes_padre"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -695,13 +773,11 @@
             "relaciones": [
                 {
                     "columna": "producto_hijo_id",
-                    "tabla_destino": "productos",
-                    "columna_destino": "id"
+                    "tabla_destino": "productos"
                 },
                 {
                     "columna": "producto_padre_id",
-                    "tabla_destino": "productos",
-                    "columna_destino": "id"
+                    "tabla_destino": "productos"
                 }
             ],
             "politicas_rls": [
@@ -711,7 +787,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "configuracion_fiscal",
+            "indices": [
+                "configuracion_fiscal_pkey",
+                "uq_configuracion_fiscal_activo"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -754,7 +835,8 @@
                     "nombre": "activo"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -762,7 +844,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 22,
             "nombre": "detalle_venta",
+            "indices": [
+                "detalle_venta_pkey",
+                "idx_detalle_venta_venta",
+                "idx_detalle_venta_prod"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -804,18 +892,15 @@
             "relaciones": [
                 {
                     "columna": "producto_id",
-                    "tabla_destino": "productos",
-                    "columna_destino": "id"
+                    "tabla_destino": "productos"
                 },
                 {
                     "columna": "variante_id",
-                    "tabla_destino": "variantes_producto",
-                    "columna_destino": "id"
+                    "tabla_destino": "variantes_producto"
                 },
                 {
                     "columna": "venta_id",
-                    "tabla_destino": "ventas",
-                    "columna_destino": "id"
+                    "tabla_destino": "ventas"
                 }
             ],
             "politicas_rls": [
@@ -825,7 +910,14 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "abonos_clientes",
+            "indices": [
+                "abonos_clientes_pkey",
+                "idx_abonos_venta",
+                "idx_abonos_ingreso",
+                "idx_abonos_fecha"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -883,23 +975,19 @@
             "relaciones": [
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "ingreso_id",
-                    "tabla_destino": "ingresos",
-                    "columna_destino": "id"
+                    "tabla_destino": "ingresos"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 },
                 {
                     "columna": "venta_id",
-                    "tabla_destino": "ventas",
-                    "columna_destino": "id"
+                    "tabla_destino": "ventas"
                 }
             ],
             "politicas_rls": [
@@ -909,7 +997,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "compras",
+            "indices": [
+                "compras_pkey",
+                "idx_compras_fecha",
+                "idx_compras_estado"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -959,18 +1053,15 @@
             "relaciones": [
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 },
                 {
                     "columna": "proveedor_id",
-                    "tabla_destino": "proveedores",
-                    "columna_destino": "id"
+                    "tabla_destino": "proveedores"
                 }
             ],
             "politicas_rls": [
@@ -980,7 +1071,13 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "gastos",
+            "indices": [
+                "gastos_pkey",
+                "idx_gastos_fecha",
+                "idx_gastos_estado"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1042,18 +1139,15 @@
             "relaciones": [
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 },
                 {
                     "columna": "proveedor_id",
-                    "tabla_destino": "proveedores",
-                    "columna_destino": "id"
+                    "tabla_destino": "proveedores"
                 }
             ],
             "politicas_rls": [
@@ -1063,7 +1157,14 @@
             "pk": [
                 "id"
             ],
+            "filas": 0,
             "nombre": "pagos_proveedores",
+            "indices": [
+                "pagos_proveedores_pkey",
+                "idx_pagos_compra",
+                "idx_pagos_gasto",
+                "idx_pagos_fecha"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1121,23 +1222,19 @@
             "relaciones": [
                 {
                     "columna": "compra_id",
-                    "tabla_destino": "compras",
-                    "columna_destino": "id"
+                    "tabla_destino": "compras"
                 },
                 {
                     "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas",
-                    "columna_destino": "id"
+                    "tabla_destino": "plan_cuentas"
                 },
                 {
                     "columna": "gasto_id",
-                    "tabla_destino": "gastos",
-                    "columna_destino": "id"
+                    "tabla_destino": "gastos"
                 },
                 {
                     "columna": "partida_id",
-                    "tabla_destino": "partidas",
-                    "columna_destino": "id"
+                    "tabla_destino": "partidas"
                 }
             ],
             "politicas_rls": [
@@ -1147,7 +1244,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 28,
             "nombre": "permisos",
+            "indices": [
+                "permisos_pkey",
+                "uq_permisos"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1166,7 +1268,8 @@
                     "nombre": "descripcion"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -1174,7 +1277,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 1,
             "nombre": "recuperacion_contrasena",
+            "indices": [
+                "recuperacion_contrasena_pkey",
+                "idx_recuperacion_usuario"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1212,8 +1320,7 @@
             "relaciones": [
                 {
                     "columna": "usuario_id",
-                    "tabla_destino": "usuarios",
-                    "columna_destino": "id"
+                    "tabla_destino": "usuarios"
                 }
             ],
             "politicas_rls": [
@@ -1223,7 +1330,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 4,
             "nombre": "roles",
+            "indices": [
+                "roles_pkey",
+                "uq_roles_nombre"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1250,7 +1362,8 @@
                     "nombre": "creado_en"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -1259,7 +1372,12 @@
                 "rol_id",
                 "permiso_id"
             ],
+            "filas": 66,
             "nombre": "roles_permisos",
+            "indices": [
+                "roles_permisos_pkey",
+                "idx_roles_permisos_permiso"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1273,13 +1391,11 @@
             "relaciones": [
                 {
                     "columna": "permiso_id",
-                    "tabla_destino": "permisos",
-                    "columna_destino": "id"
+                    "tabla_destino": "permisos"
                 },
                 {
                     "columna": "rol_id",
-                    "tabla_destino": "roles",
-                    "columna_destino": "id"
+                    "tabla_destino": "roles"
                 }
             ],
             "politicas_rls": [
@@ -1289,7 +1405,14 @@
             "pk": [
                 "id"
             ],
+            "filas": 4,
             "nombre": "usuarios",
+            "indices": [
+                "usuarios_pkey",
+                "usuarios_usuario_key",
+                "idx_usuarios_rol",
+                "uq_usuarios_usuario_minuscula"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1351,8 +1474,7 @@
             "relaciones": [
                 {
                     "columna": "rol_id",
-                    "tabla_destino": "roles",
-                    "columna_destino": "id"
+                    "tabla_destino": "roles"
                 }
             ],
             "politicas_rls": [
@@ -1362,7 +1484,12 @@
             "pk": [
                 "id"
             ],
+            "filas": 136,
             "nombre": "auditoria",
+            "indices": [
+                "auditoria_pkey",
+                "idx_auditoria_fecha"
+            ],
             "columnas": [
                 {
                     "tipo": "bigint",
@@ -1405,7 +1532,8 @@
                     "nombre": "ip"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         },
@@ -1413,7 +1541,11 @@
             "pk": [
                 "id"
             ],
+            "filas": 1,
             "nombre": "configuracion_negocio",
+            "indices": [
+                "configuracion_negocio_pkey"
+            ],
             "columnas": [
                 {
                     "tipo": "integer",
@@ -1528,10 +1660,13 @@
                     "nombre": "metodos_pago_activos"
                 }
             ],
-            "relaciones": null,
+            "relaciones": [
+            ],
             "politicas_rls": [
             ]
         }
     ],
-    "generated_at": "2026-12-05T14:37:28.105Z"
+    "generado_at": "2026-12-05T15:00:17.759Z",
+    "control_acceso": "servidor",
+    "verificacion_path": "middlewares/auth.js"
 }
