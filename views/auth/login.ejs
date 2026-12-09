@@ -29,10 +29,13 @@
           <p class="mt-4 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base lg:mt-6 xl:text-lg">
             Administra tus ventas, inventario, clientes y finanzas desde una sola plataforma en la nube.
           </p>
+          <%# La frase se "escribe" letra por letra solo a la vista. El lector de pantalla lee el texto completo una vez
+              (antes lo anunciaba letra por letra), y con "reducir movimiento" aparece entera de inmediato (Semana 9). %>
           <div class="mt-5 flex min-h-7 items-center gap-1.5 font-titulo text-lg font-semibold sm:mt-6 sm:text-xl xl:text-2xl"
-               x-data="{ texto: '', frase: 'La información que necesitas, cuando la necesitas.', async escribir() { for (const letra of this.frase) { this.texto += letra; await new Promise(resolve => setTimeout(resolve, 90)); } } }"
+               x-data="{ texto: '', frase: 'La información que necesitas, cuando la necesitas.', async escribir() { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this.texto = this.frase; return; } for (const letra of this.frase) { this.texto += letra; await new Promise(resolve => setTimeout(resolve, 90)); } } }"
                x-init="escribir()">
-            <span x-text="texto" aria-live="polite"></span>
+            <span class="sr-only">La información que necesitas, cuando la necesitas.</span>
+            <span x-text="texto" aria-hidden="true"></span>
             <span class="h-5 w-px animate-pulse bg-[color:var(--acento)] sm:h-6 xl:h-7" aria-hidden="true"></span>
           </div>
         </div>
@@ -53,7 +56,7 @@
     <form method="post" action="/login"
           class="relative w-full max-w-md rounded-2xl border border-black/5 bg-white px-6 py-8 shadow-2xl transition-shadow hover:shadow-black/25 sm:px-9 sm:py-10"
           x-data="{ ver: false, mayus: false, enviando: false }" @submit="enviando = true"
-          @pageshow.window="enviando = false">
+          @pageshow.window="enviando = false" :aria-busy="enviando ? 'true' : 'false'">
       <div class="absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-[color:var(--acento)]" aria-hidden="true"></div>
 
       <p class="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--primario)]">Acceso a tu cuenta</p>
@@ -65,7 +68,7 @@
       <% } %>
 
       <% if (error) { %>
-        <div role="alert" class="mt-5 rounded-lg border border-black/10 bg-black/5 px-3 py-2.5 text-sm text-black/80"><%= error %></div>
+        <div role="alert" id="login-error" class="mt-5 rounded-lg border border-black/10 bg-black/5 px-3 py-2.5 text-sm text-black/80"><%= error %></div>
       <% } %>
 
       <div class="mt-7" x-data="{ escribiendo: false, temporizador: null, marcarEscritura() { this.escribiendo = true; clearTimeout(this.temporizador); this.temporizador = setTimeout(() => this.escribiendo = false, 500); } }">
@@ -80,6 +83,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.1a7.5 7.5 0 0 1 15 0A17.9 17.9 0 0 1 12 21.75c-2.67 0-5.2-.58-7.5-1.65Z"/>
         </svg>
         <input id="usuario" name="usuario" type="text" value="<%= usuario %>" required <%= error ? '' : 'autofocus' %>
+               <% if (error) { %>aria-invalid="true" aria-describedby="login-error"<% } %>
                autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Usuario"
                @input="marcarEscritura()"
                class="w-full rounded-lg border border-black/10 bg-white py-3.5 pl-11 pr-3 text-base text-black/90 placeholder:text-black/35 shadow-sm transition focus:border-[color:var(--primario)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primario)]/20">
@@ -99,6 +103,7 @@
         </svg>
         <input id="contrasena" name="contrasena" :type="ver ? 'text' : 'password'" type="password" required autocomplete="current-password"
                placeholder="••••••••" <%= error ? 'autofocus' : '' %>
+               <% if (error) { %>aria-invalid="true" aria-describedby="login-error"<% } %>
                @keydown="mayus = $event.getModifierState && $event.getModifierState('CapsLock')" @keyup="mayus = $event.getModifierState && $event.getModifierState('CapsLock')"
                @input="marcarEscritura()"
                class="w-full rounded-lg border border-black/10 bg-white py-3.5 pl-11 pr-12 text-base text-black/90 placeholder:text-black/35 shadow-sm transition focus:border-[color:var(--primario)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primario)]/20">
@@ -140,7 +145,7 @@
               class="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-lg bg-[color:var(--primario)] px-4 py-3.5 font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110 hover:shadow-xl disabled:cursor-progress disabled:opacity-70"
               :disabled="enviando">
         <span x-show="!enviando">Acceder</span>
-        <span x-show="enviando" x-cloak class="inline-flex items-center gap-2" aria-live="polite">
+        <span x-show="enviando" x-cloak class="inline-flex items-center gap-2">
           <svg class="h-5 w-5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4Zm2 5.291A7.962 7.962 0 0 1 4 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647Z"></path>
@@ -148,6 +153,8 @@
           Entrando...
         </span>
       </button>
+      <%# Estado para el lector de pantalla: un botón deshabilitado no anuncia que cambió su texto %>
+      <p class="sr-only" role="status" aria-live="polite" x-text="enviando ? 'Entrando al sistema…' : ''"></p>
       <div class="mt-6 flex items-center justify-center gap-2 border-t border-black/5 pt-5 text-xs text-black/50">
         <svg class="h-4 w-4 text-[color:var(--primario)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M16.5 10.5V6.75a4.5 4.5 0 0 0-9 0v3.75m-.75 0h10.5c.83 0 1.5.67 1.5 1.5v7.5c0 .83-.67 1.5-1.5 1.5H6.75c-.83 0-1.5-.67-1.5-1.5V12c0-.83.67-1.5 1.5-1.5Z"/>

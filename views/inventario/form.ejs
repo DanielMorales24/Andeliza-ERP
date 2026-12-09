@@ -1,6 +1,9 @@
 <script type="application/json" id="datos-pagina"><%- JSON.stringify(datos).replace(/</g, '\\u003c') %></script>
 
-<form x-data="formProducto" @submit.prevent="guardar()" novalidate class="pb-24 lg:pb-0">
+<form x-data="formProducto" @submit.prevent="guardar()" novalidate class="pb-24 lg:pb-0" :aria-busy="guardando ? 'true' : 'false'">
+
+  <%# Estado para el lector de pantalla (Semana 9): un botón deshabilitado no anuncia que cambió su texto %>
+  <p class="sr-only" role="status" aria-live="polite" x-text="guardando ? 'Guardando producto…' : ''"></p>
 
   <a href="/inventario" class="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-primario">
     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -111,9 +114,9 @@
             <h2 class="font-titulo text-lg font-semibold">Variantes</h2>
             <p class="text-sm text-gray-600">Tallas, equipos u otras opciones, cada una con su propio stock.</p>
           </div>
-          <label class="flex flex-none items-center">
+          <label for="p-con-variantes" class="flex flex-none items-center">
             <span class="sr-only">Este producto tiene variantes</span>
-            <input type="checkbox" class="interruptor" x-model="conVariantes" @change="alCambiarVariantes()" :disabled="esKit">
+            <input id="p-con-variantes" type="checkbox" class="interruptor" x-model="conVariantes" @change="alCambiarVariantes()" :disabled="esKit">
           </label>
         </header>
         <p class="px-5 pb-4 text-sm text-gray-500" x-show="esKit" x-cloak>Un kit no puede tener variantes.</p>
@@ -164,12 +167,25 @@
               <tbody class="divide-y divide-borde">
                 <template x-for="(v, i) in variantes" :key="v.uid">
                   <tr>
+                    <%# Cada campo de la fila con su etiqueta real (Semana 9): solo para el lector de pantalla, la tabla ya tiene encabezados visibles %>
                     <template x-for="tipo in d.tiposVariante" :key="tipo">
-                      <td class="px-3 py-1.5"><input class="campo w-28 py-1.5" :list="'opciones-' + tipo" x-model="v.atributos[tipo]" :aria-label="mayus(tipo) + ' de la variante ' + (i + 1)" maxlength="40" autocomplete="off"><span x-show="opcionInactiva(tipo, v.atributos[tipo])" class="mt-0.5 block text-xs text-amber-700">(inactiva)</span></td>
+                      <td class="px-3 py-1.5">
+                        <label :for="'var-' + v.uid + '-' + tipo" class="sr-only" x-text="nombreTipo(tipo) + ' de la variante ' + (i + 1)"></label>
+                        <input :id="'var-' + v.uid + '-' + tipo" class="campo w-28 py-1.5" :list="'opciones-' + tipo" x-model="v.atributos[tipo]" maxlength="40" autocomplete="off"><span x-show="opcionInactiva(tipo, v.atributos[tipo])" class="mt-0.5 block text-xs text-amber-700">(inactiva)</span>
+                      </td>
                     </template>
-                    <td class="px-3 py-1.5"><input class="campo w-36 py-1.5" x-model="v.sku" :placeholder="skuAuto(v) || 'Automático'" maxlength="50" aria-label="SKU de la variante" autocomplete="off"></td>
-                    <td class="px-3 py-1.5"><input class="campo w-24 py-1.5 text-right" type="number" inputmode="decimal" min="0" step="any" x-model="v.stock" aria-label="Stock de la variante"></td>
-                    <td class="px-3 py-1.5"><input class="campo w-20 py-1.5 text-right" type="number" inputmode="decimal" min="0" step="any" x-model="v.stock_minimo" aria-label="Stock mínimo de la variante"></td>
+                    <td class="px-3 py-1.5">
+                      <label :for="'var-' + v.uid + '-sku'" class="sr-only" x-text="'SKU de la variante ' + (i + 1)"></label>
+                      <input :id="'var-' + v.uid + '-sku'" class="campo w-36 py-1.5" x-model="v.sku" :placeholder="skuAuto(v) || 'Automático'" maxlength="50" autocomplete="off">
+                    </td>
+                    <td class="px-3 py-1.5">
+                      <label :for="'var-' + v.uid + '-stock'" class="sr-only" x-text="'Stock de la variante ' + (i + 1)"></label>
+                      <input :id="'var-' + v.uid + '-stock'" class="campo w-24 py-1.5 text-right" type="number" inputmode="decimal" min="0" step="any" x-model="v.stock">
+                    </td>
+                    <td class="px-3 py-1.5">
+                      <label :for="'var-' + v.uid + '-minimo'" class="sr-only" x-text="'Stock mínimo de la variante ' + (i + 1)"></label>
+                      <input :id="'var-' + v.uid + '-minimo'" class="campo w-20 py-1.5 text-right" type="number" inputmode="decimal" min="0" step="any" x-model="v.stock_minimo">
+                    </td>
                     <td class="px-3 py-1.5 text-right">
                       <button type="button" class="btn-texto peligro" @click="quitarVariante(i)" aria-label="Quitar variante">Quitar</button>
                     </td>
@@ -202,9 +218,9 @@
             <h2 class="font-titulo text-lg font-semibold">Kit (producto compuesto)</h2>
             <p class="text-sm text-gray-600">Se vende como un solo producto y descuenta el stock de sus componentes.</p>
           </div>
-          <label class="flex flex-none items-center">
+          <label for="p-es-kit" class="flex flex-none items-center">
             <span class="sr-only">Este producto es un kit</span>
-            <input type="checkbox" class="interruptor" x-model="esKit" @change="alCambiarKit()" :disabled="conVariantes">
+            <input id="p-es-kit" type="checkbox" class="interruptor" x-model="esKit" @change="alCambiarKit()" :disabled="conVariantes">
           </label>
         </header>
         <p class="px-5 pb-4 text-sm text-gray-500" x-show="conVariantes" x-cloak>Un producto con variantes no puede ser un kit.</p>
@@ -250,7 +266,8 @@
                   <tr>
                     <td class="px-3 py-2"><span class="font-medium" x-text="c.nombre"></span><span class="block text-xs text-gray-500" x-text="c.sku || 'Sin SKU'"></span></td>
                     <td class="px-3 py-1.5 text-right">
-                      <input class="campo w-24 py-1.5 text-right" type="number" inputmode="decimal" min="0.01" step="any" x-model="c.cantidad" :aria-label="'Cantidad de ' + c.nombre">
+                      <label :for="'kit-cant-' + c.producto_id" class="sr-only" x-text="'Cantidad de ' + c.nombre + ' en cada kit'"></label>
+                      <input :id="'kit-cant-' + c.producto_id" class="campo w-24 py-1.5 text-right" type="number" inputmode="decimal" min="0.01" step="any" x-model="c.cantidad">
                     </td>
                     <td class="px-3 py-2 text-right tabular-nums text-gray-600"><span x-text="cantidad(c.stock)"></span> <span class="text-xs" x-text="c.unidad"></span></td>
                     <td class="px-3 py-2 text-right tabular-nums" :class="componentes.length > 1 && c.nombre === limitanteKit ? 'font-semibold text-amber-700' : 'text-gray-600'">
@@ -291,8 +308,8 @@
 
       <% if (datos.id) { %>
       <section class="rounded-md border border-borde bg-white p-5">
-        <label class="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" class="interruptor mt-0.5" x-model="f.activo">
+        <label for="p-activo" class="flex cursor-pointer items-start gap-3">
+          <input id="p-activo" type="checkbox" class="interruptor mt-0.5" x-model="f.activo">
           <span>
             <span class="block text-sm font-medium">Producto activo</span>
             <span class="ayuda block">Los productos inactivos no se pueden vender.</span>
@@ -315,4 +332,4 @@
   </div>
 </form>
 
-<script src="/js/producto-form.js"></script>
+<script src="<%= asset('/js/producto-form.js') %>"></script>

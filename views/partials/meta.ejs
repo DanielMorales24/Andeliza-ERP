@@ -1,0 +1,17 @@
+<%#
+  Lo mínimo de TODAS las páginas, también de la pantalla sin conexión (que no usa partials/head.ejs porque sin
+  internet no cargan los CDN). Recibe colorTema (el primario del negocio) y nombreApp (el nombre corto del negocio).
+%>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<%# Token de propiedad de la aplicación (Semana 8): lo busca el revisor en cualquier página. No cambiarlo. %>
+<meta name="verification" content="LEARN-CAP-0F81B0C6">
+<%# Íconos y aplicación instalable (Semana 9). El manifiesto es dinámico: nombre y color del negocio (controllers/pwa.js) %>
+<link rel="icon" href="<%= asset('/favicon.ico') %>" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="<%= asset('/icons/favicon-32.png') %>">
+<link rel="apple-touch-icon" href="<%= asset('/icons/apple-touch-icon.png') %>">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="<%= colorTema %>">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="<%= nombreApp %>">

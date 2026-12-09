@@ -54,6 +54,17 @@
     <span class="text-gray-300" aria-hidden="true">·</span>
     <span><%= plural(b.pendientes, 'factura pendiente', 'facturas pendientes') %> de cobro</span>
   </p>
+  <%# Integración externa (Semana 9, services/externoService.js). Si el proveedor no responde, no aparece. %>
+  <% if (typeof tipoCambio !== 'undefined' && tipoCambio) { %>
+    <div class="mt-3 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-borde bg-white px-4 py-2 text-sm sm:inline-flex" id="tipo-cambio">
+      <span class="text-gray-500"><%- icono('cash', 'inline h-4 w-4 -mt-0.5') %> Dólar de referencia:</span>
+      <strong class="tabular-nums">US$ 1 = <%= tipoCambio.moneda %> <%= tipoCambio.tasa.toFixed(4) %></strong>
+      <span class="text-xs text-gray-500">
+        <% if (tipoCambio.actualizado) { %>Actualizado el <%= fecha(tipoCambio.actualizado) %> · <% } %>Referencial, no es la tasa oficial del banco central ·
+        <a href="<%= tipoCambio.fuente.url %>" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-gray-700">Tasas de <%= tipoCambio.fuente.nombre %></a>
+      </span>
+    </div>
+  <% } %>
 </section>
 
 <!-- 7. Alertas del sistema: solo si aplican -->
@@ -175,4 +186,4 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="/js/dashboard.js"></script>
+<script src="<%= asset('/js/dashboard.js') %>"></script>

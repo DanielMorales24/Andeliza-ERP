@@ -84,6 +84,10 @@
           de Tailwind CSS). Como ocurre al visitar cualquier sitio web, estos servicios pueden recibir la dirección IP
           del navegador; no reciben ningún dato registrado en el sistema.
         </p>
+        <p class="mt-3">
+          El panel de inicio muestra un tipo de cambio de referencia del dólar, que el servidor consulta una vez cada
+          varias horas a ExchangeRate-API. Esa consulta no lleva ningún dato del negocio ni de las personas.
+        </p>
       </section>
 
       <section class="mt-9" aria-labelledby="p-seguridad">
@@ -99,11 +103,25 @@
       </section>
 
       <section class="mt-9" aria-labelledby="p-cookies">
-        <h2 id="p-cookies" class="font-titulo text-2xl font-semibold text-tinta">6. Cookies</h2>
+        <h2 id="p-cookies" class="font-titulo text-2xl font-semibold text-tinta">6. Cookies y datos en el navegador</h2>
         <p class="mt-3">
           El sistema usa una sola cookie, necesaria para mantener la sesión abierta. Está firmada para que no se pueda
           alterar, no es accesible desde el código de la página y no se usa para rastreo ni publicidad.
         </p>
+        <p class="mt-3">
+          Además, el navegador guarda algunas cosas en el propio equipo, sin enviarlas a nadie:
+        </p>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
+          <li>
+            Una copia de los archivos públicos del sistema (estilos, íconos y la pantalla «Sin conexión»), para cargar
+            más rápido y poder instalarse como aplicación. Nunca guarda páginas con ventas, clientes, facturas ni cuentas.
+          </li>
+          <li>
+            En el punto de venta, la venta que se está armando (solo los códigos internos de los productos, las
+            cantidades y el cliente elegido), hasta por doce horas, para no perderla si se recarga la página.
+          </li>
+          <li>Preferencias de la pantalla, como ver los productos en lista o en tarjetas.</li>
+        </ul>
       </section>
 
       <section class="mt-9" aria-labelledby="p-conservacion">

@@ -3,6 +3,8 @@
 // base y no en Node. Este archivo valida filtros, arma la respuesta JSON y redacta los insights.
 const db = require('../db');
 const V = require('../utils/validar');
+const Csv = require('../utils/csv');
+const Catalogo = require('../utils/catalogo');
 const { sumarDias, dinero, fecha, fechaHora } = require('../utils/formato');
 
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -221,7 +223,101 @@ function mapearProducto(p) {
   return { productoId: p.producto_id, nombre: p.nombre, imagenUrl: p.imagen_url, unidades: p.unidades, monto: p.monto, margen: p.margen, margenPct: p.margen_pct, facturas: p.facturas };
 }
 
+// ---------------------------------------------------------------------
+// Exportación a CSV (Semana 9): una fila por venta del período, con los mismos filtros que la pantalla
+// ---------------------------------------------------------------------
+// Sale de estadisticas_lineas, la misma función de los indicadores: sin las facturas anuladas y, con el filtro de
+// categoría, solo con lo vendido de esa categoría. Así la columna Total suma lo mismo que «Ventas totales».
+//
+// La exportación se rige por el PERÍODO, no por un número de filas: el rango de la pantalla o un año fiscal
+// completo (?anio=2026). En Honduras el período fiscal ordinario es el año calendario (1 de enero al 31 de diciembre).
+// Lo único que se limita es el PESO del archivo: Vercel no deja responder más de 4.5 MB. Si el CSV de un período
+// (típicamente «Todo») pasa de LIMITE_CSV_BYTES, se pide exportar por año fiscal o con un rango más corto.
+// El margen bajo los 4.5 MB deja lugar a las cabeceras HTTP. Es una propiedad del módulo para que las pruebas
+// puedan bajarla y comprobar el mensaje sin crear miles de ventas.
+const LIMITE_CSV_BYTES = 4000000;
+const MENSAJE_CSV_GRANDE = 'El período seleccionado es muy grande. Por favor, exporta por año fiscal o reduce el rango de fechas.';
+const ANIO_MINIMO = 2000;   // el mismo piso que la fecha inicial de los filtros
+
+// Filtros de la exportación: un año fiscal (?anio=2026) o, si no viene, los mismos filtros de la pantalla
+// (período, desde y hasta). El vendedor y la categoría se aplican en los dos casos. El año manda sobre el período.
+function leerFiltrosCsv(q, hoyISO) {
+  const crudo = q.anio === undefined || q.anio === null ? '' : String(q.anio).trim();
+  if (crudo === '') return leerFiltros(q, hoyISO);
+  const anioActual = Number(hoyISO.slice(0, 4));
+  const anio = /^\d{4}$/.test(crudo) ? Number(crudo) : NaN;
+  if (!Number.isInteger(anio) || anio < ANIO_MINIMO) throw new V.ErrorValidacion('El año fiscal no es válido.');
+  if (anio > anioActual) throw new V.ErrorValidacion('El año fiscal no puede ser posterior al actual.');
+  return {
+    periodo: 'anio_fiscal',
+    anio,
+    desde: `${anio}-01-01`,
+    hasta: anio === anioActual ? hoyISO : `${anio}-12-31`,   // el año en curso, hasta hoy
+    vendedor: V.idOpcional(q.vendedor, 'El vendedor'),
+    categoria: V.idOpcional(q.categoria, 'La categoría'),
+  };
+}
+
+// Años con al menos una venta vigente (para elegir el año fiscal a exportar), del más reciente al más antiguo.
+// El año en curso siempre aparece, aunque todavía no tenga ventas.
+async function aniosConVentas(hoyISO) {
+  const { rows } = await db.query(
+    `SELECT DISTINCT EXTRACT(YEAR FROM fecha_local(creado_en))::int AS anio FROM ventas WHERE NOT anulada ORDER BY 1 DESC`
+  );
+  const actual = Number(hoyISO.slice(0, 4));
+  return [...new Set([actual, ...rows.map((r) => r.anio)])].filter((a) => a >= ANIO_MINIMO && a <= actual).sort((a, b) => b - a);
+}
+
+async function ventasParaExportar({ desde, hasta, vendedor, categoria }) {
+  // "Todo" no tiene fecha inicial: se resuelve igual que estadisticas_panel (desde la primera venta)
+  const desdeReal = (await una(
+    'SELECT COALESCE($1::date, (SELECT MIN(fecha_local(creado_en)) FROM ventas), $2::date)::text AS d', [desde, hasta]
+  )).d;
+  const { rows } = await db.query(
+    `SELECT v.id, v.numero_factura, v.tipo_documento, v.estado, v.metodo_pago,
+            to_char(v.creado_en AT TIME ZONE zona_negocio(), 'YYYY-MM-DD') AS fecha,
+            to_char(v.creado_en AT TIME ZONE zona_negocio(), 'HH24:MI') AS hora,
+            COALESCE(c.nombre, 'Consumidor Final') AS cliente, u.nombre AS vendedor,
+            SUM(l.cantidad) AS unidades, ROUND(SUM(l.neto), 2) AS subtotal, ROUND(SUM(l.bruto), 2) AS total,
+            ROUND(SUM(l.costo), 2) AS costo
+       FROM estadisticas_lineas($1::date, $2::date, $3::bigint, $4::bigint) l
+       JOIN ventas v ON v.id = l.venta_id
+       LEFT JOIN clientes c ON c.id = v.cliente_id
+       LEFT JOIN usuarios u ON u.id = v.usuario_id
+      GROUP BY v.id, c.nombre, u.nombre
+      ORDER BY v.creado_en, v.id`,
+    [desdeReal, hasta, vendedor, categoria]
+  );
+  return { desde: desdeReal, hasta, ventas: rows };
+}
+
+// Los montos van en la moneda del negocio: el encabezado la nombra
+function encabezadosCsv(moneda) {
+  const m = moneda ? ` (${moneda})` : '';
+  return ['Fecha', 'Hora', 'Número', 'Tipo', 'Estado', 'Método de pago', 'Cliente', 'Vendedor', 'Unidades',
+    `Subtotal sin impuesto${m}`, `Impuesto${m}`, `Total${m}`, `Costo${m}`, `Margen bruto${m}`];
+}
+
+// Una venta como fila del CSV. El impuesto y el margen se restan en centavos para no arrastrar decimales.
+function filaCsv(v) {
+  const centavos = (n) => Math.round(Number(n || 0) * 100);
+  return [
+    v.fecha, v.hora, v.numero_factura,
+    v.tipo_documento === 'fiscal' ? 'Fiscal (CAI)' : 'Interno',
+    v.estado === 'C' ? 'Pagada' : 'Pendiente de pago',
+    v.metodo_pago ? Catalogo.nombreDe('metodosPago', v.metodo_pago) : '',
+    v.cliente, v.vendedor || '',
+    Number(v.unidades),
+    Csv.decimal(v.subtotal),
+    Csv.decimal((centavos(v.total) - centavos(v.subtotal)) / 100),
+    Csv.decimal(v.total),
+    Csv.decimal(v.costo),
+    Csv.decimal((centavos(v.subtotal) - centavos(v.costo)) / 100),
+  ];
+}
+
 module.exports = {
   PERIODOS, DIAS, hoy, diaSemanaISO, resolverPeriodo, leerFiltros, panel, kpis, serie, topProductos, opciones, nombres,
   cuentasPorCobrar, construirInsights, respuesta, variacion,
+  LIMITE_CSV_BYTES, MENSAJE_CSV_GRANDE, leerFiltrosCsv, aniosConVentas, ventasParaExportar, encabezadosCsv, filaCsv,
 };

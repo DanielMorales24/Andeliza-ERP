@@ -3,7 +3,7 @@
 document.addEventListener('alpine:init', function () {
   Alpine.data('estadisticasPagina', function () {
     return {
-      d: { hoy: '', periodos: {}, vendedores: [], categorias: [], puedeVerCartera: false },
+      d: { hoy: '', periodos: {}, vendedores: [], categorias: [], puedeVerCartera: false, aniosFiscales: [] },
       filtros: { periodo: 'mes', desde: '', hasta: '', vendedor: '', categoria: '' },
       rangoAbierto: false,
       borrador: { desde: '', hasta: '' },
@@ -15,6 +15,8 @@ document.addEventListener('alpine:init', function () {
       graficos: {},
       sinGraficos: false,
       secuencia: 0,
+      exportando: false,
+      anioCsv: '',   // '' = el período en pantalla; '2026' = el año fiscal completo
 
       init() {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
@@ -46,15 +48,57 @@ document.addEventListener('alpine:init', function () {
         if (this.filtros.categoria) p.set('categoria', this.filtros.categoria);
         return p;
       },
-      // El PDF se pide con las fechas que se ven en pantalla (ya resueltas por el servidor)
-      get urlPdf() {
-        if (!this.r) return '#';
+      // El PDF y el CSV se piden con las fechas que se ven en pantalla (ya resueltas por el servidor)
+      parametrosExportar() {
         const p = new URLSearchParams();
         if (this.r.rango.comparar) p.set('desde', this.r.rango.desde); else p.set('periodo', 'todo');
         p.set('hasta', this.r.rango.hasta);
         if (this.filtros.vendedor) p.set('vendedor', this.filtros.vendedor);
         if (this.filtros.categoria) p.set('categoria', this.filtros.categoria);
-        return '/estadisticas/reporte.pdf?' + p.toString();
+        return p.toString();
+      },
+      get urlPdf() { return this.r ? '/estadisticas/reporte.pdf?' + this.parametrosExportar() : '#'; },
+      // El CSV va con el período en pantalla o, si se eligió, con un año fiscal completo (?anio=2026). En los dos
+      // casos lleva el vendedor y la categoría elegidos.
+      get urlCsv() {
+        if (!this.r) return '#';
+        if (!this.anioCsv) return '/estadisticas/exportar?' + this.parametrosExportar();
+        const p = new URLSearchParams({ anio: this.anioCsv });
+        if (this.filtros.vendedor) p.set('vendedor', this.filtros.vendedor);
+        if (this.filtros.categoria) p.set('categoria', this.filtros.categoria);
+        return '/estadisticas/exportar?' + p.toString();
+      },
+
+      // CSV (Semana 9): se pide con fetch para mostrar «Exportando…» y, si algo falla, el mensaje del servidor en un
+      // aviso en vez de una página de error. El archivo se descarga con el nombre que manda el servidor.
+      async exportarCsv() {
+        if (!this.r || this.exportando) return;
+        this.exportando = true;
+        try {
+          let respuesta;
+          try {
+            respuesta = await fetch(this.urlCsv, { headers: { Accept: 'text/csv, application/json' }, credentials: 'same-origin' });
+          } catch (e) {
+            throw new Error('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.');
+          }
+          if (respuesta.status === 401) { window.location.href = '/login'; return; }
+          if (!respuesta.ok) {
+            let datos = null;
+            try { datos = await respuesta.json(); } catch (e) { /* sin cuerpo JSON */ }
+            throw new Error((datos && datos.error) || 'No se pudo exportar el CSV.');
+          }
+          const nombre = (/filename="([^"]+)"/.exec(respuesta.headers.get('Content-Disposition') || '') || [])[1] || 'ventas.csv';
+          const url = URL.createObjectURL(await respuesta.blob());
+          const enlace = document.createElement('a');
+          enlace.href = url; enlace.download = nombre;
+          document.body.appendChild(enlace); enlace.click(); enlace.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          toast('Se descargó ' + nombre + '.');
+        } catch (e) {
+          toast(e.message || 'No se pudo exportar el CSV.', 'error');
+        } finally {
+          this.exportando = false;
+        }
       },
 
       elegirPeriodo(clave) { this.filtros.periodo = clave; this.filtros.desde = ''; this.filtros.hasta = ''; this.rangoAbierto = false; this.cargar(); },

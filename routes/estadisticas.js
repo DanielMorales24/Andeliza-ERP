@@ -9,5 +9,6 @@ const g = [requireFuncionalidad('estadisticas'), requireAuth, requirePermiso('es
 router.get('/', ...g, C.pantalla);
 router.get('/datos', ...g, C.datos);
 router.get('/reporte.pdf', ...g, C.reportePdf);
+router.get('/exportar', ...g, C.exportarCsv);   // Semana 9: CSV con una fila por venta, mismos filtros que la pantalla
 
 module.exports = router;

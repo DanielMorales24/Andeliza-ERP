@@ -4,6 +4,7 @@ const Productos = require('../models/productos');
 const Categorias = require('../models/categorias');
 const Proveedores = require('../models/proveedores');
 const Storage = require('../services/storageService');
+const { noEncontrada } = require('../utils/errores');
 
 const Catalogo = require('../utils/catalogo');
 const { variantes: usaVariantes, productosCompuestos: usaKits } = config.funcionalidades;
@@ -43,7 +44,7 @@ async function formulario(req, res, next) {
 
     if (id) {
       const existente = await Productos.obtener(id);
-      if (!existente) return res.status(404).render('errores/404', { layout: 'layouts/auth', titulo: 'No encontrada' });
+      if (!existente) return noEncontrada(req, res, 'No se encontró el producto.');
       ({ producto, variantes, componentes } = existente);
     }
 

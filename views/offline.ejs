@@ -1,0 +1,63 @@
+<%
+  // Pantalla sin conexión (Semana 9). El Service Worker (public/sw.js) la guarda al instalarse y la muestra
+  // cuando una página no carga por falta de red. Todo va incrustado: sin internet no llegan Tailwind, Alpine ni
+  // las tipografías del CDN. El ícono va SIN versión porque es el que el Service Worker guarda al instalarse.
+  const n = negocioActual;
+  const c = n.colores;
+%>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <%- include('partials/meta', { colorTema: c.primario, nombreApp: nombreCorto(n.nombre) }) %>
+  <title>Sin conexión | <%= n.nombre %></title>
+  <meta name="description" content="No hay conexión a internet en este momento.">
+  <meta name="robots" content="noindex">
+  <style>
+    :root { --primario: <%= c.primario %>; --acento: <%= c.acento %>; --acento-fuerte: <%= c.acentoFuerte %>; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+      background: #f4f5f7; color: #1f2430; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .tarjeta {
+      position: relative; overflow: hidden; width: 100%; max-width: 28rem; padding: 36px 28px 28px; text-align: center;
+      background: #fff; border: 1px solid #dfe2e8; border-radius: 16px; box-shadow: 0 20px 40px -24px rgba(16, 24, 40, .35);
+    }
+    .franja { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--acento); }
+    .logo { display: block; width: 64px; height: 64px; margin: 0 auto; border-radius: 14px; }
+    .negocio { margin: 12px 0 0; font-size: .8rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--primario); }
+    h1 { margin: 6px 0 10px; font-size: 1.6rem; line-height: 1.2; }
+    p { margin: 0 0 14px; line-height: 1.55; color: #4b5563; }
+    .aviso { padding: 10px 12px; text-align: left; font-size: .9rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; }
+    .nota { font-size: .85rem; color: #6b7280; }
+    button {
+      width: 100%; min-height: 48px; margin-top: 4px; border: 0; border-radius: 10px; cursor: pointer;
+      font: inherit; font-weight: 600; color: #fff; background: var(--primario);
+    }
+    button:hover { filter: brightness(1.1); }
+    button:focus-visible { outline: 3px solid var(--acento-fuerte); outline-offset: 2px; }
+    .estado { min-height: 1.4em; margin: 12px 0 0; font-size: .85rem; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <main class="tarjeta" aria-labelledby="titulo-offline">
+    <div class="franja" aria-hidden="true"></div>
+    <img class="logo" src="/icons/icon-192.png" alt="" width="64" height="64">
+    <p class="negocio"><%= n.nombre %></p>
+    <h1 id="titulo-offline">Sin conexión a internet</h1>
+    <p>No se pudo llegar al servidor. Revisa el wifi o los datos del celular. Cuando vuelva la conexión, esta pantalla se recarga sola.</p>
+    <p class="aviso"><strong>¿Estabas cobrando una venta?</strong> Antes de repetirla, revisa en Facturas si quedó registrada.</p>
+    <p class="nota">Por seguridad, las ventas registradas, los clientes y las cuentas no se guardan en este dispositivo: viven en el servidor.</p>
+    <button type="button" id="reintentar">Reintentar</button>
+    <p class="estado" id="estado-conexion" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    (function () {
+      var estado = document.getElementById('estado-conexion');
+      function recargar(mensaje) { estado.textContent = mensaje; window.location.reload(); }
+      document.getElementById('reintentar').addEventListener('click', function () { recargar('Reintentando…'); });
+      window.addEventListener('online', function () { recargar('Volvió la conexión. Cargando…'); });
+    })();
+  </script>
+</body>
+</html>

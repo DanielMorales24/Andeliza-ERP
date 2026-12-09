@@ -5,6 +5,7 @@ const { hoyISO, fechaHora } = require('../utils/formato');
 const Ventas = require('../models/ventas');
 const Catalogo = require('../utils/catalogo');
 const Documentos = require('./documentos');
+const { noEncontrada } = require('../utils/errores');
 
 const TAMANO_PAGINA = 50;
 
@@ -152,7 +153,7 @@ async function pdf(req, res, next) {
   try {
     const venta = await Ventas.obtener(Number(req.params.id));
     if (!venta || (!req.user.tiene('facturas', 'ver') && venta.usuario_id !== req.user.id)) {
-      return res.status(404).render('errores/404', { layout: 'layouts/auth', titulo: 'No encontrada' });
+      return noEncontrada(req, res, 'No se encontró la factura.');
     }
     const documento = await Documentos.documentoDeVenta(venta);
     const nombre = (venta.tipo_documento === 'fiscal' ? 'factura-' : 'comprobante-')

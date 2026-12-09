@@ -17,7 +17,7 @@
   <%- include('../partials/toasts') %>
 
   <script>window.APP = { moneda: <%- JSON.stringify(negocioActual.moneda) %>, formatoFecha: <%- JSON.stringify(negocioActual.formatoFecha) %> };</script>
-  <script src="/js/ui.js"></script>
+  <script src="<%= asset('/js/ui.js') %>"></script>
   <%- script %>
 </body>
 </html>

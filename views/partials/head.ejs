@@ -3,12 +3,32 @@
   const _n = typeof negocioActual !== 'undefined' && negocioActual ? negocioActual : null;
   const _marca = _n && _n.colores ? _n.colores : { primario: '#1E40AF', acento: '#F59E0B', acentoFuerte: '#CA8208' };
   const _nombreNegocio = _n && _n.nombre ? _n.nombre : config.negocio.nombre;
+
+  // SEO (Semana 9). Cada vista puede mandar su propia "descripcion"; si no, va la del sistema del negocio.
+  // Open Graph es la vista previa al compartir un enlace (WhatsApp, Facebook): exige direcciones absolutas,
+  // que salen de urlBase (app.js). Las páginas de error mandan "noindex" para que no aparezcan en buscadores.
+  const _titulo = (titulo ? titulo + ' | ' : '') + _nombreNegocio;
+  const _descripcion = typeof descripcion !== 'undefined' && descripcion
+    ? descripcion
+    : 'Sistema de gestión de ' + _nombreNegocio + ': punto de venta, inventario, facturación y finanzas en un solo lugar.';
+  const _base = typeof urlBase !== 'undefined' ? urlBase : '';
+  const _ruta = typeof rutaActual !== 'undefined' ? rutaActual : '/';
 %>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<%# Token de propiedad de la aplicación (Semana 8): lo busca el revisor en cualquier página. No cambiarlo. %>
-<meta name="verification" content="LEARN-CAP-0F81B0C6">
-<title><%= titulo ? titulo + ' | ' : '' %><%= _nombreNegocio %></title>
+<%- include('meta', { colorTema: _marca.primario, nombreApp: nombreCorto(_nombreNegocio) }) %>
+<title><%= _titulo %></title>
+<meta name="description" content="<%= _descripcion %>">
+<% if (typeof noindex !== 'undefined' && noindex) { %><meta name="robots" content="noindex"><% } %>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="<%= _nombreNegocio %>">
+<meta property="og:title" content="<%= _titulo %>">
+<meta property="og:description" content="<%= _descripcion %>">
+<meta property="og:url" content="<%= _base + _ruta %>">
+<meta property="og:image" content="<%= _base + asset('/icons/og-image.png') %>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Andeliza ERP: sistema de gestión para pymes">
+<meta property="og:locale" content="es_HN">
+<meta name="twitter:card" content="summary_large_image">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,7 +57,14 @@
   };
 </script>
 <style>:root { --primario: <%= _marca.primario %>; --acento: <%= _marca.acento %>; --acento-fuerte: <%= _marca.acentoFuerte %>; --color-primario: <%= _marca.primario %>; --color-acento: <%= _marca.acento %>; --tinta: #1f2430; --borde: #dfe2e8; --fondo: #f4f5f7; }</style>
-<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="<%= asset('/css/app.css') %>">
 <%# Versión exacta (Semana 8): con 3.x.x cada carga podía traer una versión nueva sin pasar por las pruebas. %>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
+<script>
+  // Service Worker (Semana 9, public/sw.js): aplicación instalable y pantalla propia sin conexión.
+  // Si el navegador no lo admite o falla al registrarse, la aplicación funciona exactamente igual.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+</script>
 <%- style %>

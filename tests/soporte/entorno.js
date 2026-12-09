@@ -20,6 +20,9 @@ process.env.TZ = process.env.TZ || 'America/Tegucigalpa';
 // Sin credenciales de Storage: ninguna prueba sube imágenes ni habla con Supabase
 process.env.SUPABASE_URL = '';
 process.env.SUPABASE_KEY = '';
+// Sin internet: el tipo de cambio (services/externoService.js) no se consulta. Las pruebas que lo necesitan
+// lo activan y simulan el proveedor (Semana 9).
+process.env.TIPO_CAMBIO_DESACTIVADO = '1';
 if (!process.env.SESSION_SECRET) process.env.SESSION_SECRET = 'solo-para-pruebas';
 
 validarBaseDePruebas(process.env.DATABASE_URL);

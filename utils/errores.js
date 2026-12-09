@@ -5,6 +5,20 @@ function pideJSON(req) {
   return (req.headers.accept || '').includes('application/json');
 }
 
+// Respuesta 404 de todo el sistema (Semana 9): a un fetch le llega JSON con el mensaje; al navegador, la
+// página propia, marcada noindex y con las acciones que correspondan según haya sesión o no.
+function noEncontrada(req, res, mensaje = 'No se encontró lo que buscas.') {
+  res.status(404);
+  if (pideJSON(req)) return res.json({ error: mensaje });
+  return res.render('errores/404', {
+    layout: 'layouts/auth',
+    titulo: 'No encontrada',
+    noindex: true,
+    conSesion: Boolean(req.session && req.session.usuarioId),
+    rutaPedida: String(req.originalUrl || '').split('?')[0].slice(0, 120),
+  });
+}
+
 // Traduce errores de Postgres a mensajes entendibles. Devuelve null si no sabe cuál es.
 function traducirErrorDB(err) {
   if (!err || !err.code) return null;
@@ -44,7 +58,7 @@ function manejarErrores(enProduccion) {
 
     if (estado) {
       if (pideJSON(req)) return res.status(estado).json({ error: mensaje });
-      return res.status(estado).render('errores/500', { layout: 'layouts/auth', titulo: 'Error', mensaje });
+      return res.status(estado).render('errores/500', { layout: 'layouts/auth', titulo: 'Error', mensaje, noindex: true });
     }
 
     console.error(`[error] ${req.method} ${req.originalUrl}`, err);
@@ -54,9 +68,10 @@ function manejarErrores(enProduccion) {
     res.status(500).render('errores/500', {
       layout: 'layouts/auth',
       titulo: 'Error',
+      noindex: true,
       mensaje: enProduccion ? null : err.message,
     });
   };
 }
 
-module.exports = { pideJSON, traducirErrorDB, manejarErrores };
+module.exports = { pideJSON, noEncontrada, traducirErrorDB, manejarErrores };
