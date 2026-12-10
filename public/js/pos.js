@@ -489,7 +489,9 @@ document.addEventListener('alpine:init', function () {
         if (this.cobrando || !this.carrito.length) return;
         this.errorCobro = '';
         this.cobrando = true;
-        if (!this.clave) this.clave = this.generarClave(); // mismo cobro reintentado = misma clave: no se duplica
+        // Mismo cobro reintentado = misma clave: el servidor devuelve la venta que ya existe en vez de crear otra.
+        // Se guarda ANTES de enviar: si la red se cae o la página se recarga a medio cobro, el reintento la reusa.
+        if (!this.clave) { this.clave = this.generarClave(); this.guardar(); }
         try {
           const r = await api('/pos/cobrar', {
             method: 'POST',
@@ -566,8 +568,10 @@ document.addEventListener('alpine:init', function () {
         const cambio = avisos.length > 0;
         this.carrito = nuevas;
         this.recalcular();
+        // La clave NO se renueva aquí: este ajuste no lo hizo la persona. Si un cobro ya llegó al servidor, el
+        // stock bajó por esa misma venta y el carrito se ajusta; con la misma clave el reintento devuelve esa
+        // venta en lugar de cobrar otra vez lo que quedó. Si no llegó, se registra con lo que hay ahora.
         if (cambio) {
-          this.clave = null;
           this.guardar();
           if (avisar !== false) toast('Se actualizó el carrito: ' + avisos[0] + (avisos.length > 1 ? ' (y ' + (avisos.length - 1) + ' más)' : ''), 'error');
         }
@@ -580,12 +584,16 @@ document.addEventListener('alpine:init', function () {
       },
 
       // =============== Carrito guardado (sobrevive a recargar la página) ===============
+      // Con el carrito se guarda la clave del cobro en curso: sin ella, un cobro que llegó al servidor pero cuya
+      // respuesta se perdió se cobraría dos veces al recargar. La clave solo cambia cuando la persona modifica la
+      // venta (cambioCarrito) o cuando el cobro termina bien (el carrito se vacía y no queda nada guardado).
       llave() { return 'pos:carrito:' + this.d.usuarioId; },
       guardar() {
         try {
           if (!this.carrito.length) { window.localStorage.removeItem(this.llave()); return; }
           window.localStorage.setItem(this.llave(), JSON.stringify({
             t: Date.now(),
+            clave: this.clave,
             cliente_id: this.cliente ? this.cliente.id : null,
             pendiente: this.pendiente,
             metodo: this.metodo,
@@ -615,6 +623,8 @@ document.addEventListener('alpine:init', function () {
           this.pendiente = !!g.pendiente;
           if (g.metodo && this.d.metodosPago.some((m) => m[0] === g.metodo)) this.metodo = g.metodo;
           this.fechaVenc = typeof g.fecha_venc === 'string' && g.fecha_venc >= this.d.hoy ? g.fecha_venc : '';
+          // Mismo formato que exige el servidor (controllers/pos.js); una clave dañada se descarta
+          this.clave = typeof g.clave === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(g.clave) ? g.clave : null;
 
           const avisos = this.reconciliar(false);
           if (this.carrito.length) {
