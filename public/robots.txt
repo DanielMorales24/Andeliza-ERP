@@ -1,0 +1,12 @@
+# Andeliza ERP: sistema de gestión privado de un negocio (Semana 9).
+# Solo la pantalla de acceso y la política de privacidad son públicas. Todo lo demás exige iniciar sesión,
+# así que no hay nada que un buscador deba recorrer. No es una medida de seguridad (cada ruta la protege
+# el servidor): solo evita que el buscador gaste visitas en redirecciones al acceso.
+# No lleva "Sitemap": cada negocio tiene su propia instancia y su propio dominio.
+
+User-agent: *
+Allow: /login
+Allow: /privacidad
+Allow: /icons/
+Allow: /favicon.ico
+Disallow: /

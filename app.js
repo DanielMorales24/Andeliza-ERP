@@ -10,13 +10,19 @@ const expressLayouts = require('express-ejs-layouts');
 const config = require('./client.config');
 const db = require('./db');
 const formato = require('./utils/formato');
-const { manejarErrores } = require('./utils/errores');
+const { asset } = require('./utils/assets');
+const { manejarErrores, noEncontrada } = require('./utils/errores');
 const { modulosVisibles, rutaInicial } = require('./modulos');
+const pwa = require('./controllers/pwa');
 
 const enProduccion = process.env.NODE_ENV === 'production';
 if (enProduccion && !process.env.SESSION_SECRET) {
   throw new Error('Falta la variable de entorno SESSION_SECRET');
 }
+
+// Dirección pública de la instancia (Semana 9): las etiquetas Open Graph exigen direcciones absolutas.
+// Sin URL_PUBLICA se arma con la petición; en Vercel, req.protocol ya es https porque se confía en su proxy.
+const URL_PUBLICA = String(process.env.URL_PUBLICA || '').trim().replace(/\/+$/, '');
 
 const app = express();
 
@@ -50,6 +56,11 @@ app.set('layout', 'layouts/main');
 app.set('layout extractScripts', true);
 app.set('layout extractStyles', true);
 
+// Manifiesto de la aplicación instalable (Semana 9): con el nombre y el color de ESTE negocio. Va antes de
+// express.static para que public/manifest.json sirva solo de base (controllers/pwa.js).
+app.get('/manifest.json', pwa.manifiesto);
+
+// public/ también trae sw.js (Service Worker), robots.txt, favicon.ico e icons/ (Semana 9)
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -79,10 +90,15 @@ app.locals.fechaHora = formato.fechaHora;
 app.locals.icono = require('./public/js/iconos').icono;   // íconos de línea compartidos con el navegador
 app.locals.modulosVisibles = modulosVisibles;
 app.locals.rutaInicial = rutaInicial;
+app.locals.asset = asset;                     // /js/pos.js -> /js/pos.js?v=<huella>: el Service Worker nunca sirve JS viejo
+app.locals.nombreCorto = pwa.nombreCorto;     // el nombre del negocio que cabe bajo el ícono instalado
 
 app.use((req, res, next) => {
   res.locals.rutaActual = req.path;
   res.locals.titulo = '';
+  res.locals.descripcion = '';                // meta description propia de la página (si no, la general)
+  res.locals.noindex = false;                 // las páginas de error piden no aparecer en buscadores
+  res.locals.urlBase = URL_PUBLICA || `${req.protocol}://${req.get('host') || 'localhost'}`;
   next();
 });
 
@@ -116,8 +132,14 @@ app.use(require('./middlewares/negocio'));
 
 // Política de privacidad (Semana 8): pública, sin sesión. Se enlaza desde la pantalla de acceso y desde el pie de página.
 app.get('/privacidad', (req, res) => {
-  res.render('privacidad', { layout: 'layouts/auth', titulo: 'Política de Privacidad', conSesion: Boolean(req.session && req.session.usuarioId) });
+  res.render('privacidad', {
+    layout: 'layouts/auth', titulo: 'Política de Privacidad', conSesion: Boolean(req.session && req.session.usuarioId),
+    descripcion: `Política de privacidad de ${res.locals.negocioActual.nombre}: qué datos registra el sistema, para qué se usan y cómo se protegen.`,
+  });
 });
+
+// Pantalla sin conexión (Semana 9): pública. El Service Worker la guarda al instalarse y la muestra cuando no hay red.
+app.get('/offline', pwa.offline);
 
 app.use('/', require('./routes/auth'));
 app.use('/onboarding', require('./routes/onboarding'));         // asistente de configuración inicial (Fase 6.5)
@@ -135,9 +157,8 @@ app.use('/perfil', require('./routes/perfil'));               // Mi perfil y Mi 
 // Rutas de módulos pendientes. Cada fase pone su router real ANTES de esta línea.
 app.use('/', require('./routes/modulos'));
 
-app.use((req, res) => {
-  res.status(404).render('errores/404', { layout: 'layouts/auth', titulo: 'No encontrada' });
-});
+// Nada respondió: 404 propio en HTML, o JSON si lo pidió un fetch (Semana 9, utils/errores.js)
+app.use((req, res) => noEncontrada(req, res));
 
 // Todo error termina aquí: los esperados vuelven con su mensaje, el resto queda en los logs de Vercel
 app.use(manejarErrores(enProduccion));

@@ -92,7 +92,7 @@ Interpretación de cada rol:
 | `POST` de iniciar, saldo inicial, ingresos, gastos, compras, abonos, pagos, asientos manuales | `finanzas.crear` |
 | `POST /finanzas/conciliar-inventario` | `finanzas.editar` |
 | `POST` de anular ingresos, gastos, abonos, pagos y asientos | `finanzas.eliminar` |
-| `GET /estadisticas`, `GET /estadisticas/datos`, `GET /estadisticas/reporte.pdf` | `estadisticas.ver` |
+| `GET /estadisticas`, `GET /estadisticas/datos`, `GET /estadisticas/reporte.pdf`, `GET /estadisticas/exportar` (CSV, semana 9) | `estadisticas.ver` |
 | `GET /configuracion/*` | `configuracion.ver` |
 | `POST /configuracion/usuarios`, `POST /configuracion/roles` | `configuracion.crear` |
 | `PUT`/`PATCH` de negocio, facturación, usuarios, roles y permisos, y generar código de recuperación | `configuracion.editar` |

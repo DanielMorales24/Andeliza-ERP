@@ -10,7 +10,7 @@ const config = require('../client.config');
 const Usuarios = require('../models/usuarios');
 const Auditoria = require('../models/auditoria');
 const Negocio = require('../models/negocio');
-const { pideJSON } = require('../utils/errores');
+const { pideJSON, noEncontrada } = require('../utils/errores');
 
 // Mientras la contraseña es provisional, solo se puede cambiarla o salir
 const LIBRES_SI_DEBE_CAMBIAR = ['/cambiar-contrasena', '/logout'];
@@ -71,7 +71,7 @@ async function denegar(req, res, pares) {
     console.error('[auditoria] no se pudo anotar el acceso denegado:', err.message);
   }
   if (pideJSON(req)) return res.status(403).json({ error: 'No tienes permiso para hacer esto.' });
-  return res.status(403).render('errores/403', { layout: 'layouts/auth', titulo: 'Sin permiso' });
+  return res.status(403).render('errores/403', { layout: 'layouts/auth', titulo: 'Sin permiso', noindex: true });
 }
 
 // Uso: requirePermiso('finanzas', 'ver')
@@ -88,8 +88,7 @@ function requireAlgunPermiso(...pares) {
 function requireFuncionalidad(clave) {
   return (req, res, next) => {
     if (config.funcionalidades[clave] === true) return next();
-    if (pideJSON(req)) return res.status(404).json({ error: 'Esta función no está activa.' });
-    res.status(404).render('errores/404', { layout: 'layouts/auth', titulo: 'No encontrada' });
+    noEncontrada(req, res, 'Esta función no está activa.');
   };
 }
 
@@ -97,8 +96,7 @@ function requireFuncionalidad(clave) {
 function requireAlgunaFuncionalidad(...claves) {
   return (req, res, next) => {
     if (claves.some((c) => config.funcionalidades[c] === true)) return next();
-    if (pideJSON(req)) return res.status(404).json({ error: 'Esta función no está activa.' });
-    res.status(404).render('errores/404', { layout: 'layouts/auth', titulo: 'No encontrada' });
+    noEncontrada(req, res, 'Esta función no está activa.');
   };
 }
 

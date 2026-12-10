@@ -62,6 +62,13 @@ docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs
 
 **Semana 6.** No hay archivos de código nuevos: el método de pago, la anulación y el diseño del acceso viven en los módulos que ya existían (ver `docs/arquitectura.md`). En la base se agrega `db/migrations/09_migracion_semana6.sql`.
 
+**Archivos nuevos de la semana 9** (sin cambios en la base):
+
+- **Aplicación instalable:** `controllers/pwa.js` (manifiesto dinámico y `/offline`), `public/manifest.json` (su base), `public/sw.js` (Service Worker), `public/icons/` y `public/favicon.ico`, `views/offline.ejs` y `views/partials/meta.ejs` (lo mínimo de toda página).
+- **Recursos y buscadores:** `utils/assets.js` (`asset()`, versionado por hash) y `public/robots.txt`.
+- **Exportación e integración:** `utils/csv.js` (generador de CSV) y `services/externoService.js` (tipo de cambio).
+- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`) y `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor).
+
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
 ## Facturación: modo SAR o modo interno
@@ -106,7 +113,16 @@ a unos 4.5 MB y el servidor rechaza imágenes de más de 4 MB.
   visible también en celular y tablet, donde el carrito no está a la vista.
 - **Cobros que no se duplican**: cada cobro lleva una clave. Si el mismo cobro se reintenta (doble toque, red lenta) se devuelve
   la misma venta y el stock y el número de factura se usan una sola vez.
-- **Carrito guardado**: sobrevive a recargar la página (12 horas, por usuario). Al recuperarlo se ajusta a precios y stock actuales.
+  - Desde la semana 9 la clave se guarda con el carrito, antes de enviar el cobro, y sobrevive a recargar la página. Un cobro que
+    llegó al servidor pero cuya respuesta se perdió devuelve la venta original al reintentarse.
+  - El ajuste automático al stock no cambia la clave.
+  - Solo cambia cuando la persona cambia los productos o las cantidades (`cambioCarrito()`) o cuando el cobro termina bien.
+    Cambiar el método de pago, el cliente, «pendiente» o el vencimiento (`cambioDatos()`) la conserva: si el primer intento
+    llegó, el servidor devuelve esa venta tal como quedó y la vista de éxito lo avisa (`repetida` en la respuesta).
+  - Probado en el servidor (`tests/integration/cobro-idempotente.test.js`, también dos cobros a la vez) y en el navegador
+    (`tests/e2e/cobro-sin-duplicados.spec.js`).
+- **Carrito guardado**: sobrevive a recargar la página (12 horas, por usuario), con la clave del cobro en curso. Al recuperarlo se
+  ajusta a precios y stock actuales.
 - **Éxito**: indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, con botones Imprimir PDF, Descargar y Nueva venta.
 
 ## Facturas (`/facturas`, solo administrador)
@@ -194,7 +210,7 @@ Todo `/configuracion` exige permisos de `configuracion`, que son solo del rol `a
 
 Cada bloque aparece solo si la persona puede verlo (permiso y funcionalidad activa en `client.config.js`) y solo si hay algo que mostrar:
 
-1. **Bienvenida:** saludo según la hora del negocio, la fecha en español y una línea con lo de hoy ("L X en N ventas · M facturas pendientes de cobro").
+1. **Bienvenida:** saludo según la hora del negocio, la fecha en español y una línea con lo de hoy ("L X en N ventas · M facturas pendientes de cobro"). Desde la semana 9, debajo, el **dólar de referencia** en la moneda del negocio ("US$ 1 = L 26.8761"), con su fecha, la aclaración de que no es la tasa oficial del banco central y la atribución del proveedor. Si el proveedor no responde, la tarjeta no aparece (ver *Tipo de cambio de referencia*).
 2. **Alertas del sistema** (la sección se oculta si no hay ninguna):
    - **CAI:** *urgente* si está vencido, agotado, quedan 5 números o menos, o vence en 7 días o menos. *Aviso* si vence en 30 días o menos. El enlace a Configuración solo aparece para quien puede abrirla.
    - **Contabilidad sin iniciar** (solo con `finanzas.ver`).
@@ -216,6 +232,7 @@ Pantalla gerencial para entender qué se vendió, cuándo, quién y con qué mar
 | `GET /estadisticas` | La pantalla. Los filtros consultan el JSON sin recargar la página |
 | `GET /estadisticas/datos` | JSON con todo lo que se dibuja. Parámetros: `periodo`, `desde`, `hasta`, `vendedor`, `categoria` |
 | `GET /estadisticas/reporte.pdf` | PDF del período con los mismos parámetros. `descargar=1` lo baja como adjunto. Cada exportación queda en la auditoría |
+| `GET /estadisticas/exportar` | Semana 9: CSV con una fila por venta, como adjunto. Mismos parámetros, o `anio` para un año fiscal completo (ver *Exportación CSV*) |
 
 **Filtros.** `periodo` es un atajo y vale uno de: `hoy`, `ayer`, `semana` (desde el lunes), `mes`, `mes_pasado`, `30d`, `anio` y `todo` (por defecto `mes`). Si llegan `desde` o `hasta`, mandan ellas (rango personalizado). `vendedor` y `categoria` son ids. Una fecha final futura se recorta al día de hoy, y las fechas inválidas, invertidas o anteriores al año 2000 responden 422 con un mensaje en español.
 
@@ -247,6 +264,17 @@ Pantalla gerencial para entender qué se vendió, cuándo, quién y con qué mar
 
 **Reporte en PDF.** Logo y datos del negocio, período, filtros y comparación, indicadores, lo más importante, los gráficos y el ranking. Los gráficos se **dibujan en el servidor con pdfkit** a partir de los mismos datos de la pantalla: así el reporte sale de una simple dirección (un `GET` no puede cargar imágenes) y no depende del navegador. Sin ventas en el período, el PDF lo dice con un mensaje.
 
+**Exportación CSV (semana 9, issue #33).** `GET /estadisticas/exportar` devuelve un CSV con una fila por venta, como adjunto, para abrirlo en Excel o Google Sheets.
+
+- **Columnas.** Fecha, Hora, Número, Tipo, Estado, Método de pago, Cliente, Vendedor, Unidades, y los montos con la moneda del negocio en el encabezado: Subtotal sin impuesto, Impuesto, Total, Costo y Margen bruto.
+- **Período.** El de la pantalla (`periodo`, `desde`, `hasta`), o un año fiscal completo con `anio` (2000 o posterior, y no futuro). El año fiscal va del 1 de enero al 31 de diciembre, o hasta hoy si es el año en curso, y manda sobre el período. `vendedor` y `categoria` se aplican en los dos casos.
+- **Mismo origen que los indicadores.** Sale de `estadisticas_lineas`, así que no trae las anuladas y la columna Total suma «Ventas totales».
+- **Límite por peso.** El límite es por peso, no por número de filas. Si el archivo pasa de 4 000 000 bytes (Vercel no deja responder más de 4.5 MB), responde 422: «El período seleccionado es muy grande. Por favor, exporta por año fiscal o reduce el rango de fechas.».
+- **Formato del archivo.** UTF-8 con BOM, comas y fines de línea CRLF (RFC 4180). Un texto que empieza con `=`, `+`, `-` o `@` sale con un apóstrofo delante, para que la hoja de cálculo no lo ejecute como fórmula.
+- **Respuesta.** `Cache-Control: private, no-store`. El archivo se llama `ventas-<desde>-a-<hasta>.csv`, o `ventas-anio-fiscal-<año>.csv` con `anio`.
+- **Auditoría.** Cada exportación queda como `exportar_estadisticas_csv`.
+- **En la pantalla.** El selector *Período del CSV* («El que se ve en pantalla» o «Año fiscal 2026», con los años que tienen ventas) y el botón **Exportar CSV**, que muestra «Exportando…» y, si algo falla, el mensaje en un aviso.
+
 **Respuesta de `/estadisticas/datos`.** `{ ok, vacio, rango, filtros, kpis, serie, topProductos, topCategorias, rankingVendedores, fiscalVsInterno, porDiaSemana, insights }`. Cuando `vacio` es `true` la pantalla muestra un mensaje amable en lugar de los gráficos.
 
 **Funciones SQL** (`db/migrations/06_migracion_fase6.sql`, todas de solo lectura y `STABLE`):
@@ -266,6 +294,61 @@ Pantalla gerencial para entender qué se vendió, cuándo, quién y con qué mar
 El período se mide por el **día local del negocio**: una venta de las 23:59 pertenece a su día aunque en UTC ya sea el siguiente. La migración agrega el índice `idx_ventas_usuario` (los otros tres que pedía la fase ya existían desde la Fase 1) y no cambia ninguna tabla ni función existente.
 
 **Límites.** El permiso `estadisticas.ver` muestra a todo el equipo (no hay un "solo mis ventas" para esta pantalla). Las ventas anteriores a que se registrara el costo de cada producto tienen `costo_unitario` en cero: por eso el margen avisa cuánto de lo vendido tiene costo.
+
+## Listo para el mercado (semana 9)
+
+Lo que la semana 9 agregó alrededor de los módulos: accesibilidad, aplicación instalable, buscadores, errores y una integración externa. La operación diaria de todo esto (verificar, actualizar, resolver incidentes) está en [`docs/operacion.md`](operacion.md).
+
+### Accesibilidad (issue #31)
+
+- **Acceso, punto de venta y formulario de producto: cada campo tiene un `<label for>` real**, también las filas que dibuja Alpine (cantidades del carrito, variantes, componentes del kit), con `:id` y `:for`. Se ve donde el diseño tiene lugar y es `sr-only` donde no, como el buscador y las celdas de las tablas. El placeholder queda como ejemplo, nunca como etiqueta.
+- **Estados anunciados.** Una región `role="status"` anuncia «Entrando al sistema…», «Cobrando la venta…», «Guardando producto…» y «Exportando las ventas a CSV…», y el formulario se marca `aria-busy`. Un botón deshabilitado no anuncia que cambió su texto.
+- **La frase animada del acceso.** Ya no se anuncia letra por letra: el lector lee el texto completo una vez y, con «reducir movimiento», aparece entera.
+- **Errores del acceso.** El mensaje de error queda ligado a los campos con `aria-invalid` y `aria-describedby`.
+
+### Aplicación instalable y sin conexión (issue #31)
+
+| Pieza | Qué hace |
+|---|---|
+| `GET /manifest.json` (`controllers/pwa.js`) | Manifiesto dinámico: `public/manifest.json` es la base (pantalla completa, idioma, íconos) y se le ponen el nombre y el color del negocio. JCL Sport se instala como «JCL Sport». Antes del asistente inicial, como «Andeliza ERP». La ruta va antes de `express.static` |
+| `public/icons/` y `public/favicon.ico` | Íconos de 192, 512 y 512 *maskable*, `apple-touch-icon` de 180, favicon e imagen Open Graph de 1200 × 630, hechos con la «A» del logo de Andeliza |
+| `public/sw.js` | El Service Worker (tabla de abajo). Lo registra `views/partials/head.ejs` en cada página |
+| `GET /offline` (`views/offline.ejs`) | Pantalla sin conexión, pública. Sin layout ni CDN, con el nombre y los colores del negocio, «Reintentar» y recarga sola al volver la red |
+| `asset()` (`utils/assets.js`) | Versiona cada archivo de `public/` con la huella SHA-256 de su contenido: `/js/pos.js?v=3f2a9c1e04`. Todas las vistas piden así su CSS y su JavaScript |
+
+| Petición (solo GET del mismo dominio) | Estrategia del Service Worker |
+|---|---|
+| `/pos`, `/finanzas`, `/api`, `/facturas`, `/inventario`, `/categorias`, `/clientes`, `/proveedores`, `/configuracion`, `/estadisticas`, `/perfil`, `/onboarding`, `/cambiar-contrasena`, `/logout` y `/` | **Privada:** siempre al servidor y nunca se guarda. Una navegación sin red muestra `/offline` |
+| `/css/`, `/js/`, `/img/`, `/icons/`, `/favicon.ico` | **Cache-first.** Con `?v=` (huella) se sirve de la caché sin preguntar, y al guardar una versión se borran las anteriores del mismo archivo. Sin versión se sirve la copia y se revalida en segundo plano |
+| `/offline`, `/privacidad` (lista blanca) | **Network-first:** el servidor y, sin red, la copia |
+| Todo lo demás (`/login`, `/recuperar`, `/manifest.json`…) | Al servidor, sin guardar. Una navegación sin red muestra `/offline` |
+| POST, PUT, PATCH, DELETE y otros dominios (CDN, Supabase) | No se tocan |
+
+Nunca se guarda una respuesta con `Cache-Control` `no-store` o `private` (toda página con sesión, los PDF y los CSV), redirigida, distinta de 200 u opaca.
+
+### Buscadores y errores (issue #32)
+
+- **`views/partials/head.ejs`.**
+  - `meta description`: cada vista puede mandar `descripcion`; el acceso y la privacidad tienen la suya.
+  - Open Graph: `og:title`, `og:description`, `og:image` y `og:url` con dirección absoluta, más `og:site_name` y `og:locale es_HN`.
+  - `twitter:card`, favicon, `apple-touch-icon`, el manifiesto y `theme-color` con el color primario del negocio.
+- **`views/partials/meta.ejs`.** Lo mínimo de toda página, incluido el token de propiedad (que sigue en un solo lugar). Lo comparten `head.ejs` y la pantalla sin conexión.
+- **Dirección absoluta.** La dirección de Open Graph sale de `URL_PUBLICA`, si existe, o de la petición, que detrás del proxy de Vercel ya es `https`.
+- **`public/robots.txt`.** Permite `/login`, `/privacidad` y los íconos; prohíbe el resto. No lleva `Sitemap`, porque cada instancia tiene su dominio.
+- **404 (`noEncontrada` en `utils/errores.js`).** Es el mismo para las rutas inexistentes, las funcionalidades apagadas, un producto o una factura que no existe.
+  - A un `fetch` (`Accept: application/json`) le responde `{ "error": "…" }`.
+  - Al navegador, la página propia: la dirección pedida (escapada), «Iniciar sesión» o «Ir al inicio» según haya sesión, «Volver a la página anterior» si hay historial, y `noindex`.
+  - Las páginas 403 y 500 también piden `noindex`.
+- **`/salud` no cambió.**
+
+### Tipo de cambio de referencia (issue #33)
+
+`services/externoService.js` consulta el dólar en la moneda del negocio (L → HNL, Q → GTQ, ₡ → CRC, C$ → NIO) en ExchangeRate-API (`https://open.er-api.com/v6/latest/USD`, sin llave).
+
+- **Consulta.** Usa `fetch` nativo con 3 s de límite y la hace en paralelo con el panel de inicio.
+- **Caché.** En memoria, 6 h. Si falla, reintenta a los 10 min y conserva el último dato bueno.
+- **Nunca lanza.** Ante cualquier falla devuelve `null` y el panel sale sin la tarjeta.
+- **Variables.** `TIPO_CAMBIO_URL` cambia el proveedor y `TIPO_CAMBIO_DESACTIVADO=1` lo apaga. Las pruebas lo apagan y simulan el proveedor: nunca salen a internet.
 
 ## Perfil y menú de usuario
 
@@ -403,7 +486,13 @@ Andeliza se despliega **una vez por cliente** con el mismo repositorio (decisió
 | Desarrollo y pruebas | `andeliza-dev.vercel.app` | El Supabase de siempre | `db/seed.sql` (datos de prueba completos) |
 | Producción de JCL Sport | `andeliza-jcl-sport.vercel.app` | Un Supabase nuevo | `db/seed-produccion.sql` (datos mínimos) |
 
-Lo único que distingue a una instancia de otra está en tres lugares: las **variables de entorno** de su proyecto de Vercel (`DATABASE_URL`, `SESSION_SECRET`, `SUPABASE_URL` y `SUPABASE_KEY`), el contenido de **`configuracion_negocio`** en su base (nombre, RTN, logo, paleta, unidades, moneda…) y el **seed** con que se instaló. El código no contiene nada propio de un negocio.
+Lo único que distingue a una instancia de otra está en tres lugares:
+
+- Las **variables de entorno** de su proyecto de Vercel: `DATABASE_URL`, `SESSION_SECRET`, `SUPABASE_URL` y `SUPABASE_KEY`, más las opcionales `URL_PUBLICA`, `TIPO_CAMBIO_URL` y `TIPO_CAMBIO_DESACTIVADO` de la semana 9. Todas se describen en [`docs/operacion.md`](operacion.md#2-variables-de-entorno).
+- El contenido de **`configuracion_negocio`** en su base: nombre, RTN, logo, paleta, unidades, moneda…
+- El **seed** con que se instaló.
+
+El código no contiene nada propio de un negocio.
 
 **Cómo se instala un cliente nuevo.**
 

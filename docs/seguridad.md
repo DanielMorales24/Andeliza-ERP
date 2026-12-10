@@ -11,6 +11,10 @@ Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos n
 | Esquema de la base, sin datos | `docs/db-export.json` (se genera con `db/exportar-esquema.js`) |
 | Pruebas de seguridad | `tests/integration/seguridad.test.js`, `auditoria.test.js`, `usuarios.test.js`, `api-supabase.test.js`, `esquema.test.js` y `tests/unit/imagenes.test.js` |
 | Permisos por rol | [`docs/permisos.md`](permisos.md) |
+| Semana 9: caché del dispositivo (Service Worker) | `public/sw.js`, probado en `tests/unit/sw.test.js` y `tests/e2e/accesibilidad.spec.js` |
+| Semana 9: CSV sin fórmulas ejecutables | `utils/csv.js`, probado en `tests/unit/csv.test.js` y `tests/integration/exportacion-externo.test.js` |
+| Semana 9: servicio externo (tipo de cambio) | `services/externoService.js`, probado en `tests/unit/externo.test.js` |
+| Semana 9: cobro sin duplicados al recargar o al cambiar el método de pago | `public/js/pos.js` (clave del cobro guardada con el carrito), probado en `tests/e2e/cobro-sin-duplicados.spec.js` y, en el servidor, en `tests/integration/cobro-idempotente.test.js` |
 
 ## Revisión de las 5 amenazas OWASP
 
@@ -227,13 +231,42 @@ Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos n
 - **El pipeline tiene un paso nuevo:** `npm audit --omit=dev --audit-level=high`. Falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
 - **No se fuerza la corrección de las 18 moderadas de Jest.** Queda anotado para actualizar cuando Jest publique una versión con `glob` y `minimatch` corregidos.
 
+## Semana 9: lo nuevo, revisado con la misma lista
+
+La semana 9 agregó tres superficies que no existían:
+
+- **Algo que se guarda en el dispositivo:** el Service Worker de la aplicación instalable.
+- **Un archivo con datos que sale del sistema:** la exportación CSV.
+- **Una conexión a un servicio de afuera:** el tipo de cambio.
+
+Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada cierre tiene su prueba. Todas las protecciones de esta tabla se rompieron a propósito una por una, y las pruebas lo detectaron (29 de 29; 5 de 5 en la corrección del cobro y 13 de 13 en sus dos deudas, ver [pruebas](pruebas.md#5-cómo-se-sabe-que-las-pruebas-detectan-errores)).
+
+| Amenaza | Qué podía salir mal | Cómo se cerró | Prueba |
+|---|---|---|---|
+| **Datos expuestos (A02)**: la caché del dispositivo | Un Service Worker que guarda «todo el HTML» habría dejado ventas, clientes y cuentas en la computadora de la caja, justo lo que la semana 8 cerró con `no-store` | Tres candados en `public/sw.js`: (1) solo se guardan los recursos estáticos y una lista blanca de páginas públicas (`/offline`, `/privacidad`); (2) las rutas de los módulos están además en una lista negra que manda sobre todo; (3) nunca se guarda una respuesta `no-store` o `private`, redirigida, distinta de 200 u opaca. Un módulo nuevo queda fuera de la caché aunque nadie lo agregue a la lista negra | `sw.test.js` (48 pruebas, incluida una que exige que cada módulo de `modulos.js` esté en la lista negra) y la E2E, que recorre pantallas privadas y revisa el *Cache Storage* del navegador |
+| **Acceso roto (A01)**: el CSV | Que alguien sin permiso descargue todas las ventas con clientes y márgenes | La ruta exige `estadisticas.ver`, igual que la pantalla y el PDF. Sin sesión, al acceso | El vendedor recibe 403; sin sesión, 302 al acceso |
+| **Inyección (A03)**: fórmulas en el CSV | Un cliente llamado `=HYPERLINK("http://…")` se convertiría en un enlace activo, o en un comando, en la computadora del contador que abre el archivo | Todo texto que empieza con `=`, `+`, `-`, `@`, tabulador o retorno sale con un apóstrofo delante (recomendación de OWASP para *CSV Injection*). Los números no se tocan: un margen negativo sigue siendo número | `csv.test.js` y una venta real con ese cliente en `exportacion-externo.test.js` |
+| **Inyección (A03)**: la página 404 | La 404 nueva muestra la dirección pedida | Se escribe escapada (EJS `<%= %>`) | Una dirección con `"><b>` no aparece como HTML |
+| **Configuración (A05)** | Respuestas nuevas sin las cabeceras de la semana 8 | El middleware de `app.js` va antes de todo, así que el manifiesto, `sw.js`, `robots.txt`, `/offline` y el CSV llevan las mismas cabeceras. El CSV además va con `private, no-store` | `pwa-seo.test.js` y `exportacion-externo.test.js` |
+| **Servicio externo (A08 y A10)** | Que una respuesta rara rompa el panel, que el proveedor lento lo cuelgue, que la dirección se pueda manipular o que se envíen datos | La dirección es fija (variable de entorno, nunca algo que mande la persona), así que no hay *SSRF*. Se valida la respuesta (`result: success` y una tasa numérica mayor que cero). Tiene 3 s de límite y un `try/catch` en todo el camino: ante cualquier falla, `null` y el panel sale igual. La consulta no lleva ningún dato. La tarjeta dice que el valor es referencial | `externo.test.js` (24 pruebas: 500, JSON roto, tasa inválida, sin red, 3 s de espera, una falla inesperada) y el panel con el proveedor caído o colgado |
+| **Diseño inseguro (A04)**: el cobro reintentado después de recargar o de cambiar el método de pago | Una venta que llegó al servidor sin que la caja se enterara (se cayó la red) se cobraba otra vez al recargar la página o al cambiar el método de pago antes de reintentar: una venta fantasma, con el dinero contabilizado dos veces y el stock descontado dos veces | La clave del cobro se guarda con el carrito antes de enviarlo y se recupera al recargar (`public/js/pos.js`). El servidor ya devolvía la venta existente ante una clave repetida (índice único de `clave_cliente`). El ajuste automático al stock no cambia la clave, y tampoco cambiar el método de pago, el cliente o el crédito. Solo cambia cuando la persona cambia los productos o las cantidades, o cuando el cobro termina bien | `cobro-sin-duplicados.spec.js` (5 E2E: la respuesta se pierde después de registrar la venta; se recarga o se cambia el método y se reintenta; se cuentan las ventas en la base) y `cobro-idempotente.test.js` (4 por HTTP: la clave repetida seguida, con otro método, sin stock y dos cobros a la vez) |
+| **Disponibilidad** | Un CSV de todo el historial más pesado que lo que deja responder Vercel (4.5 MB) habría dado un error genérico o una respuesta cortada | Antes de enviarlo se mide: si pasa de 4 000 000 bytes, un 422 pide exportar por año fiscal o con un rango más corto. No se cortan filas en silencio | Con el límite bajado a 300 bytes, el 422 con el mensaje exacto y nada en la auditoría |
+
+**Dos notas más.**
+
+- **Las direcciones de Open Graph** salen de la cabecera `Host` de la petición. Solo se le devuelven a quien hizo esa misma petición, y escapadas. `URL_PUBLICA` las fija si se prefiere ([operación](operacion.md#2-variables-de-entorno)).
+- **La política de privacidad** se actualizó para no prometer algo distinto de lo que hace el sistema. Ahora declara:
+  - la consulta del tipo de cambio, que no lleva datos;
+  - la copia de archivos públicos que guarda el navegador;
+  - el carrito del punto de venta, que se guarda en el navegador hasta 12 horas y que ya existía sin estar declarado.
+
 ## Declaración de los 5 Flujos Completos
 
 Cada flujo se recorre de punta a punta, deja su asiento contable o su registro de auditoría cuando corresponde, y tiene sus propias pruebas automáticas.
 
 | Flujo | Pantalla (URL) | Archivo de código principal | Lógica en la base | Pruebas |
 |---|---|---|---|---|
-| Flujo 1: Venta en el punto de venta (agregar productos, elegir cómo paga, cobrar y comprobante) | `/pos` | `controllers/pos.js` | `crear_venta`, `contabilizar_venta` (Caja o Bancos según el método) | `e2e/flujo-venta.spec.js`, `integration/dinero-ventas.test.js` |
+| Flujo 1: Venta en el punto de venta (agregar productos, elegir cómo paga, cobrar y comprobante) | `/pos` | `controllers/pos.js` | `crear_venta`, `contabilizar_venta` (Caja o Bancos según el método) | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js`, `integration/dinero-ventas.test.js`, `integration/cobro-idempotente.test.js` |
 | Flujo 2: Anulación de factura con contrapartida (stock de vuelta, partida invertida y auditoría) | `/facturas` | `controllers/facturas.js` | `anular_venta` | `integration/anulacion.test.js`, `integration/auditoria.test.js` |
 | Flujo 3: Registro y pago de gasto (pagado o por pagar, pagos parciales y anulación) | `/finanzas/movimientos` | `controllers/movimientos.js` | `registrar_gasto`, `registrar_pago_proveedor`, `anular_gasto` | `integration/gastos.test.js` |
 | Flujo 4: Venta al crédito y cobro (cuentas por cobrar, abonos y su anulación) | `/finanzas/cxc` | `controllers/cartera.js` | `registrar_abono_cliente`, `anular_abono_cliente`, vista `v_cxc` | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js` |
@@ -251,6 +284,7 @@ La tabla `auditoria` y la función `registrar_auditoria` están operativas. `aud
 | Anulación de una factura (`anular_venta`) | `anular_venta` en la base | Número, total, motivo, partidas y stock devuelto |
 | Cambios de configuración (`actualizar_negocio`, `actualizar_paleta`, `actualizar_regional`, `actualizar_catalogo`, `activar_sar`/`desactivar_sar`) | `controllers/configuracion.js` | Qué cambió y quién lo cambió |
 | Acceso denegado (`acceso_denegado`) | `middlewares/auth.js` | Ruta que se intentó abrir, usuario, IP |
+| Exportación de estadísticas en PDF (`exportar_estadisticas`) y en CSV (`exportar_estadisticas_csv`, semana 9) | `controllers/estadisticas.js` | Quién, cuántas ventas (CSV), el período o el año fiscal, IP |
 
 **La bitácora no se puede alterar.** Un disparador de la base (`trg_auditoria_inmutable`, migración 05) rechaza todo `UPDATE` y `DELETE`, y la prueba lo confirma. Se consulta en *Configuración → Auditoría*.
 
@@ -267,6 +301,11 @@ curl -sI https://<instancia>.vercel.app/login | grep -iE "x-content-type|x-frame
 # Token y política de privacidad
 curl -s https://<instancia>.vercel.app/login | grep -o 'LEARN-CAP-0F81B0C6'
 curl -s -o /dev/null -w "%{http_code}\n" https://<instancia>.vercel.app/privacidad      # 200
+
+# Semana 9: aplicación instalable, buscadores y errores (todo con las mismas cabeceras)
+curl -sI https://<instancia>.vercel.app/manifest.json | grep -iE "content-type|x-frame|cache-control"
+curl -s https://<instancia>.vercel.app/robots.txt
+curl -s -H "Accept: application/json" https://<instancia>.vercel.app/no-existe   # {"error":"No se encontró lo que buscas."}
 
 # Dependencias
 npm audit                     # todas (las 18 moderadas de Jest)

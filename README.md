@@ -47,7 +47,15 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 | 7 | Configuración, usuarios y roles con permisos granulares, contraseñas con bcrypt, bloqueo por intentos y auditoría | Hecha (se construyó antes que la 6, falta CSRF) |
 | 8 | Avisos automáticos por WhatsApp o correo y asistente virtual con IA | Pendiente (ideas por validar). El método de pago, que estaba aquí, se adelantó a la semana 6 |
 
-El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referencia-tecnica.md](docs/referencia-tecnica.md).
+**Semana 9: listo para el mercado.**
+
+- **Accesibilidad** en el acceso, el punto de venta y el formulario de producto.
+- **Aplicación instalable** en la computadora o el celular, con el nombre y el color de cada negocio, y una pantalla propia sin conexión.
+- **Metadatos** para buscadores y para compartir enlaces, y una página 404 propia.
+- **Exportación de ventas a CSV** por período o por año fiscal.
+- **El dólar de referencia** en el panel de inicio.
+
+El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referencia-tecnica.md](docs/referencia-tecnica.md). Cómo se opera cada instancia en producción está en [docs/operacion.md](docs/operacion.md).
 
 ## Stack técnico y por qué se eligió
 
@@ -68,9 +76,10 @@ El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referenc
 
 ```mermaid
 flowchart LR
-    U["Usuario<br/>navegador en PC, tableta o celular"] -->|HTTPS| V["Vercel<br/>Express + EJS"]
+    U["Usuario<br/>navegador en PC, tableta o celular<br/>(instalable, con Service Worker)"] -->|HTTPS| V["Vercel<br/>Express + EJS"]
     V -->|"SQL y funciones"| P[("Supabase<br/>PostgreSQL")]
     V -->|imágenes| S[("Supabase<br/>Storage")]
+    V -.->|"tipo de cambio<br/>(solo lectura)"| X["ExchangeRate-API"]
     P --- R["Reglas en la base:<br/>stock, numeración fiscal,<br/>partida doble"]
 ```
 
@@ -110,6 +119,8 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
    | `SUPABASE_URL` | URL del proyecto, para subir imágenes. |
    | `SUPABASE_KEY` | Clave secreta de Supabase. Solo en el servidor, nunca en el navegador ni en el repositorio. |
 
+   Hay además variables opcionales: `SUPABASE_BUCKET` y, desde la semana 9, `URL_PUBLICA`, `TIPO_CAMBIO_URL` y `TIPO_CAMBIO_DESACTIVADO`. Se describen en [docs/operacion.md](docs/operacion.md#2-variables-de-entorno).
+
 4. **Ejecutar**
 
    ```bash
@@ -120,7 +131,7 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 5. **Iniciar la contabilidad.** Entra a *Finanzas > Resumen* y pulsa *Iniciar contabilidad hoy*. Después usa *Saldo inicial* para cargar con cuánto dinero arrancan Caja y Bancos. Si cargaste `db/seed.sql`, la contabilidad ya viene iniciada.
 
-6. **Publicar en Vercel.** Importa el repositorio, agrega las cuatro variables de entorno y despliega. `vercel.json` ya incluye las vistas, los archivos públicos y `pdfkit` en el paquete. Comprueba con `/salud` (base de datos) y `/salud?pdf=1` (generación de PDF).
+6. **Publicar en Vercel.** Importa el repositorio, agrega las cuatro variables de entorno y despliega. `vercel.json` ya incluye las vistas, los archivos públicos y `pdfkit` en el paquete. Comprueba con `/salud` (base de datos) y `/salud?pdf=1` (generación de PDF). La verificación completa después de cada despliegue está en [docs/operacion.md](docs/operacion.md#4-verificar-una-instancia).
 
 **Actualizar una base que ya está en la Fase 4.** La Fase 7 cambia las contraseñas a bcrypt y quita `usuarios.rol`, así que el orden importa: primero se hace `git push` y, cuando Vercel marque el despliegue como listo, se ejecutan, en este orden, `db/migrations/05_migracion_fase7.sql` y `db/functions.sql`. Los pasos, la verificación y qué hacer si algo falla están en [db/README.md](db/README.md).
 
@@ -166,6 +177,7 @@ andeliza-erp/
 │   ├── pruebas-usuarios.md    Pruebas con usuarias reales
 │   ├── pruebas.md             Estrategia de pruebas automatizadas
 │   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
+│   ├── operacion.md           Publicar, verificar, vigilar y resolver incidentes en producción
 │   ├── db-export.json         Esquema de la base en JSON (sin datos)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
@@ -178,9 +190,9 @@ andeliza-erp/
 │   ├── seed-produccion.sql    Datos mínimos de una instancia nueva (producción)
 │   └── README.md              Orden de ejecución
 ├── tests/
-│   ├── unit/                  Funciones puras (totales, validación, errores, guardas)
+│   ├── unit/                  Funciones puras (totales, validación, errores, guardas, CSV, Service Worker…)
 │   ├── integration/           Rutas HTTP y funciones de la base, contra andeliza_test
-│   ├── e2e/                   Flujo de venta en un navegador real (Playwright)
+│   ├── e2e/                   Flujo de venta, accesibilidad y Service Worker en un navegador real (Playwright)
 │   ├── fixtures/              Datos inventados de la base de pruebas
 │   └── soporte/               Guardas, reconstrucción de la base y sesión HTTP
 ├── .github/workflows/ci.yml   Pruebas en cada push y Pull Request
@@ -192,7 +204,7 @@ andeliza-erp/
 ├── client.config.js           Catálogo maestro: todas las opciones que existen
 ├── controllers/  models/  routes/  services/  middlewares/  utils/
 ├── views/                     Plantillas EJS (una carpeta por módulo, incluidas estadisticas/ y perfil/)
-├── public/                    CSS y JavaScript del navegador
+├── public/                    CSS, JavaScript, íconos, sw.js, manifest.json y robots.txt
 └── vercel.json
 ```
 
@@ -210,6 +222,7 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Pruebas con usuarios](docs/pruebas-usuarios.md)
 - [Estrategia de pruebas automatizadas](docs/pruebas.md)
 - [Seguridad: revisión OWASP y los 5 flujos completos](docs/seguridad.md)
+- [Operación en producción](docs/operacion.md)
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
 - [Bitácoras semanales](docs/bitacora/)
 
@@ -222,11 +235,19 @@ Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avan
 - **El bloqueo por intentos fallidos es por cuenta, no por IP.** Un atacante que pruebe muchos usuarios distintos no se frena con eso. Las contraseñas ya se guardan con bcrypt, las cuentas se bloquean 15 minutos tras 5 intentos fallidos y todo acceso denegado queda en la auditoría (detalle en [docs/permisos.md](docs/permisos.md)).
 - **La Data API de Supabase se cierra con `db/seguridad.sql`** (semana 8): RLS en todas las tablas sin políticas, sin permisos para `anon` y `authenticated`. Solo el servidor habla con la base, con credenciales en variables de entorno, y la clave secreta nunca llega al navegador. Hay que ejecutarlo en cada base y repetirlo cada vez que se vuelva a correr `functions.sql` ([docs/seguridad.md](docs/seguridad.md)).
 - **Tailwind se carga por CDN.** Es una decisión pragmática. Compilar el CSS para producción queda pendiente.
+- **La aplicación instalable no vende sin internet** (semana 9). Sin conexión muestra una pantalla propia, y su caché guarda solo archivos públicos: nunca páginas con ventas, clientes ni cuentas ([docs/seguridad.md](docs/seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista)).
+- **El tipo de cambio es de referencia.** Viene de un servicio público y no es la tasa oficial del Banco Central. Si el servicio falla, el panel sigue igual, sin la tarjeta.
+- **La exportación CSV tiene un límite de peso** (4 MB, por el límite de respuesta de Vercel). Un historial muy grande se exporta por año fiscal.
 - **Una instancia por cliente.** No hay tenencia compartida: cada negocio tiene su propia base y su propio despliegue, con el mismo código (decisión D-07).
 - **Contraseña temporal del seed de producción.** El repositorio solo trae un marcador; la contraseña se pone en una copia local al instalar y el sistema obliga a cambiarla. Hay que hacerlo antes de dar a conocer la dirección de la instancia.
 - **Facturación fiscal.** El sistema controla la numeración, el rango y la fecha límite del CAI e imprime los datos requeridos, pero no está certificado ni envía facturas al SAR. El formato debe validarse con un contador.
 - **Anulación de facturas.** Es total (no hay devoluciones parciales) y no emite una nota de crédito: el número de una factura con CAI anulada queda usado y, si ya se entregó al cliente, el contador decide cómo regularizarla.
-- **Pruebas automatizadas acotadas a los focos de riesgo.** Cubren el dinero, las reglas de anulación, los permisos, el flujo de gastos y el cobro en el punto de venta de punta a punta ([docs/pruebas.md](docs/pruebas.md)). Las demás pantallas y el contenido de los PDF todavía se revisan a mano.
+- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 342: unitarias, de integración y de extremo a extremo. Cubren:
+  - el dinero, las reglas de anulación, los permisos y el flujo de gastos;
+  - el cobro en el punto de venta de punta a punta, y que un cobro cortado por la red no se duplique al recargar la página ni al cambiar el método de pago, tampoco con dos cobros a la vez;
+  - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV y el tipo de cambio.
+
+  Las demás pantallas y el contenido de los PDF todavía se revisan a mano ([docs/pruebas.md](docs/pruebas.md)).
 - **Pendientes de producto.** Devoluciones y notas de crédito, y crédito fiscal sobre las compras.
 
 ## Autor

@@ -4,6 +4,8 @@ const Est = require('../models/estadisticas');
 const Negocio = require('../models/negocio');
 const Auditoria = require('../models/auditoria');
 const Pdf = require('../services/reportesPdfService');
+const Csv = require('../utils/csv');
+const { ErrorValidacion } = require('../utils/validar');
 const { fecha } = require('../utils/formato');
 
 // El insight de cuentas por cobrar sale de Finanzas: solo se calcula si la persona puede ver Finanzas
@@ -14,7 +16,11 @@ async function pantalla(req, res, next) {
     const [hoy, opciones] = await Promise.all([Est.hoy(), Est.opciones()]);
     res.render('estadisticas/index', {
       titulo: 'Estadísticas',
-      datos: { hoy, periodos: Est.PERIODOS, vendedores: opciones.vendedores, categorias: opciones.categorias, puedeVerCartera: req.user.tiene('finanzas', 'ver') && config.funcionalidades.finanzas === true },
+      datos: {
+        hoy, periodos: Est.PERIODOS, vendedores: opciones.vendedores, categorias: opciones.categorias,
+        puedeVerCartera: req.user.tiene('finanzas', 'ver') && config.funcionalidades.finanzas === true,
+        aniosFiscales: await Est.aniosConVentas(hoy),   // Semana 9: para exportar el CSV de un año fiscal completo
+      },
     });
   } catch (err) { next(err); }
 }
@@ -46,4 +52,33 @@ async function reportePdf(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { pantalla, datos, reportePdf };
+// CSV con una fila por venta (Semana 9). Mismo permiso que el PDF. El período es el de la pantalla o un año
+// fiscal completo (?anio=2026). Si el archivo pasa del peso que Vercel deja responder, se pide un período más
+// corto (sin cortar filas en silencio). Se descarga (attachment), no se guarda en ninguna caché y queda en la auditoría.
+async function exportarCsv(req, res, next) {
+  try {
+    const filtros = Est.leerFiltrosCsv(req.query, await Est.hoy());
+    const r = await Est.ventasParaExportar(filtros);
+    const csv = Csv.generar(Est.encabezadosCsv(res.locals.negocioActual.moneda), r.ventas.map(Est.filaCsv));
+    const bytes = Buffer.byteLength(csv, 'utf8');
+    if (bytes > Est.LIMITE_CSV_BYTES) throw new ErrorValidacion(Est.MENSAJE_CSV_GRANDE);
+
+    const cuantas = `${r.ventas.length} ${r.ventas.length === 1 ? 'venta' : 'ventas'}`;
+    const rango = `del ${fecha(r.desde)} al ${fecha(r.hasta)}`;
+    await Auditoria.registrar({
+      usuarioId: req.user.id, accion: 'exportar_estadisticas_csv', entidad: 'estadisticas',
+      descripcion: filtros.anio ? `Exportó a CSV ${cuantas} del año fiscal ${filtros.anio} (${rango})` : `Exportó a CSV ${cuantas} ${rango}`,
+      ip: req.ip,
+    });
+    const nombre = filtros.anio ? `ventas-anio-fiscal-${filtros.anio}.csv` : `ventas-${r.desde}-a-${r.hasta}.csv`;
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${nombre}"`,
+      'Content-Length': bytes,
+      'Cache-Control': 'private, no-store',
+    });
+    res.send(csv);
+  } catch (err) { next(err); }
+}
+
+module.exports = { pantalla, datos, reportePdf, exportarCsv };
