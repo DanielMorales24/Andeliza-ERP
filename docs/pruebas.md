@@ -17,11 +17,19 @@ Andeliza maneja dinero, impuestos e inventario de negocios reales (JCL Sport y L
 | **Dinero** | Una venta con tarjeta que entra a Caja; un ISV redondeado distinto al de la base; una contrapartida que no invierte el Debe y el Haber; el pago de un gasto que no baja Cuentas por pagar | Integración con la base (cada línea de la partida) y unitarias (cálculo en centavos) | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js`, `integration/gastos.test.js`, `unit/totales.test.js` |
 | **Reglas de negocio** | Anular una factura con abonos; devolver mal el stock de un kit; anular dos veces; aceptar un monto con 3 decimales o un método de pago que el negocio no tiene | Integración (por HTTP y llamando a la función de la base directamente) y unitarias (validación de entrada) | `integration/anulacion.test.js`, `integration/gastos.test.js`, `unit/validar.test.js`, `unit/errores.test.js` |
 | **Permisos** | Un vendedor que abre Finanzas o anula una factura escribiendo la dirección a mano | Integración HTTP con sesión real de cada rol | `integration/permisos.test.js` |
-| **Flujo central** | La pantalla de cobro no agrega el producto, no cobra o no muestra el comprobante, aunque todo lo de abajo funcione | Extremo a extremo con un navegador real | `e2e/flujo-venta.spec.js` |
+| **Flujo central** | La pantalla de cobro no agrega el producto, no cobra o no muestra el comprobante, aunque todo lo de abajo funcione; un cobro cortado por la red que se registra dos veces al recargar | Extremo a extremo con un navegador real | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js` |
 
 Además, `unit/guardas.test.js` cubre lo que protege a todo lo anterior: que las pruebas nunca puedan correr contra una base real (sección 4).
 
 Desde la semana 8 hay un quinto foco, **Seguridad**: cabeceras, token de propiedad, política de privacidad, validación de imágenes, intentos de inyección, auditoría, el alta de usuarios (quinto flujo completo) y el cierre de la Data API de Supabase. El detalle de cada amenaza está en [`docs/seguridad.md`](seguridad.md).
+
+Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
+
+- **Accesibilidad**, en un navegador real: cada campo con su etiqueta.
+- **La caché del Service Worker**, que nunca guarda nada privado.
+- **El manifiesto, los íconos, los metadatos y el 404.**
+- **La exportación CSV:** cuadra con la pantalla, no ejecuta fórmulas, respeta el año fiscal y el límite de peso.
+- **El servicio externo:** nunca tumba el panel.
 
 | Archivo | Nivel | Foco principal | Pruebas |
 |---|---|---|---|
@@ -30,6 +38,10 @@ Desde la semana 8 hay un quinto foco, **Seguridad**: cabeceras, token de propied
 | `tests/unit/errores.test.js` | Unitaria | Reglas | 5 |
 | `tests/unit/guardas.test.js` | Unitaria | Aislamiento | 8 |
 | `tests/unit/imagenes.test.js` | Unitaria | Seguridad (subida de imágenes) | 32 |
+| `tests/unit/csv.test.js` | Unitaria | Mercado (CSV: escape, BOM, fórmulas) | 18 |
+| `tests/unit/externo.test.js` | Unitaria | Mercado (tipo de cambio: caché, fallas, 3 s) | 24 |
+| `tests/unit/pwa.test.js` | Unitaria | Mercado (manifiesto por negocio y `asset()`) | 19 |
+| `tests/unit/sw.test.js` | Unitaria | Mercado y seguridad (qué guarda el Service Worker) | 48 |
 | `tests/integration/dinero-ventas.test.js` | Integración | Dinero | 10 |
 | `tests/integration/anulacion.test.js` | Integración | Dinero y reglas | 14 |
 | `tests/integration/permisos.test.js` | Integración | Permisos | 8 |
@@ -39,16 +51,29 @@ Desde la semana 8 hay un quinto foco, **Seguridad**: cabeceras, token de propied
 | `tests/integration/usuarios.test.js` | Integración | Permisos (quinto flujo: alta de usuario y primer acceso) | 5 |
 | `tests/integration/api-supabase.test.js` | Integración | Seguridad (Data API de Supabase cerrada) | 6 |
 | `tests/integration/esquema.test.js` | Integración | Esquema exportado sin datos | 5 |
+| `tests/integration/pwa-seo.test.js` | Integración | Mercado (manifiesto, `sw.js`, `/offline`, metadatos, `robots.txt`, 404, `/salud`) | 22 |
+| `tests/integration/exportacion-externo.test.js` | Integración | Mercado (CSV por período y año fiscal, permisos, auditoría, peso; tipo de cambio en el panel) | 26 |
 | `tests/e2e/flujo-venta.spec.js` | Extremo a extremo | Flujo central | 1 |
+| `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar: sin ventas fantasma) | 3 |
+| `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, caché del Service Worker y sin conexión) | 4 |
 
-**En total: 63 unitarias, 108 de integración y 1 de extremo a extremo** (en la semana 7 eran 31, 53 y 1). Las 171 de Jest corren en unos 7 segundos (cada archivo de integración, alrededor de 1 segundo con la base reconstruida) y la E2E en unos 5.
+**En total: 172 unitarias, 156 de integración y 8 de extremo a extremo** (en la semana 8 eran 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 328 de Jest corren en unos 33 segundos en local, porque cada archivo de integración reconstruye su base, y las 8 E2E en unos 26.
 
 ### Por qué cada foco tiene ese nivel
 
 - **Dinero va contra la base, no contra un simulacro.** La partida doble, el stock y la numeración viven en funciones de PostgreSQL ([ADR 001](decisiones/001-stack-vercel-supabase.md)). Simular la base probaría el simulacro. Las pruebas cobran por HTTP como lo hace el punto de venta y después leen **cada línea de la partida** en la base.
 - **Las reglas se prueban por los dos caminos.** Por HTTP (lo que ve la persona: un 422 con un mensaje claro) y llamando a la función de la base directamente, para comprobar que la regla vive en la base y se cumple aunque alguien se salte la aplicación.
 - **Los permisos se prueban con sesiones reales** de los cuatro roles, porque el riesgo no es que el botón se vea, sino que la ruta responda.
-- **El flujo central tiene una sola prueba E2E**, la más valiosa: es la que más se repite en el día y la única que ejerce juntos el navegador, Alpine.js, el servidor y la base. Las E2E son las más lentas y frágiles; por eso hay una, bien hecha, y no muchas.
+- **El flujo central tiene una prueba E2E de punta a punta**, la más valiosa: es la que más se repite en el día y la única que ejerce juntos el navegador, Alpine.js, el servidor y la base. Las E2E son las más lentas y frágiles; por eso hay pocas, bien hechas, y no muchas.
+- **El cobro sin duplicados también va en el navegador (semana 9)**, porque el riesgo está en lo que el navegador recuerda al recargar. El servidor ya devolvía la venta existente ante una clave repetida (`models/ventas.js` y el índice único de `clave_cliente`); lo que fallaba era que la página olvidaba la clave.
+  - Ninguna prueba de integración cubría esa respuesta del servidor. Estas E2E son las primeras que la recorren, de punta a punta.
+  - Las tres pruebas de `cobro-sin-duplicados.spec.js` dejan que el cobro llegue al servidor y que se registre (`route.fetch()`), y después cortan la respuesta antes de que llegue al navegador (`route.abort()`). Es el caso peligroso: la venta entró, pero la caja no se enteró.
+  - Luego recargan la página, vuelven a cobrar y cuentan las ventas en la base.
+  - Corren sin Service Worker (`serviceWorkers: 'block'`) para que `page.route` vea cada petición sin intermediarios. El Service Worker no toca los cobros: son POST a una ruta privada.
+- **La accesibilidad y el Service Worker también van en el navegador (semana 9)**, porque solo ahí existen.
+  - Los campos de las filas que dibuja Alpine (carrito, variantes, kit) no están en el HTML que manda el servidor.
+  - El *Cache Storage* solo se puede revisar en un navegador con el Service Worker activo.
+  - La prueba revisa el DOM ya dibujado (`input.labels.length > 0` en cada campo). Después recorre pantallas privadas y lista lo que quedó en la caché. Al final corta la red y abre `/pos`, que debe mostrar la pantalla sin conexión.
 
 ## 2. Ejemplos de cada foco
 
@@ -183,6 +208,42 @@ Una prueba que sigue en verde cuando el código está mal no protege nada. En la
 
 Al terminar se restauró cada archivo y todas las pruebas volvieron a pasar.
 
+**Semana 9: 29 de 29.** Esta vez la prueba de mutaciones se automatizó con un script. Por cada mutación:
+
+1. respalda el archivo;
+2. aplica la mutación con `sed`;
+3. corre solo el archivo de pruebas que debería detectarla;
+4. restaura el original y comprueba con su hash que quedó igual.
+
+La salida completa está en [`evidencias/semana-9/mutaciones.txt`](evidencias/semana-9/mutaciones.txt).
+
+| Grupo | Fallas introducidas a propósito | Detectadas |
+|---|---|---|
+| Service Worker | `/pos` fuera de la lista negra; guardar respuestas `no-store`; los recursos ya no son *cache-first*; el panel (`/`) deja de ser privado; guardar las páginas privadas en el navegador (E2E) | 5 de 5 |
+| Accesibilidad (E2E) | El buscador del POS sin su `<label for>`; las filas de variantes sin etiqueta; la frase animada del acceso vuelve a anunciarse letra por letra | 3 de 3 |
+| PWA, SEO y errores | El manifiesto sin el nombre del negocio; `pos.js` sin huella; `og:image` relativa; el 404 le responde HTML a un `fetch`; el 404 sin `noindex`; `robots.txt` que permite todo | 6 de 6 |
+| Exportación CSV | Sin protección de fórmulas (unitaria y por HTTP); sin BOM; `inline` en vez de adjunto; las anuladas también salen; sin auditoría; sin el permiso; sin límite de peso; se ignora `anio`; el año en curso hasta el 31 de diciembre; se acepta un año futuro | 11 de 11 |
+| Tipo de cambio | Sin tiempo límite; sin caché; un error que se escapa; el panel espera sin límite y cae si el proveedor falla | 4 de 4 |
+
+**La corrección de la clave del cobro: 5 de 5, más 1 equivalente.** Con el mismo script se rompió cada pieza del arreglo en `public/js/pos.js`, contra `tests/e2e/cobro-sin-duplicados.spec.js`. Antes de arreglar nada, las tres pruebas fallaron contra el código original.
+
+| Falla introducida a propósito | ¿La detectaron? | Pruebas que fallaron |
+|---|---|---|
+| La clave no se guarda antes de enviar el cobro | Sí | 3 |
+| `guardar()` no escribe la clave junto al carrito | Sí | 3 |
+| `restaurar()` no recupera la clave al recargar | Sí | 2 |
+| El ajuste automático al stock vuelve a borrar la clave | Sí | 1 |
+| Cambiar el carrito no renueva la clave | Sí | 1 |
+| El cobro exitoso no pone la clave en `null` | Equivalente | 0 |
+
+La última **no se puede observar**. Después de un cobro exitoso el carrito queda vacío y no hay nada guardado, y para volver a cobrar hay que agregar productos, que pasa por `cambioCarrito()` y renueva la clave. Es una segunda protección, no una sin prueba.
+
+**Pruebas débiles que aparecieron.** Al diseñar las mutaciones se encontraron tres pruebas que no habrían detectado su falla, y se reforzaron antes de la corrida final:
+
+- **La frase animada.** La prueba buscaba la frase completa en una región que se anuncia, pero tarda 4.5 s en escribirse. Ahora comprueba la estructura: el texto animado está oculto al lector y fuera de toda región `aria-live`.
+- **El `try/catch` exterior del servicio externo.** Ninguna prueba lo recorría. Ahora hay una con una falla inesperada.
+- **La fecha final del año fiscal en curso.** La prueba aceptaba cualquier fecha del año. Ahora exige hoy.
+
 ## 6. Cómo correrlas en local
 
 **Necesitas:** Node.js 20 o superior, PostgreSQL 15 o superior corriendo en `localhost:5432` y una base vacía llamada `andeliza_test`.
@@ -203,6 +264,19 @@ npm run test:db             # solo reconstruye la base de pruebas, para revisarl
 ```
 
 No hace falta preparar la base a mano: cada archivo de integración y el servidor E2E la reconstruyen solos (tarda menos de medio segundo). Si una prueba E2E falla, Playwright guarda la traza en `test-results/` (`npx playwright show-trace <archivo>`).
+
+**Sin PostgreSQL instalado y sin Docker (Windows, semana 9).** Se pueden usar los binarios portables oficiales de EnterpriseDB (`postgresql-15.x-1-windows-x64-binaries.zip`) en una carpeta temporal fuera del repositorio. No necesitan instalador ni permisos de administrador.
+
+```powershell
+initdb -D <carpeta>\datos -U postgres --pwfile=<archivo con la clave de .env.test> -E UTF8 --locale=en-US --auth=scram-sha-256
+pg_ctl -D <carpeta>\datos -o "-p 5432 -c listen_addresses=localhost" -w start
+# ...crear andeliza_test y correr las pruebas...
+pg_ctl -D <carpeta>\datos -m fast stop          # y borrar la carpeta
+```
+
+Antes de usarlos, conviene comprobar la firma digital de `postgres.exe`: debe estar firmado por *EnterpriseDB Corporation*. El archivo de la clave se borra apenas termina `initdb`.
+
+**Jest resume su salida dentro de un asistente de IA.** Jest 30 detecta variables como `AI_AGENT` o `CLAUDECODE` y deja de imprimir el nombre de cada prueba. Para la evidencia se corre sin ellas, por ejemplo `env -u AI_AGENT -u CLAUDECODE npx jest --verbose`. En Windows, Jest marca cada prueba que pasa con `√`.
 
 **Convenciones para una prueba nueva:**
 
@@ -229,8 +303,10 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 
 ## 8. Qué no cubren todavía
 
-- **Pantallas fuera del flujo central.** Facturas, inventario, estadísticas y configuración no tienen E2E. Están cubiertas sus rutas y sus reglas, no su interacción en el navegador.
+- **Pantallas fuera del flujo central.** Facturas, estadísticas (incluido el botón de exportar) y configuración no tienen E2E de interacción. Del acceso, el POS y el formulario de producto se prueba en el navegador la accesibilidad, no todo su uso. Están cubiertas sus rutas y sus reglas.
+- **El proveedor real del tipo de cambio.** Las pruebas lo simulan para no depender de internet. Que el proveedor siga respondiendo con el mismo formato se ve en producción: si cambia, la tarjeta deja de aparecer y queda el aviso `[externo]` en los logs ([operación](operacion.md#9-registros-del-servidor)).
+- **La instalación de la aplicación.** Que Chrome ofrezca instalarla se comprueba a mano. Las pruebas verifican lo que la hace instalable: el manifiesto, los íconos con sus medidas y el Service Worker.
 - **El contenido de los PDF** (que diga «FORMA DE PAGO» o «ANULADA»). Se revisó a la vista en la semana 6, pero no hay una prueba automática.
 - **Dependencia del CDN.** La E2E carga Tailwind y Alpine.js desde un CDN; si el CDN falla, la prueba puede fallar sin que el código esté mal. Por eso tiene un reintento en el pipeline, y compilar los estilos sigue en la deuda.
 - **Versiones de PostgreSQL.** El pipeline usa la 15, en local se probó con la 15 y la 16, y Supabase administra la suya. Si Supabase cambia de versión, conviene alinear la imagen del pipeline.
-- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado.
+- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Tampoco hay prueba de dos cobros con la misma clave a la vez (un doble toque con la red lenta). Lo resuelve el índice único de `clave_cliente`: uno gana y el otro devuelve esa misma venta. La clave repetida en secuencia sí está probada, en las E2E del cobro.

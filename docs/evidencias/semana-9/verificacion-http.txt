@@ -1,0 +1,93 @@
+Verificación HTTP de la Semana 9 (servidor local con la base de pruebas; datos inventados)
+Fecha: 2026-12-09T21:33:42.544Z
+
+GET /manifest.json -> 200
+  Content-Type: application/manifest+json; charset=utf-8
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: no-cache
+    {"id":"/","name":"Negocio de Pruebas","short_name":"Negocio","description":"Sistema de gestión de Negocio de Pruebas: ventas, inventario, facturación y finanzas.","lang":"es-HN","dir":"ltr","start_url":"/","scope":"/","display":"standalone","background_color":"#f4f5f7","theme_color":"#1E40AF","categories":["business","finance","productivity"],"icons":[{"src":"/icons/icon-192.png?v=fe8859c476","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/icons/icon-512.png?v=0288500d59","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/icons/icon-maskable-512.png?v=fa0faa2886","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+
+GET /sw.js -> 200
+  Content-Type: application/javascript; charset=UTF-8
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: public, max-age=0
+
+GET /robots.txt -> 200
+  Content-Type: text/plain; charset=UTF-8
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: public, max-age=0
+    # Andeliza ERP: sistema de gestión privado de un negocio (Semana 9).
+    # Solo la pantalla de acceso y la política de privacidad son públicas. Todo lo demás exige iniciar sesión,
+    # así que no hay nada que un buscador deba recorrer. No es una medida de seguridad (cada ruta la protege
+    # el servidor): solo evita que el buscador gaste visitas en redirecciones al acceso.
+    # No lleva "Sitemap": cada negocio tiene su propia instancia y su propio dominio.
+    
+    User-agent: *
+    Allow: /login
+    Allow: /privacidad
+    Allow: /icons/
+    Allow: /favicon.ico
+    Disallow: /
+    
+
+GET /offline -> 200
+  Content-Type: text/html; charset=utf-8
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: no-cache
+
+GET /favicon.ico -> 200
+  Content-Type: image/x-icon
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: public, max-age=0
+
+GET /salud -> 200
+  Content-Type: application/json; charset=utf-8
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: (no viene)
+    {"ok":true,"base_de_datos":"conectada"}
+
+GET /esta-pagina-no-existe (navegador) -> 404  noindex: true
+GET /api/no-existe (fetch, Accept: application/json) -> 404  {"error":"No se encontró lo que buscas."}
+
+Metadatos de /login (SEO y Open Graph):
+  <link rel="icon" href="/favicon.ico?v=0a25f6487c" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=a0c176ec7e">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4b1f58d46c">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1E40AF">
+  <meta name="description" content="Acceso al sistema de gestión de Negocio de Pruebas: ventas, inventario, clientes y finanzas en un solo lugar.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Negocio de Pruebas">
+  <meta property="og:title" content="Iniciar sesión | Negocio de Pruebas">
+  <meta property="og:description" content="Acceso al sistema de gestión de Negocio de Pruebas: ventas, inventario, clientes y finanzas en un solo lugar.">
+  <meta property="og:url" content="http://127.0.0.1:3200/login">
+  <meta property="og:image" content="http://127.0.0.1:3200/icons/og-image.png?v=e7294e127c">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Andeliza ERP: sistema de gestión para pymes">
+  <meta property="og:locale" content="es_HN">
+  <meta name="twitter:card" content="summary_large_image">
+
+Panel de inicio con tipo de cambio:  Dólar de referencia: US$ 1 = L 26.8953 Actualizado el 08/12/2026 · Referencial, no es la tasa oficial del banco central · Tasas de ExchangeRate-API
+
+GET /estadisticas/exportar?anio=2026 -> 200
+  Content-Type: text/csv; charset=utf-8
+  Content-Disposition: attachment; filename="ventas-anio-fiscal-2026.csv"
+  Content-Length: 550
+  Cache-Control: private, no-store
+  X-Content-Type-Options: nosniff
+  primeros bytes: EF BB BF (BOM de UTF-8)
+GET /estadisticas/exportar?anio=1999 -> 422  {"error":"El año fiscal no es válido."}
+GET /estadisticas/exportar como vendedor (sin estadisticas.ver) -> 403  {"error":"No tienes permiso para hacer esto."}

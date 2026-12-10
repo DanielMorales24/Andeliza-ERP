@@ -1,0 +1,146 @@
+# Prueba de mutaciones de la semana 9 (2026-12-09): se rompe a propósito cada protección nueva, se corre solo el archivo
+# de pruebas que debería detectarla y se restaura el original (verificado con su hash SHA-256)
+
+[1] DETECTADA  sw.js: /pos sale de la lista negra
+        Tests:       4 failed, 44 passed, 48 total
+        falla: × /pos es privada (6 ms)
+        falla: × /pos/catalogo es privada
+        falla: × cada módulo del menú (modulos.js) está en la lista negra: un módulo nuevo no se puede olvidar (2 ms)
+        falla: × la lista negra manda sobre todo lo demás (aunque la dirección parezca un recurso)
+[2] DETECTADA  sw.js: se guarda una respuesta con no-store
+        Tests:       3 failed, 45 passed, 48 total
+        falla: × con sesión (no-store), no (1 ms)
+        falla: × un PDF o un CSV (private, no-store), no
+        falla: × marcada private, no
+[3] DETECTADA  sw.js: los recursos ya no son cache-primero
+        Tests:       6 failed, 42 passed, 48 total
+        falla: × /css/app.css?v=af5e5d2d54 (3 ms)
+        falla: × /js/pos.js?v=0123456789 (1 ms)
+        falla: × /js/ui.js (1 ms)
+        falla: × /img/logo.png
+[4] DETECTADA  sw.js: el panel de inicio (/) deja de ser privado
+        Tests:       2 failed, 46 passed, 48 total
+        falla: × / es privada (3 ms)
+        falla: × cada módulo del menú (modulos.js) está en la lista negra: un módulo nuevo no se puede olvidar (4 ms)
+[5] DETECTADA  sw.js: se guardan también las páginas privadas (E2E en el navegador)
+          1 failed
+        falla: 1) [chromium] › tests\e2e\accesibilidad.spec.js:76:1 › Service Worker: no guarda nada privado y, sin conexión, muestra la pantalla propia 
+[6] DETECTADA  POS: el buscador pierde su <label for>
+          1 failed
+        falla: 1) [chromium] › tests\e2e\accesibilidad.spec.js:39:1 › punto de venta: buscador, cantidades del carrito, modal de variantes y cliente nuevo con su etiqueta 
+[7] DETECTADA  Producto: las filas de variantes pierden su etiqueta
+          1 failed
+        falla: 1) [chromium] › tests\e2e\accesibilidad.spec.js:56:1 › formulario de producto: variantes y componentes de un kit con su etiqueta 
+[8] DETECTADA  Login: la frase animada vuelve a anunciarse letra por letra
+          1 failed
+        falla: 1) [chromium] › tests\e2e\accesibilidad.spec.js:27:1 › acceso: cada campo tiene su etiqueta y la frase animada no se anuncia letra por letra 
+[9] DETECTADA  manifiesto: deja de usar el nombre del negocio
+        Tests:       2 failed, 20 passed, 22 total
+        falla: × lleva el nombre y el color del negocio de esta instancia (34 ms)
+        falla: × si el negocio cambia de nombre, el manifiesto cambia sin volver a desplegar (99 ms)
+[10] DETECTADA  asset(): pos.js se carga sin huella
+        Tests:       1 failed, 21 passed, 22 total
+        falla: × todo el CSS y el JavaScript propios de una página llevan ?v=<huella> (22 ms)
+[11] DETECTADA  head: og:image relativa
+        Tests:       2 failed, 20 passed, 22 total
+        falla: × og:image y og:url son direcciones absolutas (WhatsApp y Facebook no aceptan relativas) (14 ms)
+        falla: × detrás del proxy de Vercel (HTTPS) las direcciones salen con https (12 ms)
+[12] DETECTADA  404: a un fetch se le devuelve HTML
+        Tests:       2 failed, 20 passed, 22 total
+        falla: × a un fetch le responde JSON, no una página (11 ms)
+        falla: × un producto que no existe usa la misma página (y JSON si lo pide un fetch) (26 ms)
+[13] DETECTADA  404: sin noindex
+        Tests:       1 failed, 21 passed, 22 total
+        falla: × sin sesión: explica, muestra la dirección pedida, ofrece iniciar sesión y pide no indexarse (12 ms)
+[14] DETECTADA  robots.txt: se permite todo
+        Tests:       1 failed, 21 passed, 22 total
+        falla: × robots.txt deja ver solo lo público (9 ms)
+[15] DETECTADA  CSV: sin protección de fórmulas
+        Tests:       9 failed, 9 passed, 18 total
+        falla: × "=1+1" se exporta como texto (3 ms)
+        falla: × "+50493330000" se exporta como texto (1 ms)
+        falla: × "-2+3" se exporta como texto
+        falla: × "@SUM(A1:A9)" se exporta como texto
+[16] DETECTADA  CSV (HTTP): sin protección de fórmulas
+        Tests:       1 failed, 25 passed, 26 total
+        falla: × un cliente llamado =HYPERLINK(...) sale como texto: nunca se ejecuta como fórmula (1 ms)
+[17] DETECTADA  CSV: sin BOM
+        Tests:       4 failed, 22 passed, 26 total
+        falla: × empieza con el BOM de UTF-8 y cada línea termina en CRLF (5 ms)
+        falla: × la primera fila son los encabezados, con la moneda del negocio (1 ms)
+        falla: × un rango sin ventas da un archivo con solo los encabezados y el rango en el nombre (13 ms)
+        falla: × un año fiscal anterior sin ventas da solo los encabezados; el año manda sobre el período (12 ms)
+[18] DETECTADA  CSV: se descarga inline en vez de adjunto
+        Tests:       4 failed, 22 passed, 26 total
+        falla: × se descarga como archivo CSV adjunto, sin caché (2 ms)
+        falla: × un rango sin ventas da un archivo con solo los encabezados y el rango en el nombre (17 ms)
+        falla: × por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (19 ms)
+        falla: × un año fiscal anterior sin ventas da solo los encabezados; el año manda sobre el período (16 ms)
+[19] DETECTADA  CSV: las facturas anuladas también salen
+        Tests:       7 failed, 19 passed, 26 total
+        falla: × una fila por venta, sin la anulada; la suma del Total es igual a «Ventas totales» de la pantalla (81 ms)
+        falla: × respeta el filtro de vendedor (16 ms)
+        falla: × un rango sin ventas da un archivo con solo los encabezados y el rango en el nombre (13 ms)
+        falla: × por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (14 ms)
+[20] DETECTADA  CSV: no queda en la auditoría
+        Tests:       2 failed, 24 passed, 26 total
+        falla: × por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (53 ms)
+        falla: × cada exportación queda en la auditoría con quién y qué rango (16 ms)
+[21] DETECTADA  CSV: la ruta sin permiso de estadísticas
+        Tests:       1 failed, 25 passed, 26 total
+        falla: × sin el permiso estadisticas.ver (vendedor) responde 403 (16 ms)
+[22] DETECTADA  CSV: sin límite de peso (un período enorme rompería la respuesta en Vercel)
+        Tests:       1 failed, 25 passed, 26 total
+        falla: × si el archivo pasa del peso que deja responder Vercel, pide exportar por año fiscal o con un rango más corto (13 ms)
+[23] DETECTADA  CSV: se ignora el año fiscal (?anio=)
+        Tests:       6 failed, 20 passed, 26 total
+        falla: × por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (47 ms)
+        falla: × un año fiscal anterior sin ventas da solo los encabezados; el año manda sobre el período (31 ms)
+        falla: × un año fiscal inválido (abc) responde 422 (35 ms)
+        falla: × un año fiscal inválido (1999) responde 422 (12 ms)
+[24] DETECTADA  CSV: el año en curso llega hasta el 31 de diciembre
+        Tests:       1 failed, 25 passed, 26 total
+        falla: × por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (46 ms)
+[25] DETECTADA  CSV: se acepta un año futuro
+        Tests:       1 failed, 25 passed, 26 total
+        falla: × un año fiscal futuro responde 422 (21 ms)
+[26] DETECTADA  externo: sin tiempo límite
+        Tests:       1 failed, 23 passed, 24 total
+        falla: × si el proveedor no responde, se corta a los 3 s (30009 ms)
+[27] DETECTADA  externo: sin caché (consulta en cada visita)
+        Tests:       2 failed, 22 passed, 24 total
+        falla: × dentro de las 6 h no se vuelve a consultar; después, sí (1 ms)
+        falla: × después de una falla no se insiste en cada visita: se reintenta a los 10 minutos (1 ms)
+[28] DETECTADA  externo: un error del proveedor se propaga
+        Tests:       1 failed, 23 passed, 24 total
+        falla: × ni siquiera una falla inesperada dentro del servicio se escapa: null (1 ms)
+[29] DETECTADA  panel: el tipo de cambio se espera sin límite y tumba la página si falla
+        Tests:       4 failed, 22 passed, 26 total
+        falla: × con el proveedor respondiendo, el panel muestra la tasa, que es referencial, y la atribución (162 ms)
+        falla: × con el proveedor caído, el panel responde igual, sin la tarjeta (16 ms)
+        falla: × con el proveedor colgado, el panel no espera más de 3 s (12 ms)
+        falla: × desactivado (como en el resto de las pruebas), ni se consulta (856 ms)
+
+Mutaciones detectadas: 29 de 29
+
+# Corrección de la clave del cobro (2026-12-09, commit f946e74): se rompe a propósito cada pieza del arreglo en
+# public/js/pos.js, se corre tests/e2e/cobro-sin-duplicados.spec.js y se restaura el original (hash SHA-256 idéntico)
+
+[30] DETECTADA  pos.js: la clave no se guarda antes de enviar el cobro
+        3 failed · falla: expect((await carritoGuardado(page, llave)).clave).toBe(clave)   (spec:86)
+[31] DETECTADA  pos.js: guardar() no escribe la clave junto al carrito
+        3 failed · falla: expect((await carritoGuardado(page, llave)).clave).toBe(clave)   (spec:86)
+[32] DETECTADA  pos.js: restaurar() no recupera la clave al recargar
+        2 failed · falla: expect(reintento).toBe(clave)   (spec:96)
+[33] DETECTADA  pos.js: reconciliar() vuelve a borrar la clave cuando el catálogo cambia
+        1 failed · falla: expect((await carritoGuardado(page, llave)).clave).toBe(clave)   (spec:139)
+[34] EQUIVALENTE  pos.js: el cobro exitoso no pone la clave en null
+        0 failed · no se puede observar: después de un cobro exitoso el carrito queda vacío y no hay nada guardado;
+        para volver a cobrar hay que agregar productos, y eso pasa por cambioCarrito(), que renueva la clave.
+        Es una segunda protección, no una sin prueba.
+[35] DETECTADA  pos.js: cambiar el carrito no renueva la clave
+        1 failed · falla: expect((await carritoGuardado(page, llave)).clave).toBeNull()   (spec:170)
+
+Mutaciones del arreglo: 5 de 5 detectadas, más 1 equivalente (explicada arriba)
+Antes del arreglo, las 3 pruebas nuevas fallaban contra el código original; sin las comprobaciones del almacenamiento,
+el reintento después de recargar enviaba otra clave (el servidor habría registrado una segunda venta).

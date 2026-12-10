@@ -1,0 +1,4 @@
+﻿Fecha,Hora,Número,Tipo,Estado,Método de pago,Cliente,Vendedor,Unidades,Subtotal sin impuesto (L),Impuesto (L),Total (L),Costo (L),Margen bruto (L)
+2026-12-09,15:33,INT-000001,Interno,Pagada,Efectivo,Consumidor Final,Admin de Pruebas,2,400.00,60.00,460.00,240.00,160.00
+2026-12-09,15:33,INT-000002,Interno,Pagada,Tarjeta,Consumidor Final,Admin de Pruebas,4,250.00,37.50,287.50,120.00,130.00
+2026-12-09,15:33,INT-000003,Interno,Pendiente de pago,,"'=HYPERLINK(""http://malo.example"",""clic"")",Admin de Pruebas,1,50.00,7.50,57.50,20.00,30.00

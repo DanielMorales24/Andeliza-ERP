@@ -1,6 +1,6 @@
 # Arquitectura de Andeliza ERP
 
-Este documento describe cómo está construido Andeliza ERP a la semana 6: con quién se relaciona (contexto), en qué piezas se despliega (contenedores), cómo se reparten las responsabilidades entre sus tres capas y por qué el código está organizado en estas carpetas. Las decisiones que dan forma a todo esto están registradas como ADR en [`docs/decisiones/`](decisiones/).
+Este documento describe cómo está construido Andeliza ERP (escrito en la semana 6 y puesto al día en la semana 9): con quién se relaciona (contexto), en qué piezas se despliega (contenedores), cómo se reparten las responsabilidades entre sus tres capas y por qué el código está organizado en estas carpetas. Las decisiones que dan forma a todo esto están registradas como ADR en [`docs/decisiones/`](decisiones/).
 
 | Documento | Para qué sirve |
 |---|---|
@@ -27,6 +27,7 @@ flowchart LR
 
     sar["SAR<br/>autoriza el CAI y el rango<br/>de facturas (fuera del sistema)"]
     cdn["CDN públicos<br/>Tailwind, Alpine.js,<br/>Chart.js, Google Fonts"]
+    fx["ExchangeRate-API<br/>tipo de cambio de referencia<br/>(semana 9)"]
     github["GitHub<br/>repositorio único"]
 
     admin -->|navegador, HTTPS| andeliza
@@ -38,19 +39,27 @@ flowchart LR
     github -->|despliegue automático| andeliza
     sar -.->|el administrador copia el CAI<br/>en Configuración| admin
     andeliza -.->|las páginas cargan estilos<br/>y scripts| cdn
+    andeliza -.->|el servidor consulta el dólar<br/>cada 6 h, sin datos del negocio| fx
 ```
 
-**Qué queda fuera del sistema.** No hay integración automática con el SAR: el CAI, su rango y su fecha límite los registra el administrador a mano y el sistema los hace cumplir (bloquea la factura si el CAI venció o se agotó). Tampoco hay pasarela de pago: el método de pago (efectivo, tarjeta, transferencia) se **registra**, no se procesa; el cobro con tarjeta ocurre en el datáfono del banco.
+**Qué queda fuera del sistema.**
+
+- **El SAR.** No hay integración automática: el CAI, su rango y su fecha límite los registra el administrador a mano, y el sistema los hace cumplir (bloquea la factura si el CAI venció o se agotó).
+- **Una pasarela de pago.** El método de pago (efectivo, tarjeta, transferencia) se **registra**, no se procesa; el cobro con tarjeta ocurre en el datáfono del banco.
+- **El tipo de cambio oficial.** La única integración externa (semana 9) es de solo lectura y prescindible: un dólar **de referencia** para el panel de inicio. Si el servicio no responde, nada más se afecta. No es la tasa oficial del Banco Central y no entra en ningún cálculo contable.
 
 ## 2. Vista de contenedores
 
-Una instancia son cuatro contenedores. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
+Una instancia son cuatro contenedores: navegador, aplicación, PostgreSQL y Storage. Desde la semana 9, el navegador aloja además un Service Worker, y la aplicación consulta un servicio externo de solo lectura. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
 
 ```mermaid
 flowchart TB
     subgraph usuario["Equipo del negocio (computadora, tableta o celular)"]
         nav["<b>Navegador</b><br/>HTML generado con EJS<br/>Alpine.js para la interacción<br/>Tailwind (CDN) con la paleta del negocio"]
+        sw["<b>Service Worker</b> (semana 9)<br/>aplicación instalable<br/>caché solo de lo público<br/>pantalla sin conexión"]
     end
+
+    fx["ExchangeRate-API<br/>(tipo de cambio)"]
 
     subgraph vercel["Vercel (un proyecto por cliente)"]
         app["<b>Aplicación Node.js 24 + Express</b><br/>api/index.js como función serverless<br/>rutas, permisos, validación, PDF con pdfkit<br/>sesión en cookie firmada"]
@@ -63,15 +72,19 @@ flowchart TB
 
     repo["GitHub<br/>main = producción"]
 
-    nav -->|"HTTPS: páginas HTML y JSON<br/>(fetch desde Alpine)"| app
+    nav --- sw
+    sw -->|"HTTPS: páginas HTML y JSON<br/>(fetch desde Alpine)"| app
     app -->|"SQL parametrizado con pg<br/>Transaction pooler, puerto 6543, SSL"| pg
     app -->|"supabase-js con la llave secreta<br/>(solo en el servidor)"| storage
+    app -.->|"GET con 3 s de límite<br/>y caché de 6 h"| fx
     repo -->|cada git push despliega| app
 ```
 
 | Contenedor | Tecnología | Responsabilidad | Lo que nunca hace |
 |---|---|---|---|
 | Navegador | HTML de EJS, Alpine.js, Tailwind por CDN | Mostrar, filtrar en vivo, armar el carrito, confirmar acciones | Calcular totales que se guardan, decidir permisos, hablar con la base |
+| Service Worker (semana 9) | `public/sw.js` | Hacer la aplicación instalable, servir de la caché los estilos, scripts e íconos versionados, y mostrar `/offline` sin red | Guardar una página o un dato privado: las rutas de los módulos y toda respuesta `no-store` van siempre al servidor |
+| Servicio externo (semana 9) | ExchangeRate-API, consultado por `services/externoService.js` | Dar el dólar de referencia del panel de inicio | Recibir datos del negocio o bloquear una página: con 3 s sin respuesta, el panel sale sin la tarjeta |
 | Aplicación | Node.js 24, Express 4, EJS, pdfkit, `pg`, `cookie-session` | Autenticar, autorizar cada ruta, validar entradas, llamar a la base, generar PDF | Guardar estado en memoria (cada petición puede caer en otra instancia de la función) |
 | PostgreSQL | Supabase | Hacer cumplir las reglas que no pueden fallar, de forma atómica | Confiar en lo que mande el navegador (recalcula precios, valida stock y saldos) |
 | Storage | Supabase | Guardar imágenes con nombre aleatorio | Exponer la llave: solo el servidor sube y borra |
@@ -169,10 +182,11 @@ andeliza-erp/
 ├── middlewares/          Sesión y permisos, negocio de la instancia, auditoría
 ├── controllers/          Leen y validan la petición; responden HTML o JSON
 ├── models/               Todo el SQL (parametrizado) y las llamadas a funciones de la base
-├── services/             PDF de facturas y reportes, imágenes en Supabase Storage
-├── utils/                Validación, formato regional, catálogo, colores, totales
-├── views/                EJS: layouts, partials y una carpeta por módulo
-├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/
+├── services/             PDF de facturas y reportes, imágenes en Supabase Storage, tipo de cambio (semana 9)
+├── utils/                Validación, formato regional, catálogo, colores, totales, CSV y asset() (semana 9)
+├── views/                EJS: layouts, partials, una carpeta por módulo y la pantalla sin conexión
+├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/, icons/, y en la raíz
+│                         sw.js, manifest.json (base del manifiesto dinámico), robots.txt y favicon.ico
 ├── db/                   migrations/ 01 a 09, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
@@ -196,6 +210,19 @@ andeliza-erp/
 
 **Dónde se toca cada cosa en la semana 6.** El método de pago y la anulación no necesitaron archivos nuevos: entraron en los módulos que ya existían (`pos`, `facturas`, `ventas`, `documentos`, `finanzas`) y en la migración `db/migrations/09_migracion_semana6.sql`. Que un flujo nuevo quepa en la estructura sin forzarla es la señal de que la organización por módulos y capas funciona.
 
+**Dónde se toca cada cosa en la semana 9.** Cada pieza cayó en la carpeta que ya existía para su tipo, y la base no cambió:
+
+| Pieza | Capa y carpeta | Por qué ahí |
+|---|---|---|
+| Exportación CSV | La ruta en `routes/estadisticas.js`, el controlador en `controllers/estadisticas.js` y la consulta en `models/estadisticas.js`, sobre `estadisticas_lineas` | Es una vista más de las estadísticas, con el mismo permiso y el mismo filtro |
+| Generador de CSV | `utils/csv.js` | Una función pura, probada sin servidor ni base |
+| Tipo de cambio | `services/externoService.js` | Habla con algo distinto de la base, como el PDF y Storage, y se puede cambiar de proveedor sin tocar el controlador |
+| Manifiesto y `/offline` | `controllers/pwa.js` | Necesitan los datos del negocio de la instancia |
+| Service Worker | `public/sw.js` | Corre en el navegador. Su decisión de qué guardar son funciones puras que Jest prueba en Node |
+| `asset()` | `utils/assets.js` | Lo usan todas las vistas, desde `app.locals` |
+| 404 | `noEncontrada` en `utils/errores.js` | Junto al manejador de errores. Reemplazó cinco copias de la misma respuesta |
+| Clave del cobro que sobrevive a recargar | `public/js/pos.js` (`guardar`, `restaurar`, `cobrar`) | El defecto estaba en lo que el navegador recordaba: el servidor ya devolvía la venta existente ante una clave repetida, así que no cambió ni el controlador ni la base |
+
 ## 5. Atributos de calidad
 
 | Atributo | Cómo lo atiende la arquitectura |
@@ -206,11 +233,15 @@ andeliza-erp/
 | Aislamiento entre clientes | Una base por cliente: un error de consulta no puede mostrar datos de otro negocio ([ADR 002](decisiones/002-una-instancia-por-cliente.md)). |
 | Despliegue sin interrupciones | Las migraciones aditivas se ejecutan antes del `git push` y el código anterior sigue funcionando con ellas; *Instant Rollback* de Vercel queda disponible. |
 | Mantenibilidad | Capas con responsabilidades claras, un archivo por módulo, nombres en español y documentación de cada decisión. |
-| Calidad comprobable | 85 pruebas automatizadas sobre los focos de riesgo (dinero, reglas, permisos y el flujo de venta), contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request ([pruebas](pruebas.md)). |
+| Calidad comprobable | 336 pruebas automatizadas (172 unitarias, 156 de integración y 8 de extremo a extremo) sobre los focos de riesgo, contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request. Una prueba de mutaciones comprueba que detectan lo que dicen cuidar ([pruebas](pruebas.md)). |
+| Tolerancia a fallas externas (semana 9) | El servicio del tipo de cambio tiene tiempo límite, caché y un `try/catch` que devuelve `null`: si falla, el panel sale igual. Sin internet, el Service Worker muestra una pantalla propia en lugar del error del navegador. |
+| Accesibilidad (semana 9) | Cada campo de las pantallas principales tiene su `<label>` y los estados («Cobrando la venta…») se anuncian al lector de pantalla. Se comprueba en un navegador real. |
+| Privacidad en el dispositivo (semana 9) | La caché del navegador solo guarda lo público, con tres candados en `public/sw.js` ([seguridad](seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista)). |
 
 ## 6. Límites conocidos de la arquitectura
 
-- **Tailwind y Alpine se cargan desde un CDN.** Si el CDN no responde, la página carga sin estilos. Está planeado compilar el CSS en la semana 9 ([plan](plan.md)).
+- **Tailwind y Alpine se cargan desde un CDN.** Si el CDN no responde, la página carga sin estilos. Compilar el CSS estaba planeado para la semana 9, pero la semana se dedicó a la rúbrica de «listo para el mercado» y sigue pendiente ([plan](plan.md)). La pantalla sin conexión, en cambio, no depende de ningún CDN.
+- **El Service Worker no hace que se pueda vender sin internet.** Solo muestra una pantalla propia. Vender sin conexión exigiría guardar ventas en el dispositivo y sincronizarlas después, y está fuera del alcance ([visión](vision.md)).
 - **Sin protección CSRF con token.** La cookie `SameSite=Lax` cubre los casos comunes; el token sigue pendiente ([permisos](permisos.md)).
 - **Una migración por cada base.** Con más clientes, aplicar la misma migración en cada Supabase a mano se vuelve lento y propenso a olvidos; haría falta un script que las aplique a todas.
 - **La anulación es total.** No hay devoluciones parciales ni notas de crédito fiscales ([ADR 003](decisiones/003-anulacion-por-contrapartida.md)).

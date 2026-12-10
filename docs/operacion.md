@@ -1,0 +1,197 @@
+# Operación de Andeliza ERP
+
+Manual para quien mantiene las instancias en producción: cómo se publica una versión, qué se configura en cada instancia, cómo se comprueba que quedó bien, qué hacer cuando algo falla y qué revisar cada cierto tiempo. La instalación desde cero está en el [README](../README.md#instalación) y las migraciones de la base, en [`db/README.md`](../db/README.md).
+
+| Para | Ver |
+|---|---|
+| Instalar una instancia nueva | [README](../README.md#instalar-la-instancia-de-un-cliente-nuevo) y [`db/README.md`](../db/README.md#instalación-de-una-instancia-nueva-producción) |
+| Actualizar una base con una migración | [`db/README.md`](../db/README.md) |
+| Seguridad (cabeceras, Data API, auditoría) | [`docs/seguridad.md`](seguridad.md) |
+| Pruebas y pipeline | [`docs/pruebas.md`](pruebas.md) |
+| El administrador olvidó su contraseña y es el único | [Recuperación de emergencia](referencia-tecnica.md#recuperación-de-emergencia-del-administrador) |
+
+## 1. Las instancias
+
+Cada negocio tiene su propia instancia: un proyecto de Vercel y un proyecto de Supabase, con **el mismo código** del mismo repositorio ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
+
+| Instancia | Proyecto de Vercel | Para qué |
+|---|---|---|
+| Desarrollo | `andeliza-dev.vercel.app` | Programar y probar. Es la única donde se cobran ventas de prueba |
+| JCL Sport | `andeliza-jcl-sport.vercel.app` | Producción (comprobante interno) |
+| Las Flores | Su propio proyecto | Producción (factura con CAI del SAR) |
+
+**En producción no se hacen ventas de prueba.** En Las Flores, una venta de prueba consume un número del rango CAI autorizado por el SAR, que no se puede devolver; en cualquier instancia deja un asiento contable que después hay que anular. Lo que exige cobrar, anular o subir archivos se prueba en desarrollo.
+
+## 2. Variables de entorno
+
+Se configuran en Vercel, en *Settings → Environment Variables* de cada proyecto, y nunca se suben al repositorio. Vercel define `NODE_ENV=production` por su cuenta.
+
+| Variable | ¿Obligatoria? | Qué es |
+|---|---|---|
+| `DATABASE_URL` | Sí | Cadena del *Transaction pooler* de Supabase (puerto 6543) de **esta** instancia |
+| `SESSION_SECRET` | Sí | Texto largo y aleatorio, distinto en cada instancia. Firma la cookie de sesión. Sin él, la aplicación no arranca en producción |
+| `SUPABASE_URL` | Sí | URL del proyecto de Supabase, para las imágenes |
+| `SUPABASE_KEY` | Sí | Llave secreta (`service_role`). Solo en el servidor |
+| `SUPABASE_BUCKET` | No | Bucket de imágenes. Por defecto `productos` |
+| `URL_PUBLICA` | No (semana 9) | Dirección pública de la instancia, sin barra final, por ejemplo `https://andeliza-jcl-sport.vercel.app`. Se usa en las vistas previas al compartir un enlace (Open Graph). Sin ella se arma con la dirección de cada petición, que en Vercel ya es la correcta |
+| `TIPO_CAMBIO_URL` | No (semana 9) | Proveedor del tipo de cambio. Por defecto `https://open.er-api.com/v6/latest/USD`. Otro proveedor tiene que responder con el mismo formato (`result`, `rates`, `time_last_update_unix`) |
+| `TIPO_CAMBIO_DESACTIVADO` | No (semana 9) | `1` apaga la consulta del tipo de cambio. El panel de inicio deja de mostrar la tarjeta y nada más cambia |
+
+**Cambiar `SESSION_SECRET` cierra todas las sesiones** de esa instancia: todas las personas vuelven a iniciar sesión. Se hace si el secreto pudo filtrarse.
+
+## 3. Publicar una versión
+
+1. **Pull Request hacia `main`.** El pipeline ([`ci.yml`](../.github/workflows/ci.yml)) corre las pruebas con Node 20 y 24 sobre un PostgreSQL 15 desechable. Un PR en rojo no se fusiona.
+2. **Si la versión trae una migración**, se ejecuta en cada base **antes** del `git push`: primero desarrollo y después cada cliente, con una copia de seguridad previa (sección 8). Las migraciones son aditivas: el código anterior sigue funcionando con ellas. El paso a paso de cada una está en [`db/README.md`](../db/README.md). Si se volvió a correr `functions.sql`, después va `db/seguridad.sql`.
+3. **Fusionar.** Vercel despliega solo cada proyecto que sigue la rama.
+4. **Verificar** cada instancia con la sección 4.
+
+**Volver atrás.** En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las migraciones son aditivas, el código anterior funciona con la base ya migrada. Lo que no se deshace así son los datos: una venta o un asiento se corrigen con su anulación, nunca borrándolos.
+
+**La semana 9 no trae migración.** La exportación CSV usa `estadisticas_lineas`, que ya existe, y el tipo de cambio vive en la memoria del servidor.
+
+## 4. Verificar una instancia
+
+Después de cada despliegue, en cada instancia (cambia `<instancia>` por su dirección). Todo esto es de solo lectura: se puede hacer en producción.
+
+```bash
+I=https://<instancia>.vercel.app
+
+# La base responde y el PDF se genera
+curl -s $I/salud                 # {"ok":true,"base_de_datos":"conectada"}
+curl -s "$I/salud?pdf=1"         # además "pdf":"ok (… bytes)"
+
+# Cabeceras de seguridad (semana 8)
+curl -sI $I/login | grep -iE "x-content-type|x-frame|content-security|referrer|permissions|strict-transport"
+
+# Aplicación instalable (semana 9): el manifiesto lleva el nombre y el color de ESTE negocio
+curl -s $I/manifest.json | grep -E '"name"|"theme_color"'
+curl -sI $I/sw.js | grep -i content-type          # application/javascript
+curl -s -o /dev/null -w "%{http_code}\n" $I/offline   # 200
+
+# Buscadores y errores (semana 9)
+curl -s $I/robots.txt                                                     # Allow /login y /privacidad, Disallow /
+curl -s $I/login | grep -oE '<meta (name|property)="(description|og:image)"[^>]*>'
+curl -s -H "Accept: application/json" $I/no-existe                        # {"error":"No se encontró lo que buscas."}
+```
+
+**En el navegador:** iniciar sesión, abrir el panel de inicio (con la tarjeta del dólar de referencia), abrir Estadísticas y descargar un CSV. En **desarrollo**, además: cobrar una venta, imprimir su PDF y subir un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
+
+## 5. Aplicación instalable y caché del dispositivo
+
+Desde la semana 9, cada página registra un Service Worker ([`public/sw.js`](../public/sw.js)). Con él la aplicación se puede instalar en la computadora o el celular y, sin internet, muestra una pantalla propia en vez del error del navegador.
+
+**Qué guarda en el dispositivo:** solo lo público.
+
+- Estilos, JavaScript, íconos e imágenes de `public/`.
+- La pantalla `/offline` y la política de privacidad.
+
+**Qué nunca guarda:** ninguna página ni dato con sesión. Las rutas de los módulos (`/pos`, `/finanzas`, `/facturas`, `/api`…) van siempre al servidor. Ninguna respuesta marcada `no-store` o `private` llega a la caché, y eso incluye toda página con sesión, los PDF y los CSV. El detalle está en [`docs/seguridad.md`](seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista).
+
+**Cómo llegan las versiones nuevas.**
+
+- **CSS y JavaScript:** sin hacer nada. Las vistas los piden con la huella de su contenido (`asset('/js/pos.js')` → `/js/pos.js?v=3f2a9c1e04`). Si el archivo cambió, la dirección es otra y el navegador la baja de nuevo.
+- **Las reglas del propio Service Worker:** el navegador revisa `/sw.js` al navegar. Si se cambia lo que guarda, se sube `VERSION` en `sw.js`. Al activarse, la versión nueva borra las cachés de la anterior.
+
+**Si alguien dice que ve algo viejo o raro:**
+
+1. Recargar sin caché: `Ctrl + Shift + R` (o `Cmd + Shift + R`).
+2. Si sigue: Chrome → candado de la barra de direcciones → *Configuración del sitio* → *Borrar datos*. No borra nada del negocio, porque todo vive en el servidor. Solo cierra la sesión en ese navegador.
+3. Para mirar qué hay guardado: herramientas de desarrollo → *Application* → *Service Workers* y *Cache Storage*.
+
+**Desinstalar la aplicación:** como cualquier aplicación del equipo, o en Chrome desde el menú de la aplicación instalada → *Desinstalar*.
+
+**Apagar el Service Worker en una emergencia.** Si una versión del Service Worker diera problemas en todos los equipos, se publica en su lugar este `public/sw.js`, que borra sus cachés y se da de baja solo. Además, se quita el registro de `views/partials/head.ejs`.
+
+```js
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (evento) => evento.waitUntil((async () => {
+  for (const nombre of await caches.keys()) await caches.delete(nombre);
+  await self.registration.unregister();
+  for (const cliente of await self.clients.matchAll()) cliente.navigate(cliente.url);
+})()));
+```
+
+**Sin internet en el negocio.** El punto de venta no puede cobrar sin conexión (el modo sin conexión está fuera del alcance, ver [`docs/vision.md`](vision.md)). La pantalla *Sin conexión* se recarga sola cuando vuelve la red.
+
+**Un cobro que se cortó no se duplica, aunque se recargue la página.** Cada cobro lleva una clave, y el navegador la guarda junto con el carrito *antes* de enviarlo. Si la red se cae a medio cobro, la venta pudo haber llegado al servidor sin que la caja se enterara. Al volver la red, la persona toca **Cobrar** otra vez, desde la misma pantalla o después de recargar o de pasar por *Sin conexión*. El reintento lleva la misma clave, y el servidor devuelve la venta que ya existe en lugar de crear otra. Si en ese tiempo el stock bajó (por esa misma venta) y el carrito se ajustó solo, la clave también se conserva.
+
+La clave cambia en dos casos:
+
+- **Cuando la persona modifica la venta:** productos, cantidades, cliente, método de pago, «Dejar pendiente» o la fecha de vencimiento. Eso ya es otro cobro.
+- **Cuando el cobro termina bien.**
+
+Por eso, después de un aviso de conexión, la regla para la caja es **volver a tocar Cobrar antes de cambiar nada**. Si se cambia algo antes, conviene revisar en *Facturas* si la venta anterior quedó registrada. El carrito guardado (y con él la clave) dura 12 horas por usuario en ese navegador. Lo comprueba [`tests/e2e/cobro-sin-duplicados.spec.js`](../tests/e2e/cobro-sin-duplicados.spec.js).
+
+## 6. Exportación CSV de ventas
+
+En *Estadísticas*, **Exportar CSV** descarga una fila por venta con fecha, hora, número, tipo, estado, método de pago, cliente, vendedor, unidades, subtotal, impuesto, total, costo y margen. Lo pueden usar el administrador y el supervisor (`estadisticas.ver`).
+
+- **Período.** El que se ve en pantalla o, en el selector *Período del CSV*, un **año fiscal** completo. En Honduras el período fiscal ordinario es el año calendario: del 1 de enero al 31 de diciembre, o hasta hoy si es el año en curso. En los dos casos se aplican el vendedor y la categoría elegidos.
+- **Cuadra con la pantalla.** Sale de la misma función que los indicadores: la suma de la columna Total es «Ventas totales». Las facturas anuladas no salen.
+- **Peso máximo.** Vercel no deja responder más de 4.5 MB. Si el archivo de un período pasa de 4 000 000 bytes, que son del orden de 30 000 ventas, la persona ve: *«El período seleccionado es muy grande. Por favor, exporta por año fiscal o reduce el rango de fechas.»* Esto pasa sobre todo con «Todo». La solución es exportar año por año.
+- **Abrirlo en Excel.** El archivo va en UTF-8 con BOM, así que las tildes se leen bien, y con comas como separador. Si en un equipo todo cae en una sola columna (configuraciones regionales que usan punto y coma), se abre con *Datos → Desde texto/CSV* y se elige la coma.
+- **Seguridad.** Un texto que empieza con `=`, `+`, `-` o `@`, como el nombre de un cliente, se exporta con un apóstrofo delante: Excel lo muestra como texto y no lo ejecuta como fórmula. Cada exportación queda en la auditoría (`exportar_estadisticas_csv`) con quién, cuántas ventas y qué período.
+
+## 7. Tipo de cambio de referencia
+
+El panel de inicio muestra el dólar de referencia en la moneda del negocio (lempira, quetzal, colón o córdoba; con el dólar como moneda no aplica). Lo consulta el servidor en [`services/externoService.js`](../services/externoService.js).
+
+- **Proveedor:** ExchangeRate-API, acceso abierto. Actualiza una vez al día y sus términos piden mostrar la atribución, que ya aparece en la tarjeta. **No es la tasa oficial del Banco Central**, y la tarjeta lo dice.
+- **Frecuencia.** Una consulta sirve 6 horas a todas las visitas de esa instancia del servidor. Vercel puede tener varias instancias de la función, y cada una consulta una vez.
+- **Si el proveedor falla o tarda.** Se espera como máximo 3 segundos, en paralelo con el resto del panel. El panel sale igual, sin la tarjeta o con el último dato bueno y su fecha. Se reintenta a los 10 minutos.
+- **La consulta no lleva datos.** Es un `GET` a una dirección fija, sin nada del negocio ni de las personas.
+- **Apagarlo:** `TIPO_CAMBIO_DESACTIVADO=1` y volver a desplegar. **Cambiar de proveedor:** `TIPO_CAMBIO_URL` (sección 2).
+
+## 8. Respaldos
+
+- **Supabase.** En *Database → Backups* de cada proyecto se ve qué copias automáticas guarda su plan.
+- **Antes de cada migración o de correr `seguridad.sql`**, una copia manual de esa base. `pg_dump` necesita la cadena de conexión directa o la del *Session pooler*; con la del *Transaction pooler* (puerto 6543) no funciona.
+
+  ```bash
+  pg_dump "<cadena de conexión directa>" --format=custom --file=respaldo-<instancia>-<fecha>.dump
+  ```
+
+- **Las copias se guardan fuera del repositorio** y fuera de equipos compartidos: tienen los datos reales del negocio.
+
+## 9. Registros del servidor
+
+Los errores se escriben en los logs de Vercel (*Deployments → el despliegue → Functions → Logs*) con un prefijo que dice de dónde vienen:
+
+| Prefijo | Qué pasó | Qué hacer |
+|---|---|---|
+| `[error]` | Un error inesperado en una petición (la persona vio la página 500) | Leer la traza: ruta, método y causa |
+| `[salud]` | `/salud` no llegó a la base o no pudo generar el PDF | Revisar `DATABASE_URL` y el estado de Supabase |
+| `[db]` | Se cayó una conexión inactiva del pool | Si se repite, revisar el estado de Supabase |
+| `[negocio]` | No se pudo leer `configuracion_negocio` (las páginas siguen con los valores de fábrica) | Revisar la base y si falta una migración |
+| `[auditoria]` | No se pudo anotar algo en la auditoría (la acción sí se hizo) | Revisar la base: la auditoría no debería fallar |
+| `[pdf]`, `[storage]` | El logo no está o no es válido (el PDF sale sin logo), o no se pudo borrar una imagen vieja | Revisar el logo en *Configuración* y el bucket |
+| `[externo]` | El proveedor del tipo de cambio no respondió o respondió mal | Nada urgente: el panel sigue funcionando. Si dura días, cambiar de proveedor o apagarlo (sección 7) |
+
+## 10. Problemas frecuentes
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| Ninguna página carga; `/salud` responde 500 | La base no responde o `DATABASE_URL` cambió | Estado del proyecto en Supabase; la variable en Vercel |
+| Las páginas cargan sin estilos | No respondió el CDN de Tailwind | Esperar o recargar. Compilar el CSS sigue en la deuda ([seguridad](seguridad.md#deuda-declarada)) |
+| *Sin conexión a internet* en vez de la página | El equipo no tiene red | Revisar el wifi o los datos. La pantalla se recarga sola |
+| «No se pudo confirmar la venta por la conexión» | La red se cayó a medio cobro; la venta pudo haber entrado o no | Al volver la red, tocar **Cobrar** otra vez sin cambiar el carrito (aunque se haya recargado): no se duplica. Ver la sección 5 |
+| No aparece la tarjeta del dólar | El proveedor falló, o la moneda del negocio es el dólar | Ver `[externo]` en los logs; no afecta nada más |
+| «El período seleccionado es muy grande» al exportar | El CSV pasaría de 4 MB | Exportar por año fiscal o con un rango más corto |
+| Alguien ve una versión vieja de una pantalla | Una pestaña abierta desde antes del despliegue | Recargar; si sigue, sección 5 |
+| «Tu sesión expiró» a todos a la vez | Cambió `SESSION_SECRET` o pasaron 12 horas | Volver a iniciar sesión |
+| Una cuenta bloqueada | 5 contraseñas incorrectas: se bloquea 15 minutos | Esperar, o que un administrador genere un código de recuperación |
+| El único administrador olvidó su contraseña | Nadie más puede generar su código | [Recuperación de emergencia](referencia-tecnica.md#recuperación-de-emergencia-del-administrador) |
+| No se puede facturar con CAI | El CAI venció o se agotó el rango (el panel lo avisaba) | Registrar el CAI nuevo en *Configuración → Negocio* |
+
+## 11. Tareas periódicas
+
+| Cada | Qué |
+|---|---|
+| Despliegue | La verificación de la sección 4 en cada instancia |
+| Semana | El panel de inicio de cada negocio con CAI: avisa cuando quedan 30 días o pocos números |
+| Mes | *Configuración → Auditoría*: accesos denegados repetidos, exportaciones y anulaciones que no se esperaban |
+| Mes | El *Security Advisor* de cada proyecto de Supabase: no debe aparecer «RLS Disabled in Public» |
+| Mes | `npm audit --omit=dev` (el pipeline ya lo exige en cada push) |
+| Antes de una migración | Copia de seguridad de cada base (sección 8) |
+| Si se sospecha una filtración | Cambiar `SESSION_SECRET` y la `SUPABASE_KEY` del proyecto afectado |
