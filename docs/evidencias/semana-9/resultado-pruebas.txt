@@ -1,86 +1,305 @@
-# Corrida local del 2026-12-09, después de la corrección de la clave del cobro · Node v24.13.0 · PostgreSQL 15.20 (binarios portables, solo localhost) · base andeliza_test (local, reconstruida en cada archivo)
+# Corrida local del 2026-12-10, después de resolver las dos deudas de idempotencia (método de pago y pruebas de integración) · Node v24.13.0 · PostgreSQL 15.20 (binarios portables, solo localhost) · base andeliza_test (local, reconstruida en cada archivo)
 
 $ npm test -- --verbose
 > sistema-erp-base@0.1.0 test
 > jest --verbose
 
-PASS integracion tests/integration/exportacion-externo.test.js (6.246 s)
+PASS integracion tests/integration/cobro-idempotente.test.js
+  POST /pos/cobrar con una clave repetida
+    √ dos cobros seguidos con el mismo contenido y la misma clave: los dos responden bien y queda UNA venta (177 ms)
+    √ el reintento con otro método de pago devuelve la venta original sin cambiarla (30 ms)
+    √ el reintento devuelve la venta aunque ya no quede stock para cobrarla otra vez (no un error de stock) (27 ms)
+    √ dos cobros con la misma clave al mismo tiempo: uno registra la venta, el otro devuelve esa misma y no se salta un número de factura (304 ms)
+
+PASS integracion tests/integration/exportacion-externo.test.js (5.44 s)
   GET /estadisticas/exportar
-    √ se descarga como archivo CSV adjunto, sin caché (2 ms)
-    √ empieza con el BOM de UTF-8 y cada línea termina en CRLF (2 ms)
+    √ se descarga como archivo CSV adjunto, sin caché (1 ms)
+    √ empieza con el BOM de UTF-8 y cada línea termina en CRLF (1 ms)
     √ la primera fila son los encabezados, con la moneda del negocio
-    √ una fila por venta, sin la anulada; la suma del Total es igual a «Ventas totales» de la pantalla (80 ms)
+    √ una fila por venta, sin la anulada; la suma del Total es igual a «Ventas totales» de la pantalla (55 ms)
     √ cada venta con su número, estado, método, cliente y vendedor; los montos cuadran fila por fila (1 ms)
-    √ un cliente llamado =HYPERLINK(...) sale como texto: nunca se ejecuta como fórmula (1 ms)
-    √ respeta el filtro de vendedor (14 ms)
-    √ un rango sin ventas da un archivo con solo los encabezados y el rango en el nombre (11 ms)
+    √ un cliente llamado =HYPERLINK(...) sale como texto: nunca se ejecuta como fórmula
+    √ respeta el filtro de vendedor (16 ms)
+    √ un rango sin ventas da un archivo con solo los encabezados y el rango en el nombre (13 ms)
     √ por año fiscal (?anio=): todo el año, del 1 de enero hasta hoy si es el año en curso (39 ms)
-    √ un año fiscal anterior sin ventas da solo los encabezados; el año manda sobre el período (11 ms)
-    √ el año fiscal con el filtro de vendedor (23 ms)
+    √ un año fiscal anterior sin ventas da solo los encabezados; el año manda sobre el período (15 ms)
+    √ el año fiscal con el filtro de vendedor (12 ms)
     √ un año fiscal inválido (abc) responde 422 (9 ms)
     √ un año fiscal inválido (1999) responde 422 (8 ms)
-    √ un año fiscal inválido (20260) responde 422 (8 ms)
-    √ un año fiscal futuro responde 422 (9 ms)
-    √ si el archivo pasa del peso que deja responder Vercel, pide exportar por año fiscal o con un rango más corto (23 ms)
-    √ el límite real queda por debajo de los 4.5 MB de Vercel (1 ms)
+    √ un año fiscal inválido (20260) responde 422 (7 ms)
+    √ un año fiscal futuro responde 422 (8 ms)
+    √ si el archivo pasa del peso que deja responder Vercel, pide exportar por año fiscal o con un rango más corto (22 ms)
+    √ el límite real queda por debajo de los 4.5 MB de Vercel
     √ cada exportación queda en la auditoría con quién y qué rango (13 ms)
     √ un filtro inválido responde 422 con el mensaje (y no se descarga nada) (7 ms)
-    √ sin el permiso estadisticas.ver (vendedor) responde 403 (26 ms)
+    √ sin el permiso estadisticas.ver (vendedor) responde 403 (25 ms)
     √ sin sesión manda al acceso (7 ms)
-    √ la pantalla de estadísticas tiene el botón «Exportar CSV» y el selector de año fiscal con su etiqueta (111 ms)
+    √ la pantalla de estadísticas tiene el botón «Exportar CSV» y el selector de año fiscal con su etiqueta (110 ms)
   tipo de cambio en el panel de inicio
-    √ con el proveedor respondiendo, el panel muestra la tasa, que es referencial, y la atribución (157 ms)
-    √ con el proveedor caído, el panel responde igual, sin la tarjeta (32 ms)
-    √ con el proveedor colgado, el panel no espera más de 3 s (3043 ms)
-    √ desactivado (como en el resto de las pruebas), ni se consulta (45 ms)
+    √ con el proveedor respondiendo, el panel muestra la tasa, que es referencial, y la atribución (150 ms)
+    √ con el proveedor caído, el panel responde igual, sin la tarjeta (31 ms)
+    √ con el proveedor colgado, el panel no espera más de 3 s (3044 ms)
+    √ desactivado (como en el resto de las pruebas), ni se consulta (79 ms)
+
+PASS integracion tests/integration/usuarios.test.js
+  √ una contraseña débil no se acepta al crear la cuenta (217 ms)
+  √ el administrador crea la cuenta con rol Vendedor y contraseña provisional, y queda en la auditoría (175 ms)
+  √ al entrar con la provisional, solo puede cambiarla: cualquier otra pantalla la devuelve al cambio (86 ms)
+  √ cambia la contraseña y desde entonces usa el sistema con los permisos de su rol (482 ms)
+  √ si el administrador la desactiva, su sesión abierta se cierra en la siguiente petición (86 ms)
+
+PASS integracion tests/integration/anulacion.test.js
+  anular_venta: la contrapartida y el stock
+    √ la venta descontó lo vendido (control de la preparación)
+    √ el supervisor la anula y la respuesta dice que se revirtió la contabilidad
+    √ el stock vuelve exactamente a como estaba: producto, variante y cada componente del kit (2 ms)
+    √ la contrapartida es la partida original con el Debe y el Haber invertidos, línea por línea (8 ms)
+    √ la contrapartida queda ligada a la original y entre las dos cada cuenta suma cero (4 ms)
+    √ no se borra nada: la venta, su detalle y su partida siguen, marcadas y con el motivo (6 ms)
+    √ queda la constancia en la auditoría con el stock devuelto (2 ms)
+    √ no se puede anular dos veces ni se crea una segunda contrapartida (16 ms)
+  anular_venta: una factura con abonos vigentes se rechaza
+    √ por HTTP: responde 422 con el mensaje de anular primero los abonos (13 ms)
+    √ llamando a la base directamente: la función también la rechaza (14 ms)
+    √ el rechazo no cambia nada: ni la venta, ni el stock, ni la contabilidad (2 ms)
+    √ anulado el abono, la factura sí se anula, vuelve el stock y sale de Cuentas por cobrar (151 ms)
+  anular_venta: otras reglas
+    √ sin motivo, o con menos de 5 caracteres, no se anula (37 ms)
+    √ el número de una factura anulada no se reutiliza (40 ms)
+
+PASS integracion tests/integration/gastos.test.js
+  registrar un gasto
+    √ pagado en efectivo: Debe Gasto operativo / Haber Caja por el monto (35 ms)
+    √ pagado desde Bancos: el Haber va a Bancos (13 ms)
+    √ por pagar: Debe Gasto / Haber Cuentas por pagar, y aparece en Cuentas por pagar con su saldo (31 ms)
+    √ rechaza una categoría que no existe (422) y no registra nada (9 ms)
+    √ rechaza monto cero (422) y no registra nada (8 ms)
+    √ rechaza más de 2 decimales (422) y no registra nada (9 ms)
+    √ rechaza sin descripción (422) y no registra nada (33 ms)
+    √ rechaza pagado sin decir de qué cuenta sale (422) y no registra nada (10 ms)
+    √ un vencimiento anterior a la fecha del gasto se rechaza (9 ms)
+  pagar un gasto por pagar
+    √ un pago parcial desde Bancos: Debe Cuentas por pagar / Haber Bancos, y el saldo baja (19 ms)
+    √ pagar más que el saldo se rechaza (14 ms)
+    √ el resto desde Caja deja el gasto pagado y fuera de Cuentas por pagar (134 ms)
+    √ un gasto ya pagado no se puede volver a pagar (11 ms)
+    √ Cuentas por pagar queda en cero para este gasto: lo que se acreditó se debitó (2 ms)
+  anular un gasto
+    √ un gasto pagado se anula con la contrapartida exacta y sale de los totales (121 ms)
+    √ un gasto con pagos vigentes NO se anula; anulado el pago, sí, y Cuentas por pagar se compensa (156 ms)
+    √ un gasto anulado no se puede pagar ni anular otra vez (131 ms)
+  lo que ve la persona
+    √ la lista de gastos dice cuánto se ha pagado, el saldo y de qué cuenta salió (144 ms)
+    √ "Ver asiento contable" de un gasto muestra el gasto, sus pagos y sus anulaciones, y nada más (157 ms)
+    √ la pantalla de movimientos ofrece Pagar y Ver asiento a quien tiene permiso (110 ms)
+    √ al final de todo el flujo, cada partida y la balanza cuadran (2 ms)
+
+PASS integracion tests/integration/seguridad.test.js
+  cabeceras de seguridad en todas las respuestas
+    √ la pantalla de acceso (/login) (12 ms)
+    √ la política de privacidad (/privacidad) (9 ms)
+    √ un archivo estático (/css/app.css) (8 ms)
+    √ la comprobación del despliegue (/salud) (5 ms)
+    √ una página que no existe (/no-existe) (12 ms)
+    √ una página protegida sin sesión (redirige al acceso) (/facturas) (6 ms)
+    √ también en las respuestas JSON con sesión y en los errores de permiso (76 ms)
+    √ HSTS solo cuando la petición llegó por HTTPS (en Vercel, detrás de su proxy) (20 ms)
+    √ con la sesión abierta, las páginas no se guardan en la caché del navegador (26 ms)
+  token de propiedad de la aplicación
+    √ está en la pantalla de acceso, que es lo primero que ve cualquiera (10 ms)
+    √ está en las páginas con sesión y en las públicas (35 ms)
+  política de privacidad
+    √ /privacidad es pública y nombra al negocio como responsable (9 ms)
+    √ la pantalla de acceso la enlaza (11 ms)
+    √ el pie de página de las pantallas con sesión la enlaza (16 ms)
+    √ con la sesión abierta ofrece volver al sistema (9 ms)
+  acceso roto: nadie descarga el comprobante de una venta ajena cambiando el número en la dirección
+    √ el vendedor (solo ve lo propio) recibe 404, sin confirmar que la venta existe (69 ms)
+    √ quien sí puede ver todas las facturas lo descarga, y el PDF también lleva las cabeceras (40 ms)
+  inyección: lo que escribe la persona viaja como dato, nunca como SQL
+    √ la búsqueda de facturas trata "' OR 1=1 --" como texto y no encuentra nada (20 ms)
+    √ la búsqueda de facturas trata "'; DROP TABLE ventas; --" como texto y no encuentra nada (12 ms)
+    √ la búsqueda de facturas trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto y no encuentra nada (13 ms)
+    √ el libro diario trata "' OR 1=1 --" como texto (9 ms)
+    √ el libro diario trata "'; DROP TABLE ventas; --" como texto (8 ms)
+    √ el libro diario trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto (9 ms)
+    √ un tipo de documento que no está en la lista fija se rechaza (antes "constructor" daba error 500) (34 ms)
+  subida del logo: validación estricta antes de llegar a Supabase
+    √ un SVG (puede llevar scripts) se rechaza por su tipo (16 ms)
+    √ un HTML con script disfrazado de PNG se rechaza por su contenido (11 ms)
+    √ un archivo de exactamente 3000000 bytes se rechaza (debe pesar menos de 3 MB) (17 ms)
+    √ un archivo más grande lo corta multer antes de leerlo completo (413) (16 ms)
+    √ un PNG válido pasa la validación y recién entonces se intenta usar el almacenamiento (10 ms)
 
 PASS integracion tests/integration/pwa-seo.test.js
   manifiesto dinámico (/manifest.json)
-    √ lleva el nombre y el color del negocio de esta instancia (106 ms)
-    √ si el negocio cambia de nombre, el manifiesto cambia sin volver a desplegar (10 ms)
+    √ lleva el nombre y el color del negocio de esta instancia (90 ms)
+    √ si el negocio cambia de nombre, el manifiesto cambia sin volver a desplegar (9 ms)
     √ cada ícono existe, es PNG y mide exactamente lo que declara (33 ms)
   Service Worker y pantalla sin conexión
-    √ /sw.js se sirve como JavaScript, con las cabeceras de seguridad y sin caché larga (8 ms)
+    √ /sw.js se sirve como JavaScript, con las cabeceras de seguridad y sin caché larga (9 ms)
     √ /offline es pública, no depende de ningún CDN y lleva el token de propiedad (16 ms)
-    √ con sesión abierta /offline se puede guardar (no-cache), a diferencia de las páginas privadas (no-store) (135 ms)
-    √ cada página registra el Service Worker y enlaza el manifiesto (34 ms)
+    √ con sesión abierta /offline se puede guardar (no-cache), a diferencia de las páginas privadas (no-store) (148 ms)
+    √ cada página registra el Service Worker y enlaza el manifiesto (33 ms)
   recursos versionados por la huella de su contenido
-    √ todo el CSS y el JavaScript propios de una página llevan ?v=<huella> (16 ms)
+    √ todo el CSS y el JavaScript propios de una página llevan ?v=<huella> (20 ms)
     √ la huella es la del contenido real del archivo (10 ms)
-    √ la dirección con versión sirve el mismo archivo (5 ms)
+    √ la dirección con versión sirve el mismo archivo (6 ms)
   SEO: metadatos para buscadores y redes sociales
     √ la pantalla de acceso tiene su descripción y la vista previa de Open Graph (11 ms)
-    √ og:image y og:url son direcciones absolutas (WhatsApp y Facebook no aceptan relativas) (12 ms)
-    √ detrás del proxy de Vercel (HTTPS) las direcciones salen con https (13 ms)
-    √ la política de privacidad tiene su propia descripción (13 ms)
-    √ favicon, ícono de Apple y color del navegador con la paleta del negocio (17 ms)
-    √ robots.txt deja ver solo lo público (6 ms)
+    √ og:image y og:url son direcciones absolutas (WhatsApp y Facebook no aceptan relativas) (10 ms)
+    √ detrás del proxy de Vercel (HTTPS) las direcciones salen con https (10 ms)
+    √ la política de privacidad tiene su propia descripción (9 ms)
+    √ favicon, ícono de Apple y color del navegador con la paleta del negocio (15 ms)
+    √ robots.txt deja ver solo lo público (5 ms)
   página 404 propia
-    √ sin sesión: explica, muestra la dirección pedida, ofrece iniciar sesión y pide no indexarse (13 ms)
-    √ con sesión: ofrece ir al inicio (13 ms)
-    √ a un fetch le responde JSON, no una página (8 ms)
-    √ un producto que no existe usa la misma página (y JSON si lo pide un fetch) (24 ms)
-    √ la dirección pedida se muestra escapada (no se puede inyectar HTML) (13 ms)
+    √ sin sesión: explica, muestra la dirección pedida, ofrece iniciar sesión y pide no indexarse (9 ms)
+    √ con sesión: ofrece ir al inicio (9 ms)
+    √ a un fetch le responde JSON, no una página (6 ms)
+    √ un producto que no existe usa la misma página (y JSON si lo pide un fetch) (19 ms)
+    √ la dirección pedida se muestra escapada (no se puede inyectar HTML) (9 ms)
   /salud se mantiene
-    √ responde ok con la base conectada (7 ms)
+    √ responde ok con la base conectada (6 ms)
+
+PASS integracion tests/integration/dinero-ventas.test.js
+  contabilizar_venta: a qué cuenta va el dinero
+    √ una venta en efectivo carga Caja por el total y no toca Bancos ni Cuentas por cobrar (137 ms)
+    √ una venta con tarjeta carga Bancos por el total y no toca Caja (20 ms)
+    √ una venta por transferencia también va a Bancos (22 ms)
+    √ una venta al crédito carga Cuentas por cobrar y no guarda método aunque el navegador mande uno (24 ms)
+    √ la partida completa: Ventas por el subtotal, Impuesto por pagar por el ISV y el costo contra Inventario (17 ms)
+    √ un cobro sin método (pantalla de la versión anterior) se toma como efectivo (18 ms)
+    √ un método que no existe o que el negocio no activó se rechaza y no crea la venta (16 ms)
+    √ la base rechaza un método desconocido aunque alguien llame a la función sin pasar por la aplicación (12 ms)
+    √ después de todas las ventas, cada partida y la balanza cuadran (2 ms)
+  cobrar desde Facturas una venta al crédito
+    √ "Marcar pagada" con transferencia registra el abono en Bancos y baja Cuentas por cobrar (47 ms)
+
+PASS integracion tests/integration/auditoria.test.js
+  la función registrar_auditoria
+    √ existe, devuelve el id y completa el nombre de quien actuó (91 ms)
+  inicio y cierre de sesión
+    √ un inicio de sesión correcto queda anotado con el usuario y la IP (67 ms)
+    √ una contraseña incorrecta queda anotada como login_fallido (70 ms)
+    √ un usuario que no existe también queda anotado, sin usuario asociado (69 ms)
+    √ cerrar sesión queda anotado (73 ms)
+  anulación de ventas
+    √ anular una factura anota quién, cuál, por cuánto, el motivo y el stock devuelto (122 ms)
+  cambios de configuración
+    √ actualizar los datos del negocio queda anotado (12 ms)
+    √ cambiar la paleta de colores queda anotado (12 ms)
+  la bitácora no se puede alterar
+    √ modificar una fila se rechaza en la base (8 ms)
+    √ borrar una fila se rechaza en la base (2 ms)
+
+PASS integracion tests/integration/permisos.test.js
+  el vendedor no entra a Finanzas
+    √ GET /finanzas responde 403 (la página de "Sin permiso") (24 ms)
+    √ tampoco por las rutas de datos que usan las pantallas (JSON) (38 ms)
+    √ ni puede registrar un gasto (14 ms)
+  anular una factura es solo para administrador y supervisor
+    √ el vendedor recibe 403, aunque sea su propia venta, y la factura sigue vigente (14 ms)
+    √ el contador también recibe 403 (7 ms)
+    √ el supervisor sí puede (control: la ruta funciona para quien tiene el permiso) (16 ms)
+  sin sesión
+    √ una página protegida manda al inicio de sesión (6 ms)
+    √ una acción protegida no se ejecuta (7 ms)
+
+PASS integracion tests/integration/api-supabase.test.js
+  √ todas las tablas tienen la seguridad por filas activa (4 ms)
+  √ aunque tenga permiso sobre las tablas, el rol de la API no lee ni una fila (16 ms)
+  √ las vistas de cartera no sirven de atajo: se consultan con los permisos de quien pregunta (22 ms)
+  √ el rol de la API no puede escribir: ni crear un usuario ni borrar la auditoría (3 ms)
+  √ las funciones del sistema ya no se ejecutan por PUBLIC: crear_usuario por la API se rechaza (14 ms)
+  √ seguridad.sql se puede repetir sin errores (14 ms)
+
+PASS integracion tests/integration/esquema.test.js
+  √ tiene más de 20 tablas, cada una con llave primaria y columnas (7 ms)
+  √ incluye las tablas, vistas y funciones de las que depende la seguridad (1 ms)
+  √ las llaves foráneas dicen a qué tabla apuntan (1 ms)
+  √ no trae ningún dato: ni el negocio, ni los productos, ni los usuarios, ni las contraseñas (1 ms)
+  √ omite las funciones de extensiones como pgcrypto
+
+PASS unit tests/unit/imagenes.test.js
+  validarImagen: tipo declarado
+    √ acepta image/jpeg con su contenido real y devuelve su extensión (1 ms)
+    √ acepta image/png con su contenido real y devuelve su extensión
+    √ acepta image/webp con su contenido real y devuelve su extensión
+    √ rechaza el tipo "image/svg+xml" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (7 ms)
+    √ rechaza el tipo "text/html" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    √ rechaza el tipo "image/gif" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    √ rechaza el tipo "application/pdf" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    √ rechaza el tipo "application/octet-stream" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (2 ms)
+    √ rechaza el tipo "image/jpg" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    √ rechaza el tipo "IMAGE/JPEG" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    √ rechaza el tipo "image/jpeg; charset=utf-8" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    √ rechaza el tipo "" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
+    √ rechaza el tipo undefined (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
+    √ el logo solo admite PNG y JPG: WebP se rechaza aunque sea válido
+    √ una lista de tipos no puede ampliar la lista permitida (1 ms)
+  validarImagen: peso menor a 3 MB (3000000 bytes)
+    √ el límite es exactamente 3000000 bytes
+    √ acepta 2999999 bytes (2 ms)
+    √ rechaza 3000000 bytes (2 ms)
+    √ rechaza 3000001 bytes (2 ms)
+    √ rechaza 4500000 bytes (3 ms)
+    √ no confía en el tamaño declarado: mide el contenido (3 ms)
+    √ rechaza un archivo vacío (3 ms)
+  validarImagen: el contenido debe coincidir con el tipo declarado
+    √ rechaza un HTML con script disfrazado de JPG (9 ms)
+    √ rechaza un SVG con script disfrazado de PNG (1 ms)
+    √ rechaza un PNG declarado como JPG (1 ms)
+    √ rechaza un JPG declarado como WebP (1 ms)
+    √ rechaza un RIFF que no es WebP (audio WAV)
+    √ rechaza lo que no es un archivo de multer
+  nombre con el que se guarda
+    √ es un UUID aleatorio con la extensión del tipo validado
+    √ nunca se repite (1 ms)
+  subirImagen valida ANTES de contactar a Supabase
+    √ un archivo inválido se rechaza por su contenido, sin llegar a pedir el almacenamiento (1 ms)
+    √ un archivo válido pasa la validación y recién entonces se intenta usar el almacenamiento
+
+PASS unit tests/unit/pwa.test.js
+  nombreCorto: lo que cabe bajo el ícono (12 caracteres)
+    √ "JCL Sport" -> "JCL Sport" (1 ms)
+    √ "Floristería Las Flores" -> "Floristería"
+    √ "Las Flores de Tegucigalpa" -> "Las Flores" (1 ms)
+    √ "Comercializadora" -> "Comercializa"
+    √ "  Mi   Tienda  " -> "Mi Tienda"
+    √ "" -> ""
+    √ "Negocio de Pruebas" -> "Negocio" (1 ms)
+    √ "Tienda y Bazar Central" -> "Tienda"
+    √ "Ferretería La Económica" -> "Ferretería"
+    √ "Papelería del Centro" -> "Papelería" (1 ms)
+  armarManifiesto
+    √ con nombre propio, el negocio se instala con su nombre y su color (1 ms)
+    √ sin nombre propio (antes del asistente inicial) se instala como Andeliza ERP (1 ms)
+    √ conserva lo que exige la instalación: pantalla completa, inicio, alcance e íconos de 192 y 512 (1 ms)
+    √ los íconos van con la huella de su contenido (1 ms)
+    √ no modifica la base (public/manifest.json) entre un negocio y otro (1 ms)
+  asset: versión por la huella del contenido
+    √ agrega ?v= con los 10 primeros caracteres del SHA-256 del archivo (1 ms)
+    √ el mismo archivo siempre da la misma dirección (todas las instancias de Vercel coinciden)
+    √ un archivo que no existe queda sin versión (la página no se rompe)
+    √ nada fuera de public/ se lee
 
 PASS unit tests/unit/csv.test.js
   celda: escape según RFC 4180
     √ un texto común queda igual (1 ms)
-    √ con coma, comillas o saltos de línea va entre comillas y las comillas se duplican
-    √ null, undefined y números no finitos quedan vacíos (1 ms)
+    √ con coma, comillas o saltos de línea va entre comillas y las comillas se duplican (1 ms)
+    √ null, undefined y números no finitos quedan vacíos
   celda: protección contra inyección de fórmulas
-    √ "=1+1" se exporta como texto
+    √ "=1+1" se exporta como texto (1 ms)
     √ "+50493330000" se exporta como texto
-    √ "-2+3" se exporta como texto (1 ms)
-    √ "@SUM(A1:A9)" se exporta como texto
+    √ "-2+3" se exporta como texto
+    √ "@SUM(A1:A9)" se exporta como texto (1 ms)
     √ "	=1" se exporta como texto
     √ un cliente llamado =HYPERLINK(...) queda neutralizado y bien entrecomillado
-    √ un retorno de carro al inicio también se neutraliza (1 ms)
-    √ los NÚMEROS no se tocan: un margen negativo sigue siendo número
+    √ un retorno de carro al inicio también se neutraliza
+    √ los NÚMEROS no se tocan: un margen negativo sigue siendo número (4 ms)
   decimal: montos con 2 decimales
     √ formatea con dos decimales
-    √ nunca escribe -0.00 (1 ms)
+    √ nunca escribe -0.00
     √ lo que no es número queda vacío
     √ un Numero con texto que no es numérico se trata como texto (y se neutraliza)
   generar: el archivo completo
@@ -90,36 +309,36 @@ PASS unit tests/unit/csv.test.js
 
 PASS unit tests/unit/sw.test.js
   rutas privadas: siempre al servidor y jamás a la caché
-    √ /pos es privada
-    √ /pos/catalogo es privada (1 ms)
+    √ /pos es privada (1 ms)
+    √ /pos/catalogo es privada
     √ /finanzas es privada
-    √ /finanzas/cxc/datos es privada
+    √ /finanzas/cxc/datos es privada (1 ms)
     √ /api es privada
     √ /api/lo-que-sea es privada
     √ /facturas es privada
     √ /facturas/12/pdf es privada
-    √ /facturas/12/pdf?descargar=1 es privada
+    √ /facturas/12/pdf?descargar=1 es privada (1 ms)
     √ /estadisticas/exportar?periodo=mes es privada
     √ /estadisticas/datos es privada
     √ /inventario/3/editar es privada
     √ /configuracion/usuarios es privada
-    √ /perfil/actividad es privada (1 ms)
+    √ /perfil/actividad es privada
     √ /onboarding es privada
-    √ /cambiar-contrasena es privada
+    √ /cambiar-contrasena es privada (1 ms)
     √ /clientes es privada
     √ /proveedores es privada
-    √ /categorias es privada
+    √ /categorias es privada (1 ms)
     √ / es privada
     √ cada módulo del menú (modulos.js) está en la lista negra: un módulo nuevo no se puede olvidar
     √ se compara por segmento: "/posventa" no es "/pos" (1 ms)
     √ la lista negra manda sobre todo lo demás (aunque la dirección parezca un recurso)
   recursos estáticos: cache-primero
     √ /css/app.css?v=af5e5d2d54
-    √ /js/pos.js?v=0123456789 (1 ms)
+    √ /js/pos.js?v=0123456789
     √ /js/ui.js
     √ /img/logo.png
-    √ /icons/icon-192.png
-    √ /favicon.ico (1 ms)
+    √ /icons/icon-192.png (1 ms)
+    √ /favicon.ico
   páginas públicas y el resto
     √ la lista blanca (offline y privacidad) va con red-primero
     √ el acceso, la recuperación y el manifiesto van a la red sin guardarse (1 ms)
@@ -127,37 +346,37 @@ PASS unit tests/unit/sw.test.js
   lo que el Service Worker no toca
     √ POST /pos/cobrar
     √ POST /login
-    √ PUT /configuracion/negocio (1 ms)
+    √ PUT /configuracion/negocio
     √ PATCH /facturas/1/pagada
     √ POST /logout
     √ lo de otros dominios (CDN, Supabase) lo maneja el navegador como siempre
     √ el propio sw.js no pasa por la caché
   tercer candado: qué respuesta se puede guardar
-    √ un recurso público normal sí
+    √ un recurso público normal sí (1 ms)
     √ con sesión (no-store), no
-    √ un PDF o un CSV (private, no-store), no (1 ms)
+    √ un PDF o un CSV (private, no-store), no
     √ marcada private, no
     √ un error 404, no
     √ un error 500, no
     √ opaca (de otro dominio), no
-    √ redirigida (p. ej. al acceso), no (1 ms)
+    √ redirigida (p. ej. al acceso), no
     √ sin respuesta, no
 
 PASS unit tests/unit/externo.test.js
   respuesta correcta del proveedor
-    √ lempira: USD → HNL con 4 decimales, fecha de actualización y fuente (2 ms)
-    √ la consulta es un GET a la dirección fija, con tiempo límite y sin datos del negocio (1 ms)
+    √ lempira: USD → HNL con 4 decimales, fecha de actualización y fuente (3 ms)
+    √ la consulta es un GET a la dirección fija, con tiempo límite y sin datos del negocio (2 ms)
     √ la moneda Q usa GTQ
     √ la moneda ₡ usa CRC (1 ms)
-    √ la moneda C$ usa NIO
+    √ la moneda C$ usa NIO (1 ms)
     √ el dólar o una moneda desconocida no tienen tipo de cambio, y no se consulta nada (1 ms)
   caché de 6 horas
-    √ dentro de las 6 h no se vuelve a consultar; después, sí (1 ms)
+    √ dentro de las 6 h no se vuelve a consultar; después, sí
     √ dos visitas al mismo tiempo comparten una sola consulta
     √ si una consulta posterior falla, se sigue mostrando el último dato bueno con su fecha (1 ms)
   el servicio ajeno falla: nunca tumba la aplicación
-    √ responde 500 → null
-    √ el JSON no se puede leer → null (1 ms)
+    √ responde 500 → null (1 ms)
+    √ el JSON no se puede leer → null
     √ dice que hubo un error → null
     √ no trae tasas → null (1 ms)
     √ no hay red → null
@@ -166,278 +385,66 @@ PASS unit tests/unit/externo.test.js
     √ una tasa inválida (-1) → null (1 ms)
     √ una tasa inválida ("abc") → null
     √ una tasa inválida (null) → null (1 ms)
-    √ si el proveedor no responde, se corta a los 3 s (3 ms)
+    √ si el proveedor no responde, se corta a los 3 s (7 ms)
     √ después de una falla no se insiste en cada visita: se reintenta a los 10 minutos
-    √ ni siquiera una falla inesperada dentro del servicio se escapa: null
+    √ ni siquiera una falla inesperada dentro del servicio se escapa: null (1 ms)
     √ sin fetch disponible → null
-    √ con TIPO_CAMBIO_DESACTIVADO=1 no se consulta nada (así corren las pruebas de integración)
-
-PASS integracion tests/integration/gastos.test.js
-  registrar un gasto
-    √ pagado en efectivo: Debe Gasto operativo / Haber Caja por el monto (32 ms)
-    √ pagado desde Bancos: el Haber va a Bancos (14 ms)
-    √ por pagar: Debe Gasto / Haber Cuentas por pagar, y aparece en Cuentas por pagar con su saldo (35 ms)
-    √ rechaza una categoría que no existe (422) y no registra nada (11 ms)
-    √ rechaza monto cero (422) y no registra nada (10 ms)
-    √ rechaza más de 2 decimales (422) y no registra nada (10 ms)
-    √ rechaza sin descripción (422) y no registra nada (11 ms)
-    √ rechaza pagado sin decir de qué cuenta sale (422) y no registra nada (10 ms)
-    √ un vencimiento anterior a la fecha del gasto se rechaza (9 ms)
-  pagar un gasto por pagar
-    √ un pago parcial desde Bancos: Debe Cuentas por pagar / Haber Bancos, y el saldo baja (18 ms)
-    √ pagar más que el saldo se rechaza (13 ms)
-    √ el resto desde Caja deja el gasto pagado y fuera de Cuentas por pagar (128 ms)
-    √ un gasto ya pagado no se puede volver a pagar (13 ms)
-    √ Cuentas por pagar queda en cero para este gasto: lo que se acreditó se debitó (2 ms)
-  anular un gasto
-    √ un gasto pagado se anula con la contrapartida exacta y sale de los totales (135 ms)
-    √ un gasto con pagos vigentes NO se anula; anulado el pago, sí, y Cuentas por pagar se compensa (155 ms)
-    √ un gasto anulado no se puede pagar ni anular otra vez (129 ms)
-  lo que ve la persona
-    √ la lista de gastos dice cuánto se ha pagado, el saldo y de qué cuenta salió (181 ms)
-    √ "Ver asiento contable" de un gasto muestra el gasto, sus pagos y sus anulaciones, y nada más (164 ms)
-    √ la pantalla de movimientos ofrece Pagar y Ver asiento a quien tiene permiso (109 ms)
-    √ al final de todo el flujo, cada partida y la balanza cuadran (1 ms)
-
-PASS integracion tests/integration/seguridad.test.js
-  cabeceras de seguridad en todas las respuestas
-    √ la pantalla de acceso (/login) (13 ms)
-    √ la política de privacidad (/privacidad) (10 ms)
-    √ un archivo estático (/css/app.css) (7 ms)
-    √ la comprobación del despliegue (/salud) (6 ms)
-    √ una página que no existe (/no-existe) (10 ms)
-    √ una página protegida sin sesión (redirige al acceso) (/facturas) (6 ms)
-    √ también en las respuestas JSON con sesión y en los errores de permiso (76 ms)
-    √ HSTS solo cuando la petición llegó por HTTPS (en Vercel, detrás de su proxy) (20 ms)
-    √ con la sesión abierta, las páginas no se guardan en la caché del navegador (29 ms)
-  token de propiedad de la aplicación
-    √ está en la pantalla de acceso, que es lo primero que ve cualquiera (11 ms)
-    √ está en las páginas con sesión y en las públicas (54 ms)
-  política de privacidad
-    √ /privacidad es pública y nombra al negocio como responsable (13 ms)
-    √ la pantalla de acceso la enlaza (13 ms)
-    √ el pie de página de las pantallas con sesión la enlaza (19 ms)
-    √ con la sesión abierta ofrece volver al sistema (12 ms)
-  acceso roto: nadie descarga el comprobante de una venta ajena cambiando el número en la dirección
-    √ el vendedor (solo ve lo propio) recibe 404, sin confirmar que la venta existe (84 ms)
-    √ quien sí puede ver todas las facturas lo descarga, y el PDF también lleva las cabeceras (44 ms)
-  inyección: lo que escribe la persona viaja como dato, nunca como SQL
-    √ la búsqueda de facturas trata "' OR 1=1 --" como texto y no encuentra nada (19 ms)
-    √ la búsqueda de facturas trata "'; DROP TABLE ventas; --" como texto y no encuentra nada (13 ms)
-    √ la búsqueda de facturas trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto y no encuentra nada (12 ms)
-    √ el libro diario trata "' OR 1=1 --" como texto (8 ms)
-    √ el libro diario trata "'; DROP TABLE ventas; --" como texto (8 ms)
-    √ el libro diario trata "%' UNION SELECT usuario, contrasena FROM usuarios --" como texto (8 ms)
-    √ un tipo de documento que no está en la lista fija se rechaza (antes "constructor" daba error 500) (34 ms)
-  subida del logo: validación estricta antes de llegar a Supabase
-    √ un SVG (puede llevar scripts) se rechaza por su tipo (15 ms)
-    √ un HTML con script disfrazado de PNG se rechaza por su contenido (11 ms)
-    √ un archivo de exactamente 3000000 bytes se rechaza (debe pesar menos de 3 MB) (16 ms)
-    √ un archivo más grande lo corta multer antes de leerlo completo (413) (45 ms)
-    √ un PNG válido pasa la validación y recién entonces se intenta usar el almacenamiento (11 ms)
-
-PASS integracion tests/integration/usuarios.test.js
-  √ una contraseña débil no se acepta al crear la cuenta (295 ms)
-  √ el administrador crea la cuenta con rol Vendedor y contraseña provisional, y queda en la auditoría (166 ms)
-  √ al entrar con la provisional, solo puede cambiarla: cualquier otra pantalla la devuelve al cambio (75 ms)
-  √ cambia la contraseña y desde entonces usa el sistema con los permisos de su rol (482 ms)
-  √ si el administrador la desactiva, su sesión abierta se cierra en la siguiente petición (95 ms)
-
-PASS integracion tests/integration/anulacion.test.js
-  anular_venta: la contrapartida y el stock
-    √ la venta descontó lo vendido (control de la preparación)
-    √ el supervisor la anula y la respuesta dice que se revirtió la contabilidad
-    √ el stock vuelve exactamente a como estaba: producto, variante y cada componente del kit (2 ms)
-    √ la contrapartida es la partida original con el Debe y el Haber invertidos, línea por línea (6 ms)
-    √ la contrapartida queda ligada a la original y entre las dos cada cuenta suma cero (3 ms)
-    √ no se borra nada: la venta, su detalle y su partida siguen, marcadas y con el motivo (5 ms)
-    √ queda la constancia en la auditoría con el stock devuelto (2 ms)
-    √ no se puede anular dos veces ni se crea una segunda contrapartida (14 ms)
-  anular_venta: una factura con abonos vigentes se rechaza
-    √ por HTTP: responde 422 con el mensaje de anular primero los abonos (18 ms)
-    √ llamando a la base directamente: la función también la rechaza (34 ms)
-    √ el rechazo no cambia nada: ni la venta, ni el stock, ni la contabilidad (4 ms)
-    √ anulado el abono, la factura sí se anula, vuelve el stock y sale de Cuentas por cobrar (193 ms)
-  anular_venta: otras reglas
-    √ sin motivo, o con menos de 5 caracteres, no se anula (72 ms)
-    √ el número de una factura anulada no se reutiliza (52 ms)
-
-PASS integracion tests/integration/auditoria.test.js
-  la función registrar_auditoria
-    √ existe, devuelve el id y completa el nombre de quien actuó (84 ms)
-  inicio y cierre de sesión
-    √ un inicio de sesión correcto queda anotado con el usuario y la IP (64 ms)
-    √ una contraseña incorrecta queda anotada como login_fallido (79 ms)
-    √ un usuario que no existe también queda anotado, sin usuario asociado (91 ms)
-    √ cerrar sesión queda anotado (79 ms)
-  anulación de ventas
-    √ anular una factura anota quién, cuál, por cuánto, el motivo y el stock devuelto (120 ms)
-  cambios de configuración
-    √ actualizar los datos del negocio queda anotado (11 ms)
-    √ cambiar la paleta de colores queda anotado (12 ms)
-  la bitácora no se puede alterar
-    √ modificar una fila se rechaza en la base (9 ms)
-    √ borrar una fila se rechaza en la base (2 ms)
-
-PASS integracion tests/integration/dinero-ventas.test.js
-  contabilizar_venta: a qué cuenta va el dinero
-    √ una venta en efectivo carga Caja por el total y no toca Bancos ni Cuentas por cobrar (146 ms)
-    √ una venta con tarjeta carga Bancos por el total y no toca Caja (25 ms)
-    √ una venta por transferencia también va a Bancos (18 ms)
-    √ una venta al crédito carga Cuentas por cobrar y no guarda método aunque el navegador mande uno (23 ms)
-    √ la partida completa: Ventas por el subtotal, Impuesto por pagar por el ISV y el costo contra Inventario (18 ms)
-    √ un cobro sin método (pantalla de la versión anterior) se toma como efectivo (16 ms)
-    √ un método que no existe o que el negocio no activó se rechaza y no crea la venta (15 ms)
-    √ la base rechaza un método desconocido aunque alguien llame a la función sin pasar por la aplicación (9 ms)
-    √ después de todas las ventas, cada partida y la balanza cuadran (2 ms)
-  cobrar desde Facturas una venta al crédito
-    √ "Marcar pagada" con transferencia registra el abono en Bancos y baja Cuentas por cobrar (37 ms)
-
-PASS integracion tests/integration/permisos.test.js
-  el vendedor no entra a Finanzas
-    √ GET /finanzas responde 403 (la página de "Sin permiso") (14 ms)
-    √ tampoco por las rutas de datos que usan las pantallas (JSON) (23 ms)
-    √ ni puede registrar un gasto (10 ms)
-  anular una factura es solo para administrador y supervisor
-    √ el vendedor recibe 403, aunque sea su propia venta, y la factura sigue vigente (14 ms)
-    √ el contador también recibe 403 (10 ms)
-    √ el supervisor sí puede (control: la ruta funciona para quien tiene el permiso) (22 ms)
-  sin sesión
-    √ una página protegida manda al inicio de sesión (8 ms)
-    √ una acción protegida no se ejecuta (7 ms)
-
-PASS integracion tests/integration/api-supabase.test.js
-  √ todas las tablas tienen la seguridad por filas activa (5 ms)
-  √ aunque tenga permiso sobre las tablas, el rol de la API no lee ni una fila (16 ms)
-  √ las vistas de cartera no sirven de atajo: se consultan con los permisos de quien pregunta (33 ms)
-  √ el rol de la API no puede escribir: ni crear un usuario ni borrar la auditoría (5 ms)
-  √ las funciones del sistema ya no se ejecutan por PUBLIC: crear_usuario por la API se rechaza (18 ms)
-  √ seguridad.sql se puede repetir sin errores (16 ms)
-
-PASS integracion tests/integration/esquema.test.js
-  √ tiene más de 20 tablas, cada una con llave primaria y columnas (6 ms)
-  √ incluye las tablas, vistas y funciones de las que depende la seguridad (1 ms)
-  √ las llaves foráneas dicen a qué tabla apuntan (1 ms)
-  √ no trae ningún dato: ni el negocio, ni los productos, ni los usuarios, ni las contraseñas (1 ms)
-  √ omite las funciones de extensiones como pgcrypto
-
-PASS unit tests/unit/pwa.test.js
-  nombreCorto: lo que cabe bajo el ícono (12 caracteres)
-    √ "JCL Sport" -> "JCL Sport"
-    √ "Floristería Las Flores" -> "Floristería"
-    √ "Las Flores de Tegucigalpa" -> "Las Flores"
-    √ "Comercializadora" -> "Comercializa"
-    √ "  Mi   Tienda  " -> "Mi Tienda" (1 ms)
-    √ "" -> ""
-    √ "Negocio de Pruebas" -> "Negocio"
-    √ "Tienda y Bazar Central" -> "Tienda"
-    √ "Ferretería La Económica" -> "Ferretería"
-    √ "Papelería del Centro" -> "Papelería"
-  armarManifiesto
-    √ con nombre propio, el negocio se instala con su nombre y su color (1 ms)
-    √ sin nombre propio (antes del asistente inicial) se instala como Andeliza ERP
-    √ conserva lo que exige la instalación: pantalla completa, inicio, alcance e íconos de 192 y 512 (1 ms)
-    √ los íconos van con la huella de su contenido (1 ms)
-    √ no modifica la base (public/manifest.json) entre un negocio y otro (1 ms)
-  asset: versión por la huella del contenido
-    √ agrega ?v= con los 10 primeros caracteres del SHA-256 del archivo (1 ms)
-    √ el mismo archivo siempre da la misma dirección (todas las instancias de Vercel coinciden) (1 ms)
-    √ un archivo que no existe queda sin versión (la página no se rompe)
-    √ nada fuera de public/ se lee
-
-PASS unit tests/unit/imagenes.test.js
-  validarImagen: tipo declarado
-    √ acepta image/jpeg con su contenido real y devuelve su extensión (1 ms)
-    √ acepta image/png con su contenido real y devuelve su extensión
-    √ acepta image/webp con su contenido real y devuelve su extensión
-    √ rechaza el tipo "image/svg+xml" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (5 ms)
-    √ rechaza el tipo "text/html" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
-    √ rechaza el tipo "image/gif" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ rechaza el tipo "application/pdf" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ rechaza el tipo "application/octet-stream" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
-    √ rechaza el tipo "image/jpg" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ rechaza el tipo "IMAGE/JPEG" (solo image/jpeg, image/png e image/webp, escritos exactamente así) (1 ms)
-    √ rechaza el tipo "image/jpeg; charset=utf-8" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ rechaza el tipo "" (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ rechaza el tipo undefined (solo image/jpeg, image/png e image/webp, escritos exactamente así)
-    √ el logo solo admite PNG y JPG: WebP se rechaza aunque sea válido (1 ms)
-    √ una lista de tipos no puede ampliar la lista permitida
-  validarImagen: peso menor a 3 MB (3000000 bytes)
-    √ el límite es exactamente 3000000 bytes
-    √ acepta 2999999 bytes (2 ms)
-    √ rechaza 3000000 bytes (1 ms)
-    √ rechaza 3000001 bytes (1 ms)
-    √ rechaza 4500000 bytes (2 ms)
-    √ no confía en el tamaño declarado: mide el contenido (2 ms)
-    √ rechaza un archivo vacío (1 ms)
-  validarImagen: el contenido debe coincidir con el tipo declarado
-    √ rechaza un HTML con script disfrazado de JPG
-    √ rechaza un SVG con script disfrazado de PNG (1 ms)
-    √ rechaza un PNG declarado como JPG
-    √ rechaza un JPG declarado como WebP (1 ms)
-    √ rechaza un RIFF que no es WebP (audio WAV)
-    √ rechaza lo que no es un archivo de multer (1 ms)
-  nombre con el que se guarda
-    √ es un UUID aleatorio con la extensión del tipo validado (1 ms)
-    √ nunca se repite (1 ms)
-  subirImagen valida ANTES de contactar a Supabase
-    √ un archivo inválido se rechaza por su contenido, sin llegar a pedir el almacenamiento
-    √ un archivo válido pasa la validación y recién entonces se intenta usar el almacenamiento (1 ms)
-
-PASS unit tests/unit/validar.test.js
-  dinero
-    √ acepta montos con hasta 2 decimales y coma o punto decimal (1 ms)
-    √ rechaza "" con el mensaje "es obligatorio" (5 ms)
-    √ rechaza "0" con el mensaje "debe ser mayor que cero" (1 ms)
-    √ rechaza "-5" con el mensaje "debe ser mayor que cero" (1 ms)
-    √ rechaza "10.005" con el mensaje "no puede tener más de 2 decimales"
-    √ rechaza "diez" con el mensaje "debe ser un número" (1 ms)
-  eleccion (métodos de pago, categorías)
-    √ devuelve el valor si está entre los permitidos
-    √ sin valor usa el predeterminado (una pantalla vieja que no manda el método)
-    √ un valor que el negocio no tiene activo se rechaza
-  cuentaEfectivo
-    √ solo acepta caja o bancos (1 ms)
-  fechaISO
-    √ acepta fechas reales y rechaza las imposibles (1 ms)
-  idOpcional
-    √ convierte ids válidos y rechaza los que no son enteros positivos (1 ms)
+    √ con TIPO_CAMBIO_DESACTIVADO=1 no se consulta nada (así corren las pruebas de integración) (1 ms)
 
 PASS unit tests/unit/guardas.test.js
   validarBaseDePruebas
     √ acepta una base local cuyo nombre termina en _test (1 ms)
     √ rechaza Supabase (producción) (5 ms)
     √ rechaza otro servidor
-    √ rechaza base de desarrollo (1 ms)
-    √ rechaza base sin nombre
+    √ rechaza base de desarrollo
+    √ rechaza base sin nombre (1 ms)
     √ rechaza vacía
     √ rechaza otro motor (1 ms)
     √ el mensaje de error no muestra la contraseña
 
-PASS unit tests/unit/totales.test.js
-  calcularTotales: impuesto aparte (como está configurado el negocio)
-    √ una línea de L 100 con ISV 15 % da subtotal 100, impuesto 15 y total 115 (1 ms)
-    √ suma varias líneas y redondea el impuesto a 2 decimales (mitad hacia arriba) (1 ms)
-    √ el total siempre es subtotal + impuesto, exacto al centavo (1 ms)
-  calcularTotales: precios con el impuesto incluido
-    √ L 115 con ISV incluido se separa en 100 de subtotal y 15 de impuesto
-    √ L 100 con ISV incluido: 86.96 + 13.04 (el total no cambia)
-  importeLinea
-    √ cantidades con decimales se redondean al centavo, sin errores de coma flotante
+PASS unit tests/unit/validar.test.js
+  dinero
+    √ acepta montos con hasta 2 decimales y coma o punto decimal (1 ms)
+    √ rechaza "" con el mensaje "es obligatorio" (6 ms)
+    √ rechaza "0" con el mensaje "debe ser mayor que cero" (1 ms)
+    √ rechaza "-5" con el mensaje "debe ser mayor que cero" (1 ms)
+    √ rechaza "10.005" con el mensaje "no puede tener más de 2 decimales" (1 ms)
+    √ rechaza "diez" con el mensaje "debe ser un número" (1 ms)
+  eleccion (métodos de pago, categorías)
+    √ devuelve el valor si está entre los permitidos
+    √ sin valor usa el predeterminado (una pantalla vieja que no manda el método)
+    √ un valor que el negocio no tiene activo se rechaza
+  cuentaEfectivo
+    √ solo acepta caja o bancos
+  fechaISO
+    √ acepta fechas reales y rechaza las imposibles (2 ms)
+  idOpcional
+    √ convierte ids válidos y rechaza los que no son enteros positivos (1 ms)
 
 PASS unit tests/unit/errores.test.js
   manejarErrores
-    √ un rechazo de la base (P0001) llega como 422 con el mismo mensaje (1 ms)
+    √ un rechazo de la base (P0001) llega como 422 con el mismo mensaje (2 ms)
     √ un ErrorValidacion también es 422 (1 ms)
-    √ un error desconocido es 500 y no muestra detalles internos
+    √ un error desconocido es 500 y no muestra detalles internos (1 ms)
   traducirErrorDB
     √ un SKU repetido se explica en palabras
     √ un error que no conoce devuelve null
 
-Test Suites: 20 passed, 20 total
-Tests:       328 passed, 328 total
+PASS unit tests/unit/totales.test.js
+  calcularTotales: impuesto aparte (como está configurado el negocio)
+    √ una línea de L 100 con ISV 15 % da subtotal 100, impuesto 15 y total 115
+    √ suma varias líneas y redondea el impuesto a 2 decimales (mitad hacia arriba)
+    √ el total siempre es subtotal + impuesto, exacto al centavo (1 ms)
+  calcularTotales: precios con el impuesto incluido
+    √ L 115 con ISV incluido se separa en 100 de subtotal y 15 de impuesto
+    √ L 100 con ISV incluido: 86.96 + 13.04 (el total no cambia) (1 ms)
+  importeLinea
+    √ cantidades con decimales se redondean al centavo, sin errores de coma flotante
+
+Test Suites: 21 passed, 21 total
+Tests:       332 passed, 332 total
 Snapshots:   0 total
-Time:        30.447 s, estimated 33 s
+Time:        34.34 s
 Ran all test suites in 2 projects.
 
 $ npm run test:e2e
@@ -446,15 +453,17 @@ $ npm run test:e2e
 
 [WebServer] Servidor de pruebas E2E en http://127.0.0.1:3100
 
-Running 8 tests using 1 worker
+Running 10 tests using 1 worker
 
-  ok 1 [chromium] › tests\e2e\accesibilidad.spec.js:27:1 › acceso: cada campo tiene su etiqueta y la frase animada no se anuncia letra por letra (1.2s)
-  ok 2 [chromium] › tests\e2e\accesibilidad.spec.js:39:1 › punto de venta: buscador, cantidades del carrito, modal de variantes y cliente nuevo con su etiqueta (2.1s)
-  ok 3 [chromium] › tests\e2e\accesibilidad.spec.js:56:1 › formulario de producto: variantes y componentes de un kit con su etiqueta (2.2s)
-  ok 4 [chromium] › tests\e2e\accesibilidad.spec.js:76:1 › Service Worker: no guarda nada privado y, sin conexión, muestra la pantalla propia (2.7s)
-  ok 5 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:67:1 › la clave sobrevive a recargar: la venta que sí llegó no se cobra dos veces y la siguiente lleva clave nueva (5.6s)
-  ok 6 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:114:1 › si al recargar el stock ya no alcanza (bajó por esa misma venta), se conserva la clave y no se cobra lo que quedó (2.8s)
-  ok 7 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:153:1 › si el cobro no llegó y la persona cambia el carrito, es otro cobro: la clave se renueva (2.3s)
-  ok 8 [chromium] › tests\e2e\flujo-venta.spec.js:12:1 › el administrador cobra una venta en efectivo, ve el comprobante y el stock se descuenta (2.2s)
+  ok  1 [chromium] › tests\e2e\accesibilidad.spec.js:27:1 › acceso: cada campo tiene su etiqueta y la frase animada no se anuncia letra por letra (1.2s)
+  ok  2 [chromium] › tests\e2e\accesibilidad.spec.js:39:1 › punto de venta: buscador, cantidades del carrito, modal de variantes y cliente nuevo con su etiqueta (2.0s)
+  ok  3 [chromium] › tests\e2e\accesibilidad.spec.js:56:1 › formulario de producto: variantes y componentes de un kit con su etiqueta (2.0s)
+  ok  4 [chromium] › tests\e2e\accesibilidad.spec.js:76:1 › Service Worker: no guarda nada privado y, sin conexión, muestra la pantalla propia (2.3s)
+  ok  5 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:71:1 › la clave sobrevive a recargar: la venta que sí llegó no se cobra dos veces y la siguiente lleva clave nueva (3.2s)
+  ok  6 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:118:1 › si al recargar el stock ya no alcanza (bajó por esa misma venta), se conserva la clave y no se cobra lo que quedó (2.4s)
+  ok  7 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:157:1 › si el cobro no llegó y la persona cambia el carrito, es otro cobro: la clave se renueva (2.1s)
+  ok  8 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:187:1 › cambiar el método de pago después de un cobro cortado conserva la clave: no se registra una segunda venta (2.2s)
+  ok  9 [chromium] › tests\e2e\cobro-sin-duplicados.spec.js:223:1 › cambiar el cliente, el crédito o el vencimiento tampoco cambia la clave; si el cobro no había llegado, se registra con esos datos (2.7s)
+  ok 10 [chromium] › tests\e2e\flujo-venta.spec.js:12:1 › el administrador cobra una venta en efectivo, ve el comprobante y el stock se descuenta (2.2s)
 
-  8 passed (25.7s)
+  10 passed (27.6s)

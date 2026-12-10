@@ -9,7 +9,8 @@
 - Metadatos para buscadores y redes, `robots.txt` y página 404 propia que también responde JSON.
 - Exportación de ventas a CSV por período o por año fiscal.
 - Tipo de cambio de referencia en el panel de inicio.
-- Un cobro que se cortó ya no se duplica al recargar la página.
+- Un cobro que se cortó ya no se duplica al recargar la página ni al cambiar el método de pago.
+- Pruebas propias del servidor para esa protección, también con dos cobros a la vez.
 - El manual de operación, [`docs/operacion.md`](../operacion.md).
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
@@ -83,14 +84,58 @@ Lo encontré al escribir el manual (ver *Problemas encontrados*) y se corrigió 
   - La clave se guarda con el carrito, y antes de que salga el cobro.
   - Al recargar se recupera, con el mismo formato que exige el servidor.
   - El ajuste automático al stock ya no la cambia.
-  - Solo cambia cuando la persona modifica la venta o cuando el cobro termina bien.
+  - Solo cambia cuando la persona modifica la venta o cuando el cobro termina bien. La sección 7 lo acotó a los productos y las cantidades.
 - **Sin cambios en el servidor ni en la base.** El índice único de `clave_cliente` (migración 03) ya resolvía el duplicado; faltaba que el navegador recordara la clave.
 - **Tres pruebas E2E nuevas** ([`cobro-sin-duplicados.spec.js`](../../tests/e2e/cobro-sin-duplicados.spec.js)). Con Playwright, la venta llega al servidor pero la respuesta no vuelve al navegador. Se comprueba que:
   - después de recargar, el reintento lleva la misma clave, hay una sola venta y el stock bajó una sola vez;
   - si el stock ya no alcanza, el carrito se ajusta y no se cobra «lo que quedó»;
   - si la persona cambia el carrito, la clave se renueva.
+- **Quedaron dos deudas**, que se resolvieron antes de cerrar la semana (sección 7).
 
-### 7. Documentación y privacidad
+### 7. Las dos deudas de idempotencia: decisión del autor e instrucción a la IA
+
+Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana siguiente: cada una se resolvió con una decisión mía y una instrucción concreta a la IA, en el commit `fix: resolver deudas de idempotencia (método de pago y pruebas de integración)`.
+
+**Deuda 1: cambiar el método de pago renovaba la clave del cobro.**
+
+- **Contexto:** Se había anotado como un caso menor: tocar el método que ya estaba elegido contaba como «la persona modificó la venta». Al resolverlo resultó más amplio.
+  - Cambiar a *otro* método también renovaba la clave, igual que elegir o quitar el cliente, pasar la venta al crédito o cambiar el vencimiento.
+  - Si el cobro en efectivo sí había llegado y la caja cambiaba a Tarjeta antes de reintentar, salía otra venta. Con el código anterior quedaron dos ventas, una en efectivo y otra con tarjeta, y se descontaron dos camisetas por una.
+- **Decisión del Autor:** Se decide que la clave debe persistir aunque cambie el método de pago. Solo se renueva si cambian los ítems del carrito: agregar, quitar o cambiar cantidades. Lo demás es el mismo cobro.
+- **Instrucción a la IA:** Ajustar `public/js/pos.js` para que cambiar el método de pago antes de reintentar un cobro no renueve la clave, y verificarlo con una prueba E2E que cambie el método después de un fallo.
+- **Resultado:**
+  - **Dos tipos de cambio.** El componente del POS los separa:
+    - `cambioCarrito()`, para productos y cantidades, renueva la clave;
+    - `cambioDatos()` la conserva. Lo usan el método de pago y, por la misma regla, el cliente, el crédito y el vencimiento.
+  - **Si el primer intento sí había llegado**, el servidor devuelve esa venta tal como quedó, con el método del primer intento. La vista de éxito lo avisa: «Este cobro ya se había registrado antes de que se cortara la conexión». Si no había llegado, la venta se registra con los datos nuevos.
+  - **Dos E2E nuevas** en [`cobro-sin-duplicados.spec.js`](../../tests/e2e/cobro-sin-duplicados.spec.js):
+    - efectivo cortado, cambio a Tarjeta y reintento: la misma clave, una sola venta, en efectivo y con el aviso;
+    - un cobro que no llegó; después se elige el cliente, se quita y se vuelve a elegir, se deja al crédito, se toca «30 días» y se escribe otra fecha: la clave no cambia en ningún paso y queda una sola venta, al crédito, con ese cliente y esa fecha.
+  - **Contra el código anterior**, las dos fallaron.
+  - **Mutaciones:** se detectaron las 8 de esta parte. Cada una hace que un cambio vuelva a renovar la clave, que la vista de éxito no reciba el aviso o que cambiar productos ya no la renueve.
+  - **Sin cambios en el servidor ni en la base.**
+
+**Deuda 2: la protección del servidor no tenía prueba de integración.**
+
+- **Contexto:** El servidor devolvía la venta existente ante una clave repetida desde la fase 3, y el índice único de `clave_cliente` resolvía dos cobros simultáneos. Pero ninguna prueba de integración recorría esa respuesta: solo la cubrían las E2E, a través del navegador. Dos cobros con la misma clave a la vez no tenían ninguna prueba.
+- **Decisión del Autor:** Se decide probar la idempotencia directamente en el servidor, sin navegador. Dos peticiones con el mismo contenido y la misma clave deben responder bien y crear una sola venta en la base. Si es posible, también dos peticiones al mismo tiempo.
+- **Instrucción a la IA:** Escribir una prueba de integración que ataque `POST /pos/cobrar` con el mismo payload y la misma `clave_cliente`, que compruebe en la base que hay una sola venta, y agregar una prueba de concurrencia.
+- **Resultado:**
+  - **[`tests/integration/cobro-idempotente.test.js`](../../tests/integration/cobro-idempotente.test.js)**, con cuatro pruebas:
+    - dos cobros seguidos: el primero responde 201 y el segundo 200 con `repetida` y la misma venta. En la base hay una sola venta, sus líneas y su partida una vez, y el stock bajó una vez;
+    - el reintento con otro método devuelve la venta original, en efectivo, y el dinero sigue en Caja;
+    - el reintento cuando ya no queda stock devuelve la venta, no un error de stock;
+    - dos cobros a la vez: uno registra la venta y el otro devuelve esa misma, sin saltarse un número de factura.
+  - **Una carrera real.** Una conexión aparte bloquea la fila del producto. Los dos cobros pasan la búsqueda de la clave y quedan detenidos dentro de su transacción, comprobado en `pg_stat_activity`. Al soltar el bloqueo chocan en el índice único.
+  - **Mutaciones:** se detectaron las 5 del servidor:
+    - no buscar la clave antes de cobrar, que solo detecta la prueba sin stock;
+    - no manejar el choque del índice, que solo detecta la de concurrencia;
+    - no guardar la clave;
+    - responder 201 a una venta repetida;
+    - no decir en la respuesta que la venta era repetida.
+  - **Sin cambios en el servidor:** la protección ya funcionaba; ahora está probada.
+
+### 8. Documentación y privacidad
 
 - **[`docs/operacion.md`](../operacion.md)**, nuevo:
   - instancias y variables de entorno, incluidas las tres opcionales nuevas;
@@ -119,17 +164,21 @@ Lo encontré al escribir el manual (ver *Problemas encontrados*) y se corrigió 
 | La clave del cobro se guarda en `localStorage`, con el carrito | `sessionStorage`; una clave por pestaña en la memoria | El carrito ya vivía en `localStorage` (12 horas por usuario). La clave tiene que vivir donde vive el carrito: si el carrito sobrevive y la clave no, el reintento es otra venta |
 | El ajuste automático del carrito al stock **no** renueva la clave | Renovarla cada vez que el carrito cambia, por cualquier causa | Si la venta sí llegó, el stock bajó por ella y el carrito se ajusta solo. Con clave nueva, el reintento cobraría otra vez lo que quedó. Con la misma, el servidor devuelve la venta original, que es lo que de verdad se cobró |
 | E2E con la respuesta perdida (`route.fetch` y después `route.abort`) | Una prueba unitaria del componente; cortar la red antes de enviar | Es la única forma de reproducir el caso peligroso: la venta entra pero la caja no se entera. Cortar antes de enviar no crea venta y no habría nada que duplicar |
+| Cambiar el método de pago, el cliente o el crédito **conserva** la clave; solo los productos y las cantidades la renuevan | Renovarla con cualquier cambio a la venta, como antes | Decisión del autor (sección 7). Con la misma clave, si el primer intento llegó, el servidor devuelve la venta registrada y la pantalla lo avisa; si no llegó, se registra con los datos nuevos. Con clave nueva, un cobro que sí llegó se duplicaba |
+| La vista de éxito avisa cuando la venta ya estaba registrada | Mostrarla sin aviso | Si la caja cambió a Tarjeta y la pantalla dice «Pagó con Efectivo» sin explicación, parece un error. El servidor ya respondía `repetida`; solo faltaba mostrarlo |
+| La prueba de dos cobros a la vez fuerza el choque con un bloqueo de fila | Lanzar las dos peticiones juntas y confiar en el tiempo | Sin el bloqueo, el segundo cobro puede llegar cuando el primero ya terminó: no hay carrera y la prueba pasa sin probar nada. Con el bloqueo, los dos chocan en el índice único siempre |
 
 ## Resultados de las pruebas
 
 | Prueba | Resultado |
 |---|---|
 | Unitarias | **172 de 172**: 63 de antes y 109 nuevas (CSV 18, tipo de cambio 24, manifiesto y `asset()` 19, Service Worker 48) |
-| Integración | **156 de 156**: 108 de antes y 48 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26) |
-| Extremo a extremo (Chromium) | **8 de 8**: el flujo de venta y 7 nuevas (etiquetas en tres pantallas; caché sin nada privado y pantalla sin conexión con la red cortada; 3 del cobro sin duplicados) |
+| Integración | **160 de 160**: 108 de antes y 52 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26; cobro con la clave repetida 4) |
+| Extremo a extremo (Chromium) | **10 de 10**: el flujo de venta y 9 nuevas (etiquetas en tres pantallas; caché sin nada privado y pantalla sin conexión con la red cortada; 5 del cobro sin duplicados) |
 | Prueba de mutaciones: 29 protecciones rotas a propósito | **29 de 29 detectadas** |
 | Mutaciones del arreglo de la clave del cobro | **5 de 5 detectadas**, más 1 equivalente: quitar la renovación después de un cobro exitoso no se puede observar, porque para volver a cobrar hay que cambiar el carrito y eso ya la renueva |
-| Las pruebas nuevas del cobro, contra el código **sin** arreglar | Las 3 fallaron. Sin las comprobaciones del almacenamiento, el reintento después de recargar enviaba otra clave: el servidor habría registrado una segunda venta |
+| Mutaciones de las dos deudas de idempotencia | **13 de 13 detectadas**: 8 en el navegador y 5 en el servidor |
+| Las pruebas nuevas del cobro, contra el código **sin** arreglar | Las 3 de la recarga fallaron: sin las comprobaciones del almacenamiento, el reintento después de recargar enviaba otra clave, y el servidor habría registrado una segunda venta. Las 2 del método y el cliente también fallaron: con el código anterior, cambiar a Tarjeta y reintentar registró dos ventas |
 | `npm audit --omit=dev` | 0 vulnerabilidades |
 | Sintaxis de los 123 archivos JS y compilación de las 41 plantillas EJS | Sin errores |
 | Dependencias nuevas | 0 |
@@ -155,10 +204,11 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
   Se reforzaron antes de la corrida final.
 - **El nombre corto del manifiesto quedaba en «Negocio de».** Lo detecté al revisar la evidencia. Ahora se quitan las palabras de enlace sueltas al final, con su prueba.
 - **La clave del cobro no sobrevivía a recargar la página.** Apareció al escribir el manual. El punto de venta evitaba duplicar un cobro reintentado desde la misma pantalla, pero después de recargar (por ejemplo, al salir de la pantalla sin conexión) el cobro contaba como nuevo. En una aplicación instalable eso es una venta fantasma. **Se corrigió antes de cerrar la semana** (sección 6): primero se escribieron las pruebas, se vio que fallaban con el código original y después se arregló. Ahora un cobro cortado se puede reintentar sin miedo, aunque se recargue la página.
+- **La deuda del método de pago era más amplia de lo que se anotó.** Se había descrito como un toque de más al método ya elegido. Al escribir la prueba se vio que cambiar a otro método, el cliente, el crédito o el vencimiento también renovaba la clave y duplicaba un cobro que sí había llegado. Se resolvió todo con la misma regla (sección 7).
 
 ## Uso de inteligencia artificial
 
-**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. No tuvo acceso a las bases de producción, a Vercel ni a Supabase, y no publicó ramas ni Pull Requests. Los commits llevan solo los mensajes que yo dicté; el uso de IA se declara aquí y no en el historial de git.
+**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. No tuvo acceso a las bases de producción, a Vercel ni a Supabase. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Los commits llevan solo los mensajes que yo dicté; el uso de IA se declara aquí y no en el historial de git.
 
 **Qué pedí.** Que leyera el proyecto completo antes de programar y me presentara un plan, y que trabajara en tres fases con mi aprobación entre cada una: código, base de datos y documentación. Lo pedido salía de la rúbrica:
 
@@ -180,25 +230,33 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 - **El ayudante de versionado se llama `asset()`**, el nombre estándar, y no `recurso()`.
 - **El CSV se rige por período o año fiscal**, con un límite de peso explicado, en lugar de un tope arbitrario de 20 000 filas.
 - **Los issues siguen el estilo de los anteriores** y el archivo temporal que los describía se borró.
-- **El commit va sin la línea de coautoría de la IA.**
+- **Los commits y el Pull Request van sin la línea de coautoría de la IA.**
 - **El defecto de la clave del cobro no se queda como deuda.** La IA lo había anotado como mejora pendiente; le pedí resolverlo antes de cerrar la semana, en un commit aparte y con pruebas que simularan la recarga. El análisis agregó dos cosas que acepté:
   - guardar la clave *antes* de enviar el cobro;
   - que el ajuste automático al stock no la renueve.
 - **`.vscode/` fuera del repositorio**, en `.gitignore`.
+- **Las dos deudas de idempotencia tampoco se quedan.** La decisión y la instrucción de cada una están en la sección 7. Quedan por revisar en el PR:
+  - que la regla «solo los ítems renuevan la clave» alcanza también al cliente, al crédito y al vencimiento, no solo al método de pago;
+  - el aviso de venta ya registrada en la vista de éxito, que agregó el análisis.
 
 **Qué se verificó.**
 
-1. Las 336 pruebas, en PostgreSQL 15.20 local.
+1. Las 342 pruebas, en PostgreSQL 15.20 local.
 2. Que cada prueba nueva detecta lo que dice cuidar:
    - 29 mutaciones, 29 detectadas;
-   - en el arreglo del cobro, 5 de 5 y 1 equivalente explicada.
-3. Que el defecto del cobro era real: las pruebas nuevas fallaron contra el código original antes de arreglarlo.
+   - en el arreglo del cobro, 5 de 5 y 1 equivalente explicada;
+   - en las dos deudas de idempotencia, 13 de 13.
+3. Que los defectos del cobro eran reales:
+   - las pruebas nuevas fallaron contra el código original antes de arreglarlo;
+   - con el código anterior, cambiar a Tarjeta y reintentar registró dos ventas.
 4. En Chromium:
    - después de recorrer pantallas privadas, la caché del Service Worker no tiene ninguna dirección privada;
    - con la red cortada, `/pos` muestra la pantalla sin conexión;
-   - con la respuesta del cobro perdida y la página recargada, el reintento no crea una segunda venta.
-5. Las cabeceras de seguridad en todas las respuestas nuevas, el BOM y la descarga como adjunto del CSV, y el 403 al vendedor ([`verificacion-http.txt`](../evidencias/semana-9/verificacion-http.txt)).
-6. El tipo de cambio contra el proveedor real, una sola vez, para la captura del panel; en las pruebas siempre está simulado.
+   - con la respuesta del cobro perdida y la página recargada, el reintento no crea una segunda venta;
+   - con el cobro en efectivo cortado y el método cambiado a Tarjeta, el reintento devuelve la venta original y no crea otra.
+5. En el servidor, sin navegador, dos cobros con la misma clave a la vez: uno registra la venta y el otro devuelve esa misma, sin saltarse un número de factura.
+6. Las cabeceras de seguridad en todas las respuestas nuevas, el BOM y la descarga como adjunto del CSV, y el 403 al vendedor ([`verificacion-http.txt`](../evidencias/semana-9/verificacion-http.txt)).
+7. El tipo de cambio contra el proveedor real, una sola vez, para la captura del panel; en las pruebas siempre está simulado.
 
 **Lo que reviso yo antes de fusionar.**
 
@@ -208,6 +266,7 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
    - instalar la aplicación en Chrome de escritorio y en un celular Android, y abrirla en iPhone;
    - cortar el wifi y ver la pantalla sin conexión;
    - cortar el wifi justo al tocar *Cobrar*, recargar y volver a cobrar: en *Facturas* tiene que haber una sola venta;
+   - cortar el wifi al cobrar en efectivo, cambiar a Tarjeta y volver a cobrar: una sola venta, con el aviso de que ya estaba registrada;
    - descargar un CSV y abrirlo en Excel;
    - ver la tarjeta del dólar;
    - compartir el enlace en WhatsApp y ver la vista previa.
@@ -223,12 +282,14 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 - **Una integración externa tiene que ser prescindible.** Si el servicio de afuera puede tumbar la pantalla, se vuelve un punto de falla del negocio.
 - **Escribir el manual de operación encuentra defectos.** Explicar qué hacer sin internet hizo notar que la clave del cobro no sobrevivía a una recarga.
 - **La idempotencia tiene dos mitades.** El servidor ya no creaba dos ventas con la misma clave desde la fase 3, pero eso no sirve si el navegador olvida la clave. La protección vale lo que dura su parte más frágil, y en una aplicación instalable esa parte es la página que se recarga.
+- **Una deuda «menor» hay que medirla antes de archivarla.** La del método de pago se anotó como un toque de más. Al escribir su prueba resultó que cualquier cambio de método, cliente o crédito duplicaba un cobro que sí había llegado.
+- **Una prueba de concurrencia que depende del tiempo no prueba nada.** Si las dos peticiones no coinciden, pasa igual. Bloquear la fila desde otra conexión hace que choquen siempre, y la mutación que quita el manejo del choque lo confirma: solo esa prueba la detecta.
 
 ## Lo que falta y deuda declarada
 
-- **Abrir el PR, ver el pipeline en verde, fusionar con «Closes #31, #32, #33» y crear el tag `semana-9`.**
+- **Ver el pipeline del PR en verde y fusionarlo.** El PR (con «Closes #31, Closes #32, Closes #33») y el tag `semana-9` ya están creados.
 - **Las verificaciones a mano** de la lista de arriba: la instalación en celulares, el lector de pantalla y la vista previa en WhatsApp.
-- **Tocar el método de pago que ya estaba elegido también renueva la clave.** Cualquier toque cuenta como «la persona modificó la venta», aunque nada cambie. Es un caso menor: el aviso de conexión pide volver a tocar *Cobrar*, no el método. Se puede afinar para que solo cuente un cambio real.
+- **Corregir el método de pago de una venta ya registrada sin anularla.** Si el primer intento llegó y la caja cambió el método antes de reintentar, la venta queda con el primero (y la pantalla lo avisa). Hoy se anula y se vuelve a cobrar.
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
@@ -248,8 +309,8 @@ En [`evidencias/semana-9/`](../evidencias/semana-9/):
 
 | Archivo | Qué contiene |
 |---|---|
-| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 336 pruebas, después de la corrección del cobro |
-| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro y las pruebas que fallaron con cada una |
+| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 342 pruebas, después de resolver las dos deudas de idempotencia |
+| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro, las 13 de las dos deudas de idempotencia y las pruebas que fallaron con cada una |
 | `verificacion-http.txt` | Lo que muestra cada ruta nueva: manifiesto, `sw.js`, `robots.txt`, `/offline`, favicon, `/salud`, el 404 en HTML y en JSON, los metadatos del acceso, el panel con el tipo de cambio, el CSV (cabeceras y BOM), un año fiscal inválido y el vendedor sin permiso |
 | `ventas-anio-fiscal-2026-ejemplo.csv` | Un CSV exportado de la base de pruebas, con el cliente `=HYPERLINK(…)` neutralizado |
 | `pantalla-sin-conexion.png` y `pantalla-sin-conexion-celular.png` | La pantalla sin conexión, en escritorio y en celular |

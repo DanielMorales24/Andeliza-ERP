@@ -67,7 +67,7 @@ docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs
 - **Aplicación instalable:** `controllers/pwa.js` (manifiesto dinámico y `/offline`), `public/manifest.json` (su base), `public/sw.js` (Service Worker), `public/icons/` y `public/favicon.ico`, `views/offline.ejs` y `views/partials/meta.ejs` (lo mínimo de toda página).
 - **Recursos y buscadores:** `utils/assets.js` (`asset()`, versionado por hash) y `public/robots.txt`.
 - **Exportación e integración:** `utils/csv.js` (generador de CSV) y `services/externoService.js` (tipo de cambio).
-- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js` y `tests/e2e/cobro-sin-duplicados.spec.js` (la corrección de la clave del cobro, en `public/js/pos.js`).
+- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`) y `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor).
 
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
@@ -116,8 +116,11 @@ a unos 4.5 MB y el servidor rechaza imágenes de más de 4 MB.
   - Desde la semana 9 la clave se guarda con el carrito, antes de enviar el cobro, y sobrevive a recargar la página. Un cobro que
     llegó al servidor pero cuya respuesta se perdió devuelve la venta original al reintentarse.
   - El ajuste automático al stock no cambia la clave.
-  - Solo cambia cuando la persona modifica la venta (productos, cantidades, cliente, método, pendiente, vencimiento) o cuando el
-    cobro termina bien.
+  - Solo cambia cuando la persona cambia los productos o las cantidades (`cambioCarrito()`) o cuando el cobro termina bien.
+    Cambiar el método de pago, el cliente, «pendiente» o el vencimiento (`cambioDatos()`) la conserva: si el primer intento
+    llegó, el servidor devuelve esa venta tal como quedó y la vista de éxito lo avisa (`repetida` en la respuesta).
+  - Probado en el servidor (`tests/integration/cobro-idempotente.test.js`, también dos cobros a la vez) y en el navegador
+    (`tests/e2e/cobro-sin-duplicados.spec.js`).
 - **Carrito guardado**: sobrevive a recargar la página (12 horas, por usuario), con la clave del cobro en curso. Al recuperarlo se
   ajusta a precios y stock actuales.
 - **Éxito**: indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, con botones Imprimir PDF, Descargar y Nueva venta.

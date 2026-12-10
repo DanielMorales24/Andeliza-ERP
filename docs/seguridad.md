@@ -14,7 +14,7 @@ Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos n
 | Semana 9: caché del dispositivo (Service Worker) | `public/sw.js`, probado en `tests/unit/sw.test.js` y `tests/e2e/accesibilidad.spec.js` |
 | Semana 9: CSV sin fórmulas ejecutables | `utils/csv.js`, probado en `tests/unit/csv.test.js` y `tests/integration/exportacion-externo.test.js` |
 | Semana 9: servicio externo (tipo de cambio) | `services/externoService.js`, probado en `tests/unit/externo.test.js` |
-| Semana 9: cobro sin duplicados al recargar | `public/js/pos.js` (clave del cobro guardada con el carrito), probado en `tests/e2e/cobro-sin-duplicados.spec.js` |
+| Semana 9: cobro sin duplicados al recargar o al cambiar el método de pago | `public/js/pos.js` (clave del cobro guardada con el carrito), probado en `tests/e2e/cobro-sin-duplicados.spec.js` y, en el servidor, en `tests/integration/cobro-idempotente.test.js` |
 
 ## Revisión de las 5 amenazas OWASP
 
@@ -239,7 +239,7 @@ La semana 9 agregó tres superficies que no existían:
 - **Un archivo con datos que sale del sistema:** la exportación CSV.
 - **Una conexión a un servicio de afuera:** el tipo de cambio.
 
-Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada cierre tiene su prueba. Todas las protecciones de esta tabla se rompieron a propósito una por una, y las pruebas lo detectaron (29 de 29, y 5 de 5 en la corrección del cobro, ver [pruebas](pruebas.md#5-cómo-se-sabe-que-las-pruebas-detectan-errores)).
+Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada cierre tiene su prueba. Todas las protecciones de esta tabla se rompieron a propósito una por una, y las pruebas lo detectaron (29 de 29; 5 de 5 en la corrección del cobro y 13 de 13 en sus dos deudas, ver [pruebas](pruebas.md#5-cómo-se-sabe-que-las-pruebas-detectan-errores)).
 
 | Amenaza | Qué podía salir mal | Cómo se cerró | Prueba |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada
 | **Inyección (A03)**: la página 404 | La 404 nueva muestra la dirección pedida | Se escribe escapada (EJS `<%= %>`) | Una dirección con `"><b>` no aparece como HTML |
 | **Configuración (A05)** | Respuestas nuevas sin las cabeceras de la semana 8 | El middleware de `app.js` va antes de todo, así que el manifiesto, `sw.js`, `robots.txt`, `/offline` y el CSV llevan las mismas cabeceras. El CSV además va con `private, no-store` | `pwa-seo.test.js` y `exportacion-externo.test.js` |
 | **Servicio externo (A08 y A10)** | Que una respuesta rara rompa el panel, que el proveedor lento lo cuelgue, que la dirección se pueda manipular o que se envíen datos | La dirección es fija (variable de entorno, nunca algo que mande la persona), así que no hay *SSRF*. Se valida la respuesta (`result: success` y una tasa numérica mayor que cero). Tiene 3 s de límite y un `try/catch` en todo el camino: ante cualquier falla, `null` y el panel sale igual. La consulta no lleva ningún dato. La tarjeta dice que el valor es referencial | `externo.test.js` (24 pruebas: 500, JSON roto, tasa inválida, sin red, 3 s de espera, una falla inesperada) y el panel con el proveedor caído o colgado |
-| **Diseño inseguro (A04)**: el cobro reintentado después de recargar | Una venta que llegó al servidor sin que la caja se enterara (se cayó la red) se cobraba otra vez al recargar la página: una venta fantasma, con el dinero contabilizado dos veces y el stock descontado dos veces | La clave del cobro se guarda con el carrito antes de enviarlo y se recupera al recargar (`public/js/pos.js`). El servidor ya devolvía la venta existente ante una clave repetida (índice único de `clave_cliente`). El ajuste automático al stock no cambia la clave. Solo cambia cuando la persona modifica la venta o el cobro termina bien | `cobro-sin-duplicados.spec.js` (3 E2E: la respuesta se pierde después de registrar la venta, se recarga y se reintenta; se cuentan las ventas en la base) |
+| **Diseño inseguro (A04)**: el cobro reintentado después de recargar o de cambiar el método de pago | Una venta que llegó al servidor sin que la caja se enterara (se cayó la red) se cobraba otra vez al recargar la página o al cambiar el método de pago antes de reintentar: una venta fantasma, con el dinero contabilizado dos veces y el stock descontado dos veces | La clave del cobro se guarda con el carrito antes de enviarlo y se recupera al recargar (`public/js/pos.js`). El servidor ya devolvía la venta existente ante una clave repetida (índice único de `clave_cliente`). El ajuste automático al stock no cambia la clave, y tampoco cambiar el método de pago, el cliente o el crédito. Solo cambia cuando la persona cambia los productos o las cantidades, o cuando el cobro termina bien | `cobro-sin-duplicados.spec.js` (5 E2E: la respuesta se pierde después de registrar la venta; se recarga o se cambia el método y se reintenta; se cuentan las ventas en la base) y `cobro-idempotente.test.js` (4 por HTTP: la clave repetida seguida, con otro método, sin stock y dos cobros a la vez) |
 | **Disponibilidad** | Un CSV de todo el historial más pesado que lo que deja responder Vercel (4.5 MB) habría dado un error genérico o una respuesta cortada | Antes de enviarlo se mide: si pasa de 4 000 000 bytes, un 422 pide exportar por año fiscal o con un rango más corto. No se cortan filas en silencio | Con el límite bajado a 300 bytes, el 422 con el mensaje exacto y nada en la auditoría |
 
 **Dos notas más.**
@@ -266,7 +266,7 @@ Cada flujo se recorre de punta a punta, deja su asiento contable o su registro d
 
 | Flujo | Pantalla (URL) | Archivo de código principal | Lógica en la base | Pruebas |
 |---|---|---|---|---|
-| Flujo 1: Venta en el punto de venta (agregar productos, elegir cómo paga, cobrar y comprobante) | `/pos` | `controllers/pos.js` | `crear_venta`, `contabilizar_venta` (Caja o Bancos según el método) | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js`, `integration/dinero-ventas.test.js` |
+| Flujo 1: Venta en el punto de venta (agregar productos, elegir cómo paga, cobrar y comprobante) | `/pos` | `controllers/pos.js` | `crear_venta`, `contabilizar_venta` (Caja o Bancos según el método) | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js`, `integration/dinero-ventas.test.js`, `integration/cobro-idempotente.test.js` |
 | Flujo 2: Anulación de factura con contrapartida (stock de vuelta, partida invertida y auditoría) | `/facturas` | `controllers/facturas.js` | `anular_venta` | `integration/anulacion.test.js`, `integration/auditoria.test.js` |
 | Flujo 3: Registro y pago de gasto (pagado o por pagar, pagos parciales y anulación) | `/finanzas/movimientos` | `controllers/movimientos.js` | `registrar_gasto`, `registrar_pago_proveedor`, `anular_gasto` | `integration/gastos.test.js` |
 | Flujo 4: Venta al crédito y cobro (cuentas por cobrar, abonos y su anulación) | `/finanzas/cxc` | `controllers/cartera.js` | `registrar_abono_cliente`, `anular_abono_cliente`, vista `v_cxc` | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js` |

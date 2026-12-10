@@ -118,10 +118,20 @@ self.addEventListener('activate', (evento) => evento.waitUntil((async () => {
 
 La clave cambia en dos casos:
 
-- **Cuando la persona modifica la venta:** productos, cantidades, cliente, método de pago, «Dejar pendiente» o la fecha de vencimiento. Eso ya es otro cobro.
+- **Cuando la persona cambia los productos o las cantidades** (agrega, quita o cambia cuántos). Un carrito distinto ya es otro cobro.
 - **Cuando el cobro termina bien.**
 
-Por eso, después de un aviso de conexión, la regla para la caja es **volver a tocar Cobrar antes de cambiar nada**. Si se cambia algo antes, conviene revisar en *Facturas* si la venta anterior quedó registrada. El carrito guardado (y con él la clave) dura 12 horas por usuario en ese navegador. Lo comprueba [`tests/e2e/cobro-sin-duplicados.spec.js`](../tests/e2e/cobro-sin-duplicados.spec.js).
+Cambiar el **método de pago**, el **cliente**, «Dejar pendiente» o la **fecha de vencimiento** no cambia la clave: sigue siendo el mismo cobro.
+
+- **Si el primer intento sí había llegado**, el reintento muestra la venta tal como quedó registrada la primera vez, con el aviso «Este cobro ya se había registrado antes de que se cortara la conexión». No se cobra dos veces. Si en esa venta el método o el cliente no son los correctos, se anula en *Facturas* (administrador o supervisor) y se vuelve a cobrar.
+- **Si no había llegado**, la venta se registra con los datos nuevos.
+
+Por eso, después de un aviso de conexión, la regla para la caja es **volver a tocar Cobrar sin cambiar los productos ni las cantidades**. Si hay que cambiarlos, conviene revisar antes en *Facturas* si la venta anterior quedó registrada. El carrito guardado (y con él la clave) dura 12 horas por usuario en ese navegador.
+
+Lo comprueban dos archivos de pruebas:
+
+- [`tests/e2e/cobro-sin-duplicados.spec.js`](../tests/e2e/cobro-sin-duplicados.spec.js), en el navegador;
+- [`tests/integration/cobro-idempotente.test.js`](../tests/integration/cobro-idempotente.test.js), en el servidor, también con dos cobros a la vez.
 
 ## 6. Exportación CSV de ventas
 
@@ -175,7 +185,7 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | Ninguna página carga; `/salud` responde 500 | La base no responde o `DATABASE_URL` cambió | Estado del proyecto en Supabase; la variable en Vercel |
 | Las páginas cargan sin estilos | No respondió el CDN de Tailwind | Esperar o recargar. Compilar el CSS sigue en la deuda ([seguridad](seguridad.md#deuda-declarada)) |
 | *Sin conexión a internet* en vez de la página | El equipo no tiene red | Revisar el wifi o los datos. La pantalla se recarga sola |
-| «No se pudo confirmar la venta por la conexión» | La red se cayó a medio cobro; la venta pudo haber entrado o no | Al volver la red, tocar **Cobrar** otra vez sin cambiar el carrito (aunque se haya recargado): no se duplica. Ver la sección 5 |
+| «No se pudo confirmar la venta por la conexión» | La red se cayó a medio cobro; la venta pudo haber entrado o no | Al volver la red, tocar **Cobrar** otra vez sin cambiar los productos ni las cantidades: no se duplica, aunque se haya recargado la página o cambiado el método de pago. Ver la sección 5 |
 | No aparece la tarjeta del dólar | El proveedor falló, o la moneda del negocio es el dólar | Ver `[externo]` en los logs; no afecta nada más |
 | «El período seleccionado es muy grande» al exportar | El CSV pasaría de 4 MB | Exportar por año fiscal o con un rango más corto |
 | Alguien ve una versión vieja de una pantalla | Una pestaña abierta desde antes del despliegue | Recargar; si sigue, sección 5 |

@@ -221,7 +221,7 @@ andeliza-erp/
 | Service Worker | `public/sw.js` | Corre en el navegador. Su decisión de qué guardar son funciones puras que Jest prueba en Node |
 | `asset()` | `utils/assets.js` | Lo usan todas las vistas, desde `app.locals` |
 | 404 | `noEncontrada` en `utils/errores.js` | Junto al manejador de errores. Reemplazó cinco copias de la misma respuesta |
-| Clave del cobro que sobrevive a recargar | `public/js/pos.js` (`guardar`, `restaurar`, `cobrar`) | El defecto estaba en lo que el navegador recordaba: el servidor ya devolvía la venta existente ante una clave repetida, así que no cambió ni el controlador ni la base |
+| Clave del cobro que sobrevive a recargar y a cambiar el método de pago | `public/js/pos.js` (`guardar`, `restaurar`, `cobrar`, `cambioCarrito` y `cambioDatos`) | El defecto estaba en lo que el navegador recordaba: el servidor ya devolvía la venta existente ante una clave repetida, así que no cambió ni el controlador ni la base. Esa protección del servidor quedó probada por HTTP, también con dos cobros a la vez |
 
 ## 5. Atributos de calidad
 
@@ -233,7 +233,7 @@ andeliza-erp/
 | Aislamiento entre clientes | Una base por cliente: un error de consulta no puede mostrar datos de otro negocio ([ADR 002](decisiones/002-una-instancia-por-cliente.md)). |
 | Despliegue sin interrupciones | Las migraciones aditivas se ejecutan antes del `git push` y el código anterior sigue funcionando con ellas; *Instant Rollback* de Vercel queda disponible. |
 | Mantenibilidad | Capas con responsabilidades claras, un archivo por módulo, nombres en español y documentación de cada decisión. |
-| Calidad comprobable | 336 pruebas automatizadas (172 unitarias, 156 de integración y 8 de extremo a extremo) sobre los focos de riesgo, contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request. Una prueba de mutaciones comprueba que detectan lo que dicen cuidar ([pruebas](pruebas.md)). |
+| Calidad comprobable | 342 pruebas automatizadas (172 unitarias, 160 de integración y 10 de extremo a extremo) sobre los focos de riesgo, contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request. Una prueba de mutaciones comprueba que detectan lo que dicen cuidar ([pruebas](pruebas.md)). |
 | Tolerancia a fallas externas (semana 9) | El servicio del tipo de cambio tiene tiempo límite, caché y un `try/catch` que devuelve `null`: si falla, el panel sale igual. Sin internet, el Service Worker muestra una pantalla propia en lugar del error del navegador. |
 | Accesibilidad (semana 9) | Cada campo de las pantallas principales tiene su `<label>` y los estados («Cobrando la venta…») se anuncian al lector de pantalla. Se comprueba en un navegador real. |
 | Privacidad en el dispositivo (semana 9) | La caché del navegador solo guarda lo público, con tres candados en `public/sw.js` ([seguridad](seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista)). |

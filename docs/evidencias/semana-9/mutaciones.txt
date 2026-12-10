@@ -144,3 +144,39 @@ Mutaciones detectadas: 29 de 29
 Mutaciones del arreglo: 5 de 5 detectadas, más 1 equivalente (explicada arriba)
 Antes del arreglo, las 3 pruebas nuevas fallaban contra el código original; sin las comprobaciones del almacenamiento,
 el reintento después de recargar enviaba otra clave (el servidor habría registrado una segunda venta).
+
+# Las dos deudas de idempotencia (2026-12-10, commit «fix: resolver deudas de idempotencia (método de pago y pruebas de integración)»):
+# cada mutación cambia un texto exacto (que aparece una sola vez), corre la prueba que debería detectarlo y restaura el archivo
+# (huella SHA-256 idéntica). E = tests/e2e/cobro-sin-duplicados.spec.js · I = tests/integration/cobro-idempotente.test.js
+
+[36] DETECTADA  E1 · vista: el botón de método de pago vuelve a renovar la clave
+        1 failed · falla: expect(await carritoGuardado(page, llave)).toMatchObject({ clave, metodo: 'tarjeta' });   (spec:208)
+[37] DETECTADA  E2 · pos.js: elegir cliente renueva la clave
+        1 failed · falla: expect(await claveGuardada()).toBe(clave);   (spec:246)
+[38] DETECTADA  E3 · pos.js: quitar el cliente renueva la clave
+        1 failed · falla: expect(await claveGuardada()).toBe(clave);   (spec:248)
+[39] DETECTADA  E4 · vista: marcar «pendiente de pago» renueva la clave
+        1 failed · falla: expect(await claveGuardada()).toBe(clave);   (spec:251)
+[40] DETECTADA  E5 · pos.js: el plazo (15/30/60 días) renueva la clave
+        1 failed · falla: expect(await claveGuardada()).toBe(clave);   (spec:253)
+[41] DETECTADA  E6 · vista: escribir la fecha de vencimiento renueva la clave
+        1 failed · falla: expect(await carritoGuardado(page, llave)).toMatchObject({ clave, cliente_id: cliente, pendiente: true, fecha_venc: vence });   (spec:256)
+[42] DETECTADA  E7 · pos.js: la vista de éxito no se entera de que la venta era repetida
+        1 failed · falla: await expect(exito.locator('[data-exito-repetida]')).toBeVisible();   (spec:215)
+[43] DETECTADA  E8 · pos.js: cambiar productos o cantidades ya no renueva la clave
+        1 failed · falla: expect((await carritoGuardado(page, llave)).clave).toBeNull();   (spec:174)
+[44] DETECTADA  I1 · ventas.js: no se busca la clave antes de cobrar (se confía solo en el índice único)
+        1 failed · primera en fallar: el reintento devuelve la venta aunque ya no quede stock para cobrarla otra vez (no un error de stock)
+[45] DETECTADA  I2 · ventas.js: el choque del índice único (dos cobros a la vez) ya no devuelve la venta ganadora
+        1 failed · primera en fallar: dos cobros con la misma clave al mismo tiempo: uno registra la venta, el otro devuelve esa misma y no se salta un número de factura
+[46] DETECTADA  I3 · ventas.js: la clave no se guarda en la venta
+        4 failed · primera en fallar: dos cobros seguidos con el mismo contenido y la misma clave: los dos responden bien y queda UNA venta
+[47] DETECTADA  I4 · controlador: una venta repetida responde 201 como si fuera nueva
+        4 failed · primera en fallar: dos cobros seguidos con el mismo contenido y la misma clave: los dos responden bien y queda UNA venta
+[48] DETECTADA  I5 · controlador: la respuesta no dice si la venta era repetida
+        4 failed · primera en fallar: dos cobros seguidos con el mismo contenido y la misma clave: los dos responden bien y queda UNA venta
+
+Mutaciones de las dos deudas: 13 de 13 detectadas (8 en el navegador y 5 en el servidor)
+Antes del arreglo, las 2 E2E nuevas fallaban contra el código anterior (spec:208 y spec:246: cambiar el método o el cliente borraba la clave guardada).
+Demostración con el código anterior: cobro en efectivo cortado, cambio a Tarjeta y reintento = 2 ventas (efectivo y tarjeta) y 2 camisetas descontadas.
+Con el código nuevo, el mismo escenario: la misma clave, 1 venta (en efectivo) y 1 camiseta descontada.

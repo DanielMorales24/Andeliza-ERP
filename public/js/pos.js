@@ -333,12 +333,21 @@ document.addEventListener('alpine:init', function () {
       },
       get tasaPorcentaje() { return +(this.d.tasa * 100).toFixed(2); },
 
-      // Se llama después de CUALQUIER cambio al carrito
+      // Se llama después de cambiar los PRODUCTOS o las CANTIDADES (agregar, quitar, sumar, restar, vaciar).
+      // Un carrito distinto es un cobro distinto: la clave se renueva.
       cambioCarrito() {
-        this.clave = null; // un carrito distinto es un cobro distinto
+        this.clave = null;
+        this.recalcular();
+        this.cambioDatos();
+      },
+
+      // Se llama después de cambiar el método de pago, el cliente, el crédito o el vencimiento. Es el MISMO
+      // cobro y la clave se conserva: si el intento anterior sí llegó al servidor (se cortó la red y la
+      // respuesta se perdió), el reintento devuelve esa venta tal como quedó registrada, con el aviso en la
+      // vista de éxito, en vez de registrar una segunda. Si no llegó, se registra con los datos nuevos.
+      cambioDatos() {
         this.errorCobro = '';
         this.confirmarVaciar = false;
-        this.recalcular();
         this.guardar();
       },
 
@@ -428,9 +437,9 @@ document.addEventListener('alpine:init', function () {
         this.qCliente = '';
         this.listaCliente = false;
         this.idxCliente = -1;
-        this.cambioCarrito();
+        this.cambioDatos();
       },
-      quitarCliente() { this.cliente = null; this.cambioCarrito(); },
+      quitarCliente() { this.cliente = null; this.cambioDatos(); },
 
       abrirNuevoCliente() {
         if ((this.d.permisos || {}).crearCliente === false) return;   // el servidor también lo rechaza
@@ -471,7 +480,7 @@ document.addEventListener('alpine:init', function () {
       plazo(dias) {
         const p = this.d.hoy.split('-').map(Number);
         this.fechaVenc = new Date(Date.UTC(p[0], p[1] - 1, p[2] + dias)).toISOString().slice(0, 10);
-        this.cambioCarrito();
+        this.cambioDatos();
       },
 
       // El primer método activo (normalmente efectivo) es el que viene marcado en cada venta nueva
@@ -497,7 +506,8 @@ document.addEventListener('alpine:init', function () {
             method: 'POST',
             body: Object.assign(this.datosVenta(), { pendiente: this.pendiente, clave: this.clave, metodo_pago: this.pendiente ? null : this.metodo }),
           });
-          this.exito = r.venta;
+          // repetida: el servidor ya tenía esta clave, así que devolvió la venta del primer intento sin tocarla
+          this.exito = Object.assign({}, r.venta, { repetida: r.repetida === true });
           this.carrito = [];
           this.cliente = null;
           this.pendiente = false;
@@ -585,8 +595,8 @@ document.addEventListener('alpine:init', function () {
 
       // =============== Carrito guardado (sobrevive a recargar la página) ===============
       // Con el carrito se guarda la clave del cobro en curso: sin ella, un cobro que llegó al servidor pero cuya
-      // respuesta se perdió se cobraría dos veces al recargar. La clave solo cambia cuando la persona modifica la
-      // venta (cambioCarrito) o cuando el cobro termina bien (el carrito se vacía y no queda nada guardado).
+      // respuesta se perdió se cobraría dos veces al recargar. La clave solo cambia cuando la persona cambia los
+      // productos o las cantidades (cambioCarrito) o cuando el cobro termina bien (no queda nada guardado).
       llave() { return 'pos:carrito:' + this.d.usuarioId; },
       guardar() {
         try {

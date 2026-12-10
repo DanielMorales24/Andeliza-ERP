@@ -14,10 +14,10 @@ Andeliza maneja dinero, impuestos e inventario de negocios reales (JCL Sport y L
 
 | Foco | Qué puede salir mal | Nivel que lo cubre | Dónde |
 |---|---|---|---|
-| **Dinero** | Una venta con tarjeta que entra a Caja; un ISV redondeado distinto al de la base; una contrapartida que no invierte el Debe y el Haber; el pago de un gasto que no baja Cuentas por pagar | Integración con la base (cada línea de la partida) y unitarias (cálculo en centavos) | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js`, `integration/gastos.test.js`, `unit/totales.test.js` |
+| **Dinero** | Una venta con tarjeta que entra a Caja; un ISV redondeado distinto al de la base; una contrapartida que no invierte el Debe y el Haber; el pago de un gasto que no baja Cuentas por pagar; un cobro repetido (o dos a la vez) que crea dos ventas | Integración con la base (cada línea de la partida) y unitarias (cálculo en centavos) | `integration/dinero-ventas.test.js`, `integration/anulacion.test.js`, `integration/gastos.test.js`, `integration/cobro-idempotente.test.js`, `unit/totales.test.js` |
 | **Reglas de negocio** | Anular una factura con abonos; devolver mal el stock de un kit; anular dos veces; aceptar un monto con 3 decimales o un método de pago que el negocio no tiene | Integración (por HTTP y llamando a la función de la base directamente) y unitarias (validación de entrada) | `integration/anulacion.test.js`, `integration/gastos.test.js`, `unit/validar.test.js`, `unit/errores.test.js` |
 | **Permisos** | Un vendedor que abre Finanzas o anula una factura escribiendo la dirección a mano | Integración HTTP con sesión real de cada rol | `integration/permisos.test.js` |
-| **Flujo central** | La pantalla de cobro no agrega el producto, no cobra o no muestra el comprobante, aunque todo lo de abajo funcione; un cobro cortado por la red que se registra dos veces al recargar | Extremo a extremo con un navegador real | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js` |
+| **Flujo central** | La pantalla de cobro no agrega el producto, no cobra o no muestra el comprobante, aunque todo lo de abajo funcione; un cobro cortado por la red que se registra dos veces al recargar o al cambiar el método de pago | Extremo a extremo con un navegador real | `e2e/flujo-venta.spec.js`, `e2e/cobro-sin-duplicados.spec.js` |
 
 Además, `unit/guardas.test.js` cubre lo que protege a todo lo anterior: que las pruebas nunca puedan correr contra una base real (sección 4).
 
@@ -53,11 +53,12 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/esquema.test.js` | Integración | Esquema exportado sin datos | 5 |
 | `tests/integration/pwa-seo.test.js` | Integración | Mercado (manifiesto, `sw.js`, `/offline`, metadatos, `robots.txt`, 404, `/salud`) | 22 |
 | `tests/integration/exportacion-externo.test.js` | Integración | Mercado (CSV por período y año fiscal, permisos, auditoría, peso; tipo de cambio en el panel) | 26 |
+| `tests/integration/cobro-idempotente.test.js` | Integración | Dinero (`POST /pos/cobrar` con la clave repetida: seguida, con otro método, sin stock y dos cobros a la vez) | 4 |
 | `tests/e2e/flujo-venta.spec.js` | Extremo a extremo | Flujo central | 1 |
-| `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar: sin ventas fantasma) | 3 |
+| `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar y a cambiar el método, el cliente o el crédito: sin ventas fantasma) | 5 |
 | `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, caché del Service Worker y sin conexión) | 4 |
 
-**En total: 172 unitarias, 156 de integración y 8 de extremo a extremo** (en la semana 8 eran 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 328 de Jest corren en unos 33 segundos en local, porque cada archivo de integración reconstruye su base, y las 8 E2E en unos 26.
+**En total: 172 unitarias, 160 de integración y 10 de extremo a extremo** (en la semana 8 eran 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 332 de Jest corren en unos 34 segundos en local, porque cada archivo de integración reconstruye su base, y las 10 E2E en unos 28.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -66,10 +67,13 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 - **Los permisos se prueban con sesiones reales** de los cuatro roles, porque el riesgo no es que el botón se vea, sino que la ruta responda.
 - **El flujo central tiene una prueba E2E de punta a punta**, la más valiosa: es la que más se repite en el día y la única que ejerce juntos el navegador, Alpine.js, el servidor y la base. Las E2E son las más lentas y frágiles; por eso hay pocas, bien hechas, y no muchas.
 - **El cobro sin duplicados también va en el navegador (semana 9)**, porque el riesgo está en lo que el navegador recuerda al recargar. El servidor ya devolvía la venta existente ante una clave repetida (`models/ventas.js` y el índice único de `clave_cliente`); lo que fallaba era que la página olvidaba la clave.
-  - Ninguna prueba de integración cubría esa respuesta del servidor. Estas E2E son las primeras que la recorren, de punta a punta.
-  - Las tres pruebas de `cobro-sin-duplicados.spec.js` dejan que el cobro llegue al servidor y que se registre (`route.fetch()`), y después cortan la respuesta antes de que llegue al navegador (`route.abort()`). Es el caso peligroso: la venta entró, pero la caja no se enteró.
-  - Luego recargan la página, vuelven a cobrar y cuentan las ventas en la base.
+  - Las cinco pruebas de `cobro-sin-duplicados.spec.js` dejan que el cobro llegue al servidor y que se registre (`route.fetch()`), y después cortan la respuesta antes de que llegue al navegador (`route.abort()`). Es el caso peligroso: la venta entró, pero la caja no se enteró.
+  - Luego recargan la página o cambian el método de pago, el cliente o el crédito, vuelven a cobrar y cuentan las ventas en la base. Cambiar los productos o las cantidades sí renueva la clave: es otro cobro.
   - Corren sin Service Worker (`serviceWorkers: 'block'`) para que `page.route` vea cada petición sin intermediarios. El Service Worker no toca los cobros: son POST a una ruta privada.
+- **La misma protección, en el servidor y sin navegador (semana 9).** Hasta la corrección, ninguna prueba de integración recorría la respuesta a una clave repetida. `cobro-idempotente.test.js` ataca `POST /pos/cobrar` directamente y revisa la base: una sola venta, sus líneas y su partida una vez, el stock descontado una vez.
+  - El reintento devuelve la venta original aunque llegue con otro método de pago, y aunque ya no quede stock para cobrarla otra vez: no se evalúa como un cobro nuevo.
+  - **Dos cobros con la misma clave a la vez.** Una conexión aparte bloquea la fila del producto; los dos cobros pasan la búsqueda de la clave (ninguno la encuentra) y quedan detenidos dentro de su transacción, comprobado en `pg_stat_activity`. Al soltar el bloqueo chocan en el índice único de `clave_cliente`: uno registra la venta (201) y el otro devuelve esa misma (200). Sin el bloqueo, el segundo podría llegar cuando el primero ya terminó, y la prueba pasaría sin que hubiera carrera.
+  - El cobro que pierde deshace todo, también el número de factura que había tomado: la venta siguiente lleva el número consecutivo.
 - **La accesibilidad y el Service Worker también van en el navegador (semana 9)**, porque solo ahí existen.
   - Los campos de las filas que dibuja Alpine (carrito, variantes, kit) no están en el HTML que manda el servidor.
   - El *Cache Storage* solo se puede revisar en un navegador con el Service Worker activo.
@@ -238,6 +242,35 @@ La salida completa está en [`evidencias/semana-9/mutaciones.txt`](evidencias/se
 
 La última **no se puede observar**. Después de un cobro exitoso el carrito queda vacío y no hay nada guardado, y para volver a cobrar hay que agregar productos, que pasa por `cambioCarrito()` y renueva la clave. Es una segunda protección, no una sin prueba.
 
+**Las dos deudas de idempotencia: 13 de 13.** Un script aparte hace una mutación por vez:
+
+1. cambia un texto exacto, que tiene que aparecer una sola vez en el archivo;
+2. corre la prueba que debería detectarlo;
+3. restaura el archivo y comprueba su huella SHA-256.
+
+Antes del arreglo, las dos E2E nuevas fallaron contra el código anterior.
+
+| Falla introducida a propósito | Dónde | Pruebas que fallaron |
+|---|---|---|
+| El botón de método de pago vuelve a renovar la clave | Vista del POS (E2E) | 1 |
+| Elegir cliente renueva la clave | `pos.js` (E2E) | 1 |
+| Quitar el cliente renueva la clave | `pos.js` (E2E) | 1 |
+| Marcar «Dejar pendiente de pago» renueva la clave | Vista del POS (E2E) | 1 |
+| El plazo de 15, 30 o 60 días renueva la clave | `pos.js` (E2E) | 1 |
+| Escribir la fecha de vencimiento renueva la clave | Vista del POS (E2E) | 1 |
+| La vista de éxito no se entera de que la venta era repetida | `pos.js` (E2E) | 1 |
+| Cambiar productos o cantidades ya no renueva la clave | `pos.js` (E2E) | 1 |
+| No se busca la clave antes de cobrar | `models/ventas.js` (integración) | 1, solo la del reintento sin stock |
+| El choque del índice único ya no devuelve la venta ganadora | `models/ventas.js` (integración) | 1, solo la de dos cobros a la vez |
+| La clave no se guarda en la venta | `models/ventas.js` (integración) | 4 |
+| Una venta repetida responde 201 | `controllers/pos.js` (integración) | 4 |
+| La respuesta no dice si la venta era repetida | `controllers/pos.js` (integración) | 4 |
+
+Dos filas muestran por qué hacen falta cuatro pruebas de integración y no una:
+
+- **Sin la búsqueda previa de la clave**, dos cobros seguidos todavía no se duplican: el índice único rechaza el segundo y se devuelve la venta. Pero si ya no queda stock, el segundo falla por stock antes de llegar al índice. Solo la prueba sin stock distingue los dos caminos.
+- **Sin el manejo del choque del índice**, solo falla la prueba de dos cobros a la vez. Es la única en que los dos pasan la búsqueda y chocan en el índice, y eso confirma que la carrera de verdad ocurre.
+
 **Pruebas débiles que aparecieron.** Al diseñar las mutaciones se encontraron tres pruebas que no habrían detectado su falla, y se reforzaron antes de la corrida final:
 
 - **La frase animada.** La prueba buscaba la frase completa en una región que se anuncia, pero tarda 4.5 s en escribirse. Ahora comprueba la estructura: el texto animado está oculto al lector y fuera de toda región `aria-live`.
@@ -309,4 +342,4 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 - **El contenido de los PDF** (que diga «FORMA DE PAGO» o «ANULADA»). Se revisó a la vista en la semana 6, pero no hay una prueba automática.
 - **Dependencia del CDN.** La E2E carga Tailwind y Alpine.js desde un CDN; si el CDN falla, la prueba puede fallar sin que el código esté mal. Por eso tiene un reintento en el pipeline, y compilar los estilos sigue en la deuda.
 - **Versiones de PostgreSQL.** El pipeline usa la 15, en local se probó con la 15 y la 16, y Supabase administra la suya. Si Supabase cambia de versión, conviene alinear la imagen del pipeline.
-- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Tampoco hay prueba de dos cobros con la misma clave a la vez (un doble toque con la red lenta). Lo resuelve el índice único de `clave_cliente`: uno gana y el otro devuelve esa misma venta. La clave repetida en secuencia sí está probada, en las E2E del cobro.
+- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Dos cobros con la **misma clave** a la vez sí están probados desde la semana 9 (`cobro-idempotente.test.js`).
