@@ -89,7 +89,7 @@ flowchart TB
 | PostgreSQL | Supabase | Hacer cumplir las reglas que no pueden fallar, de forma atómica | Confiar en lo que mande el navegador (recalcula precios, valida stock y saldos) |
 | Storage | Supabase | Guardar imágenes con nombre aleatorio | Exponer la llave: solo el servidor sube y borra |
 
-**Instancias en producción.** `andeliza-dev` (desarrollo y pruebas), `andeliza-jcl-sport` y la de Las Flores. Una migración se ejecuta en cada base, primero en desarrollo y siempre antes del `git push` cuando es aditiva, como la 09 de esta semana (ver [`db/README.md`](../db/README.md)).
+**Instancias en producción.** `andeliza-erp` (desarrollo y pruebas), `andeliza-jcl-sport` y la de Las Flores. Una migración se ejecuta en cada base, primero en desarrollo y siempre antes del `git push` cuando es aditiva, como la 09 de esta semana (ver [`db/README.md`](../db/README.md)).
 
 ## 3. Las tres capas
 

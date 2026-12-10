@@ -12,7 +12,7 @@ Hasta la semana 4 la personalización por cliente se planteaba como un repositor
 
 ## Decisión
 
-Cada negocio tiene **su propio proyecto de Vercel y su propia base de Supabase**, y todos ejecutan **el mismo código del mismo repositorio**. Hoy hay tres instancias: desarrollo (`andeliza-dev`), JCL Sport y Las Flores.
+Cada negocio tiene **su propio proyecto de Vercel y su propia base de Supabase**, y todos ejecutan **el mismo código del mismo repositorio**. Hoy hay tres instancias: desarrollo (`andeliza-erp`), JCL Sport y Las Flores.
 
 Lo que distingue a una instancia vive en tres lugares, ninguno en el código:
 

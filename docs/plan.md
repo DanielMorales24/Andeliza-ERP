@@ -72,7 +72,7 @@ El piso de app completa es el conjunto mínimo de capacidades que hace que la ap
 
 ### Decisión D-07: una instancia por cliente, con el mismo código
 
-**Decisión.** Andeliza se despliega una vez por cliente: cada negocio tiene su propio proyecto en Vercel y su propia base en Supabase, y todos usan el mismo repositorio y el mismo código. Desde la semana 5 hay dos instancias: `andeliza-dev.vercel.app` (el Supabase de siempre, solo para desarrollo y pruebas) y `andeliza-jcl-sport.vercel.app` (un Supabase nuevo, producción de JCL Sport). Lo que distingue a una instancia vive en tres lugares: las variables de entorno de su proyecto de Vercel, la fila de `configuracion_negocio` de su base y el seed con el que se instaló.
+**Decisión.** Andeliza se despliega una vez por cliente: cada negocio tiene su propio proyecto en Vercel y su propia base en Supabase, y todos usan el mismo repositorio y el mismo código. Desde la semana 5 hay dos instancias: `andeliza-erp.vercel.app` (el Supabase de siempre, solo para desarrollo y pruebas) y `andeliza-jcl-sport.vercel.app` (un Supabase nuevo, producción de JCL Sport). Lo que distingue a una instancia vive en tres lugares: las variables de entorno de su proyecto de Vercel, la fila de `configuracion_negocio` de su base y el seed con el que se instaló.
 
 **Alternativas.** (a) Multi-tenant en una sola base: una columna `negocio_id` en cada tabla, filtros en cada consulta y RLS en Supabase. (b) Un repositorio clonado por cliente, con sus valores escritos en `client.config.js` (lo que proponía la guía anterior "Cómo crear un cliente nuevo"). (c) Una instancia por cliente con el mismo código.
 

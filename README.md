@@ -87,7 +87,7 @@ flowchart LR
 
 Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, una cuenta de Vercel.
 
-**Una instancia por cliente.** El mismo repositorio se despliega una vez por negocio: cada cliente tiene su propio proyecto de Vercel y su propia base de Supabase (decisión D-07). Hoy hay dos: `andeliza-dev.vercel.app`, para desarrollo y pruebas, y `andeliza-jcl-sport.vercel.app`, la producción de JCL Sport. Lo que cambia entre ellas son las variables de entorno, el contenido de `configuracion_negocio` y el seed con que se instaló. Los pasos de abajo sirven para los dos caminos; la diferencia está en el paso 2.
+**Una instancia por cliente.** El mismo repositorio se despliega una vez por negocio: cada cliente tiene su propio proyecto de Vercel y su propia base de Supabase (decisión D-07). Hoy hay dos: `andeliza-erp.vercel.app`, para desarrollo y pruebas, y `andeliza-jcl-sport.vercel.app`, la producción de JCL Sport. Lo que cambia entre ellas son las variables de entorno, el contenido de `configuracion_negocio` y el seed con que se instaló. Los pasos de abajo sirven para los dos caminos; la diferencia está en el paso 2.
 
 1. **Clonar e instalar**
 

@@ -12,6 +12,8 @@
 - Un cobro que se cortó ya no se duplica al recargar la página ni al cambiar el método de pago.
 - Pruebas propias del servidor para esa protección, también con dos cobros a la vez.
 - El manual de operación, [`docs/operacion.md`](../operacion.md).
+- La aplicación instalada y probada en un iPhone real.
+- Una prueba de restauración de un respaldo: `pg_dump` de JCL Sport y `pg_restore` en un PostgreSQL local, verificada fila por fila.
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
 
@@ -43,6 +45,11 @@
   - Tiene tres candados: lista blanca, lista negra y nunca guardar una respuesta `no-store` o `private`.
 - **`asset()` (`utils/assets.js`).** Las 21 vistas piden su CSS y su JavaScript con la huella del contenido: `/js/pos.js?v=3f2a9c1e04`. Así el *cache-first* nunca sirve JavaScript viejo después de un despliegue.
 - **`/offline`.** Una pantalla propia, sin depender de ningún CDN, que se recarga sola cuando vuelve la red. Si alguien estaba cobrando, le recuerda que revise *Facturas* antes de repetir la venta.
+- **Probada en un iPhone real, el 10 de diciembre, en JCL Sport ya fusionada la semana.**
+  - La instalé desde Safari con *Agregar a inicio*.
+  - Abre en modo *standalone*: a pantalla completa, sin la barra de direcciones ni la de herramientas de Safari. Es lo que piden el manifiesto (`"display": "standalone"`) y `apple-mobile-web-app-capable`, que producción ya sirve.
+  - El acceso y el punto de venta se ven completos en la pantalla del teléfono: los campos, el buscador, las categorías, las tarjetas con su existencia y el botón «Ver carrito» fijo abajo.
+  - Las capturas son [`pwa-iphone-login.png`](../evidencias/semana-9/pwa-iphone-login.png) y [`pwa-iphone-pos.png`](../evidencias/semana-9/pwa-iphone-pos.png).
 
 ### 3. Buscadores, errores y salud (#32)
 
@@ -144,6 +151,33 @@ Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana 
   - respaldos, los prefijos de los logs de Vercel, problemas frecuentes y tareas periódicas.
 - **Puestos al día:** `README.md`, `arquitectura.md`, `seguridad.md` (una sección de la semana 9), `pruebas.md`, `referencia-tecnica.md`, `permisos.md` y `plan.md`.
 - **La política de privacidad** declara ahora la consulta del tipo de cambio, la copia de archivos públicos y el carrito del punto de venta, que se guarda en el navegador hasta 12 horas y ya existía sin estar declarado.
+- **Al cerrar la semana**, en `operacion.md` y otros documentos:
+  - cómo instalar la aplicación según el teléfono: en Android, Chrome o el navegador del fabricante; en iOS, Safari, obligatorio;
+  - la URL de desarrollo corregida a `andeliza-erp.vercel.app` en los ocho lugares que decían `andeliza-dev`;
+  - la sección de respaldos, reescrita con la prueba de restauración (sección 9).
+
+### 9. Prueba de restauración de un respaldo
+
+**Fecha:** 10 de diciembre de 2026. **Resultado: exitosa.**
+
+- **Por qué manual.** El plan gratuito de Supabase no tiene *Point in Time Recovery* ni *Restore to a new project*. La copia que se puede restaurar por cuenta propia es la lógica, con `pg_dump`.
+- **Por qué JCL Sport.** La base de desarrollo está pausada: el plan gratuito permite dos proyectos activos, y los ocupan los dos clientes. Decidí respaldar JCL Sport porque `pg_dump` solo lee. Fue la única conexión a producción.
+- **Método.**
+  1. PostgreSQL 17.12 portable de EnterpriseDB, la misma versión mayor que Supabase (17.11), con la firma de los ejecutables verificada.
+  2. `pg_dump --format=custom` por el *Session pooler* (puerto 5432), con la clave en una variable de entorno que no se mostró.
+  3. `createdb andeliza_restore_test` en el servidor local, que solo escuchaba en `localhost`.
+  4. `pg_restore --no-owner --no-privileges`, porque los roles de Supabase no existen fuera de Supabase.
+
+  Los comandos exactos están en [`operacion.md`](../operacion.md#8-respaldos).
+- **Verificación.** Cada tabla de la base restaurada se comparó, en local, con el contenido del propio respaldo: la cantidad de filas y una huella SHA-256 de sus filas. También se compararon las secuencias, los objetos del esquema `public` y la balanza contable.
+- **Resultado.**
+  - Las **26 tablas de la aplicación quedaron idénticas fila por fila**, igual que las 39 de `auth`, `storage` y `realtime`.
+  - Las 26 secuencias quedaron con su valor.
+  - Están las 59 funciones, los 6 disparadores, los 48 índices, las 75 llaves y RLS en las 26 tablas.
+  - La balanza cuadra.
+  - `pg_restore` dio 3 errores, todos de `supabase_vault`, una extensión que solo existe en Supabase. Su tabla estaba vacía.
+- **Al terminar** se borraron el respaldo, la base local y el servidor portable.
+- **Evidencia:** [`restauracion-respaldo.txt`](../evidencias/semana-9/restauracion-respaldo.txt), sin ninguna fila ni cifra del negocio.
 
 ## Decisiones técnicas
 
@@ -167,6 +201,9 @@ Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana 
 | Cambiar el método de pago, el cliente o el crédito **conserva** la clave; solo los productos y las cantidades la renuevan | Renovarla con cualquier cambio a la venta, como antes | Decisión del autor (sección 7). Con la misma clave, si el primer intento llegó, el servidor devuelve la venta registrada y la pantalla lo avisa; si no llegó, se registra con los datos nuevos. Con clave nueva, un cobro que sí llegó se duplicaba |
 | La vista de éxito avisa cuando la venta ya estaba registrada | Mostrarla sin aviso | Si la caja cambió a Tarjeta y la pantalla dice «Pagó con Efectivo» sin explicación, parece un error. El servidor ya respondía `repetida`; solo faltaba mostrarlo |
 | La prueba de dos cobros a la vez fuerza el choque con un bloqueo de fila | Lanzar las dos peticiones juntas y confiar en el tiempo | Sin el bloqueo, el segundo cobro puede llegar cuando el primero ya terminó: no hay carrera y la prueba pasa sin probar nada. Con el bloqueo, los dos chocan en el índice único siempre |
+| Respaldo lógico con `pg_dump`, restaurado en un PostgreSQL portable | *Restore to a new project* o *Point in Time Recovery* de Supabase | El plan gratuito no los tiene. El respaldo lógico se restaura en cualquier PostgreSQL, sin depender del plan |
+| Respaldar JCL Sport para la prueba | La base de desarrollo | Decisión del autor. La de desarrollo está pausada por el límite de dos proyectos del plan gratuito. `pg_dump` solo lee, y fue la única conexión a producción |
+| Comparar la base restaurada con el contenido del respaldo, fila por fila | Contar filas en producción después de restaurar | Producción sigue vendiendo: un conteo posterior podría no coincidir sin que la restauración falle. La huella por tabla detecta también una fila cambiada, no solo una de más o de menos |
 
 ## Resultados de las pruebas
 
@@ -183,8 +220,9 @@ Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana 
 | Sintaxis de los 123 archivos JS y compilación de las 41 plantillas EJS | Sin errores |
 | Dependencias nuevas | 0 |
 | Base de datos | Sin cambios: 26 tablas, sin migración nueva |
+| Prueba de restauración del respaldo de JCL Sport (10 de diciembre) | **Exitosa**: 26 de 26 tablas de la aplicación idénticas fila por fila, más las 39 de `auth`, `storage` y `realtime`. Las secuencias, funciones, disparadores, índices, llaves y RLS están completos y la balanza cuadra. `pg_restore` dio los 3 errores esperados de `supabase_vault` |
 
-Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas.
+Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas. La prueba de restauración corrió contra PostgreSQL 17.12, la versión mayor de Supabase.
 
 ## Problemas encontrados y cómo se resolvieron
 
@@ -205,10 +243,21 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 - **El nombre corto del manifiesto quedaba en «Negocio de».** Lo detecté al revisar la evidencia. Ahora se quitan las palabras de enlace sueltas al final, con su prueba.
 - **La clave del cobro no sobrevivía a recargar la página.** Apareció al escribir el manual. El punto de venta evitaba duplicar un cobro reintentado desde la misma pantalla, pero después de recargar (por ejemplo, al salir de la pantalla sin conexión) el cobro contaba como nuevo. En una aplicación instalable eso es una venta fantasma. **Se corrigió antes de cerrar la semana** (sección 6): primero se escribieron las pruebas, se vio que fallaban con el código original y después se arregló. Ahora un cobro cortado se puede reintentar sin miedo, aunque se recargue la página.
 - **La deuda del método de pago era más amplia de lo que se anotó.** Se había descrito como un toque de más al método ya elegido. Al escribir la prueba se vio que cambiar a otro método, el cliente, el crédito o el vencimiento también renovaba la clave y duplicaba un cobro que sí había llegado. Se resolvió todo con la misma regla (sección 7).
+- **La base de desarrollo está pausada.** El plan gratuito de Supabase permite dos proyectos activos, y los ocupan JCL Sport y Las Flores. Mientras tanto, `andeliza-erp.vercel.app/salud` responde «sin conexión». La prueba de restauración se hizo con un respaldo de JCL Sport (sección 9).
+- **`pg_restore` terminó con 3 errores.** Los tres eran de `supabase_vault`, que solo existe en Supabase, y su tabla estaba vacía. Quedaron documentados en `operacion.md` como esperados, para que quien restaure sepa que los demás errores sí importan.
+- **La primera comparación marcó 11 tablas distintas**, con la misma cantidad de filas. Antes de tocar nada se buscó la causa: el respaldo escribe las fechas en la hora de la base de origen (-06) y la comparación las leía en UTC. Era el mismo instante. Con la comparación en la misma zona horaria, coincidieron todas.
 
 ## Uso de inteligencia artificial
 
-**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. No tuvo acceso a las bases de producción, a Vercel ni a Supabase. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Los commits llevan solo los mensajes que yo dicté; el uso de IA se declara aquí y no en el historial de git.
+**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Después lo movió al último commit de `main`, que trae la documentación final.
+
+**Acceso a las bases.** Para la prueba de restauración, a pedido mío, ejecutó un solo `pg_dump` contra la base de JCL Sport, de solo lectura, con las credenciales que yo puse en mi `.env`.
+
+- La clave no se mostró.
+- No hizo ninguna otra consulta en producción: la verificación fue contra el respaldo, en un PostgreSQL local.
+- Antes había intentado conectarse a la base de desarrollo, que resultó pausada.
+- Consultó rutas públicas de solo lectura de las instancias (`/salud` y `/manifest.json`).
+- No tuvo acceso a Vercel ni al panel de Supabase. Los commits llevan solo los mensajes que yo dicté; el uso de IA se declara aquí y no en el historial de git.
 
 **Qué pedí.** Que leyera el proyecto completo antes de programar y me presentara un plan, y que trabajara en tres fases con mi aprobación entre cada una: código, base de datos y documentación. Lo pedido salía de la rúbrica:
 
@@ -238,6 +287,9 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 - **Las dos deudas de idempotencia tampoco se quedan.** La decisión y la instrucción de cada una están en la sección 7. Quedan por revisar en el PR:
   - que la regla «solo los ítems renuevan la clave» alcanza también al cliente, al crédito y al vencimiento, no solo al método de pago;
   - el aviso de venta ya registrada en la vista de éxito, que agregó el análisis.
+- **Nada se declara real o de prueba sin confirmarlo conmigo.** La bitácora decía que toda la evidencia era inventada, y las capturas del iPhone son de JCL Sport en producción. Queda como regla para las semanas que siguen.
+- **En iOS se instala con Safari, obligatorio**, y en Android con Chrome o el navegador del fabricante. La URL de desarrollo es `andeliza-erp.vercel.app`, no `andeliza-dev`.
+- **La prueba de restauración, con JCL Sport.** La IA se detuvo al encontrar pausada la base de desarrollo. Decidí usar JCL Sport solo para el `pg_dump`, de solo lectura.
 
 **Qué se verificó.**
 
@@ -257,13 +309,19 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 5. En el servidor, sin navegador, dos cobros con la misma clave a la vez: uno registra la venta y el otro devuelve esa misma, sin saltarse un número de factura.
 6. Las cabeceras de seguridad en todas las respuestas nuevas, el BOM y la descarga como adjunto del CSV, y el 403 al vendedor ([`verificacion-http.txt`](../evidencias/semana-9/verificacion-http.txt)).
 7. El tipo de cambio contra el proveedor real, una sola vez, para la captura del panel; en las pruebas siempre está simulado.
+8. La restauración del respaldo de JCL Sport en un PostgreSQL 17.12 local:
+   - 65 tablas idénticas fila por fila, y la 66.ª (`vault.secrets`) vacía en el origen;
+   - las secuencias y los objetos del esquema, completos;
+   - la balanza cuadra.
+
+   Una primera diferencia en 11 tablas resultó ser la zona horaria de la comparación, no del respaldo ([`restauracion-respaldo.txt`](../evidencias/semana-9/restauracion-respaldo.txt)).
 
 **Lo que reviso yo antes de fusionar.**
 
 1. Leer el diff del PR.
 2. Ver el pipeline en verde.
 3. En la vista previa de Vercel:
-   - instalar la aplicación en Chrome de escritorio y en un celular Android, y abrirla en iPhone;
+   - instalar la aplicación en Chrome de escritorio, en un celular Android y en un iPhone (la de iPhone ya está hecha, ver la sección 2);
    - cortar el wifi y ver la pantalla sin conexión;
    - cortar el wifi justo al tocar *Cobrar*, recargar y volver a cobrar: en *Facturas* tiene que haber una sola venta;
    - cortar el wifi al cobrar en efectivo, cambiar a Tarjeta y volver a cobrar: una sola venta, con el aviso de que ya estaba registrada;
@@ -284,11 +342,16 @@ Todo corrió contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09
 - **La idempotencia tiene dos mitades.** El servidor ya no creaba dos ventas con la misma clave desde la fase 3, pero eso no sirve si el navegador olvida la clave. La protección vale lo que dura su parte más frágil, y en una aplicación instalable esa parte es la página que se recarga.
 - **Una deuda «menor» hay que medirla antes de archivarla.** La del método de pago se anotó como un toque de más. Al escribir su prueba resultó que cualquier cambio de método, cliente o crédito duplicaba un cobro que sí había llegado.
 - **Una prueba de concurrencia que depende del tiempo no prueba nada.** Si las dos peticiones no coinciden, pasa igual. Bloquear la fila desde otra conexión hace que choquen siempre, y la mutación que quita el manejo del choque lo confirma: solo esa prueba la detecta.
+- **Un respaldo que nunca se restauró no está probado.** La prueba encontró dos cosas que el comando solo no dice: los 3 errores esperables fuera de Supabase, y que las imágenes no viajan en el respaldo de la base.
+- **Una comparación que falla se entiende antes de corregirla.** Las 11 tablas «distintas» eran la misma hora escrita en otra zona. Ajustar la comparación sin buscar la causa habría escondido un problema real, si lo hubiera habido.
 
 ## Lo que falta y deuda declarada
 
-- **Ver el pipeline del PR en verde y fusionarlo.** El PR (con «Closes #31, Closes #32, Closes #33») y el tag `semana-9` ya están creados.
-- **Las verificaciones a mano** de la lista de arriba: la instalación en celulares, el lector de pantalla y la vista previa en WhatsApp.
+- **La verificación de [`operacion.md`](../operacion.md#4-verificar-una-instancia) después de fusionar**, en JCL Sport y Las Flores. El PR #34 ya pasó el pipeline, se fusionó y cerró #31, #32 y #33.
+- **Las verificaciones a mano** de la lista de arriba: la instalación en Chrome de escritorio y en Android (la de iPhone ya se hizo), el lector de pantalla y la vista previa en WhatsApp.
+- **Respaldar las imágenes del bucket** de Supabase Storage. El respaldo de la base guarda sus datos, no los archivos.
+- **Probar la restauración sobre un proyecto nuevo de Supabase**, que el plan gratuito no permite hoy.
+- **Una base de desarrollo activa.** Mientras siga pausada, lo que exige cobrar o anular solo se prueba en las pruebas locales, porque en producción no se hacen ventas de prueba.
 - **Corregir el método de pago de una venta ya registrada sin anularla.** Si el primer intento llegó y la caja cambió el método antes de reintentar, la venta queda con el primero (y la pantalla lo avisa). Hoy se anula y se vuelve a cobrar.
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
@@ -314,9 +377,11 @@ En [`evidencias/semana-9/`](../evidencias/semana-9/):
 | `verificacion-http.txt` | Lo que muestra cada ruta nueva: manifiesto, `sw.js`, `robots.txt`, `/offline`, favicon, `/salud`, el 404 en HTML y en JSON, los metadatos del acceso, el panel con el tipo de cambio, el CSV (cabeceras y BOM), un año fiscal inválido y el vendedor sin permiso |
 | `ventas-anio-fiscal-2026-ejemplo.csv` | Un CSV exportado de la base de pruebas, con el cliente `=HYPERLINK(…)` neutralizado |
 | `pantalla-sin-conexion.png` y `pantalla-sin-conexion-celular.png` | La pantalla sin conexión, en escritorio y en celular |
+| `pwa-iphone-login.png` y `pwa-iphone-pos.png` | La aplicación de JCL Sport instalada desde Safari en un iPhone, a pantalla completa y sin la barra del navegador: el acceso y el punto de venta |
+| `restauracion-respaldo.txt` | La prueba de restauración: herramientas y firma, comandos (con la clave y el host como marcadores), los 3 errores esperados de `pg_restore`, la comparación tabla por tabla y la limpieza |
 | `pagina-404.png` | La página 404 propia, sin sesión |
 | `estadisticas-exportar-csv.png` | Los filtros de Estadísticas con el selector de año fiscal y «Exportar CSV» |
 | `panel-tipo-cambio.png` | El panel de inicio con el dólar de referencia |
 | `generar-iconos.ps1` | El script que generó los íconos desde el logo, para poder repetirlo |
 
-Todos los datos de la evidencia son inventados (la base de pruebas); ninguno viene de un negocio real.
+Los datos del negocio en la evidencia son inventados (la base de pruebas), salvo las dos capturas del iPhone. En la captura del panel, el dólar de referencia sí es el real del proveedor. Esas son de JCL Sport en producción: muestran el acceso vacío y el catálogo con sus precios, sin datos de clientes, ventas ni usuarios. `restauracion-respaldo.txt` también sale de la base de JCL Sport, pero no trae ninguna fila ni cifra del negocio: solo nombres de tablas, conteos de objetos del esquema y si cada tabla coincidió.

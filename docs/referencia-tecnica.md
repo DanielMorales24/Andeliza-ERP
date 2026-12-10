@@ -483,7 +483,7 @@ Andeliza se despliega **una vez por cliente** con el mismo repositorio (decisió
 
 | Instancia | Dirección | Base | Seed con que se instaló |
 |---|---|---|---|
-| Desarrollo y pruebas | `andeliza-dev.vercel.app` | El Supabase de siempre | `db/seed.sql` (datos de prueba completos) |
+| Desarrollo y pruebas | `andeliza-erp.vercel.app` | El Supabase de siempre | `db/seed.sql` (datos de prueba completos) |
 | Producción de JCL Sport | `andeliza-jcl-sport.vercel.app` | Un Supabase nuevo | `db/seed-produccion.sql` (datos mínimos) |
 
 Lo único que distingue a una instancia de otra está en tres lugares:

@@ -8,7 +8,7 @@ Andeliza se instala **una vez por cliente** (decisión D-07): el mismo código, 
 
 | Base | Para qué | Seed |
 |---|---|---|
-| Desarrollo (`andeliza-dev`) | Programar y probar | `seed.sql`: tienda deportiva de ejemplo con productos, clientes, proveedores, ventas, compras y contabilidad, y cuentas `admin`, `vendedor`, `contador` y `supervisor` |
+| Desarrollo (`andeliza-erp`) | Programar y probar | `seed.sql`: tienda deportiva de ejemplo con productos, clientes, proveedores, ventas, compras y contabilidad, y cuentas `admin`, `vendedor`, `contador` y `supervisor` |
 | Producción de un cliente (`andeliza-jcl-sport`) | El negocio real | `seed-produccion.sql`: el nombre del negocio, el logo genérico, dos administradores con contraseña temporal y nueve categorías. Nada más |
 
 **Nunca se cargan los dos seeds en la misma base.** `seed-produccion.sql` no hace nada si la base ya tiene usuarios, así que no puede pisar una base de desarrollo ni una instancia en uso.

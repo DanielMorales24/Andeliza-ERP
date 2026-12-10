@@ -1,0 +1,108 @@
+Prueba de restauración de un respaldo (semana 9)
+Fecha: 10 de diciembre de 2026, hora de Honduras
+Resultado: EXITOSA
+
+ORIGEN
+  Base de JCL Sport en producción (Supabase, PostgreSQL 17.11), por el Session pooler (puerto 5432).
+  La base de desarrollo está pausada: el plan gratuito de Supabase permite dos proyectos activos.
+  La única conexión a producción fue pg_dump, que trabaja dentro de una transacción de solo lectura.
+
+HERRAMIENTAS
+  PostgreSQL 17.12, binarios portables de EnterpriseDB (postgresql-17.12-1-windows-x64-binaries.zip,
+  SHA-256 a2cd8a774389347b70be7748ac4a37ef43cb6ee539c5fc3e85ae264b15e4a04c).
+  Firma digital válida de EnterpriseDB Corporation en pg_dump, pg_restore, psql, createdb, dropdb,
+  initdb, pg_ctl, postgres y libpq.
+  Servidor local: solo localhost (127.0.0.1 y ::1), con scram-sha-256.
+
+COMANDOS (la clave, el host y la referencia del proyecto van como marcadores)
+  PGPASSWORD=<clave> PGSSLMODE=require PGTZ=UTC   pg_dump --host=<host del Session pooler> --port=5432 --username=postgres.<referencia>           --dbname=postgres --format=custom --file=respaldo-prueba.dump
+
+  createdb -h localhost -U postgres andeliza_restore_test
+
+  pg_restore -h localhost -U postgres --no-owner --no-privileges              --dbname=andeliza_restore_test respaldo-prueba.dump
+
+  PGTZ=UTC se puso solo para comparar las fechas como texto. El pooler no lo respetó (ver el punto 3) y
+  no cambia nada del respaldo.
+
+1. RESPALDO
+  pg_dump: código 0, 21,3 s, 649 202 bytes, sin advertencias.
+  Índice del respaldo: 1073 entradas. Dumped from database version 17.11, by pg_dump version 17.12.
+
+2. RESTAURACIÓN
+  pg_restore: código 1, «errores ignorados durante la recuperación: 3».
+  Los tres son de supabase_vault, una extensión que solo existe en Supabase:
+    ERROR: extension "supabase_vault" is not available     (CREATE EXTENSION)
+    ERROR: extension "supabase_vault" does not exist       (COMMENT ON EXTENSION)
+    ERROR: relation "vault.secrets" does not exist         (COPY de sus datos)
+  vault.secrets estaba vacía en el origen: no se perdió ninguna fila. Andeliza no usa Vault.
+
+3. VERIFICACIÓN
+  Contra el contenido del propio respaldo, en la base local, sin ninguna otra consulta a producción.
+  Para cada tabla con datos en el respaldo se comparan la cantidad de filas y una huella SHA-256 de sus
+  filas ordenadas (formato COPY), en el respaldo y en la base restaurada.
+
+  Tablas de la aplicación (public): 26 de 26 coinciden
+    coincide  public.abonos_clientes
+    coincide  public.auditoria
+    coincide  public.categorias
+    coincide  public.clientes
+    coincide  public.codigos_temporales
+    coincide  public.componentes_producto
+    coincide  public.compras
+    coincide  public.configuracion_fiscal
+    coincide  public.configuracion_negocio
+    coincide  public.detalle_compra
+    coincide  public.detalle_venta
+    coincide  public.gastos
+    coincide  public.ingresos
+    coincide  public.pagos_proveedores
+    coincide  public.partida_lineas
+    coincide  public.partidas
+    coincide  public.permisos
+    coincide  public.plan_cuentas
+    coincide  public.productos
+    coincide  public.proveedores
+    coincide  public.recuperacion_contrasena
+    coincide  public.roles
+    coincide  public.roles_permisos
+    coincide  public.usuarios
+    coincide  public.variantes_producto
+    coincide  public.ventas
+
+  Tablas propias de Supabase: auth 27 de 27, storage 10 de 10 y realtime 2 de 2 coinciden.
+  vault.secrets no se restauró (punto 2).
+  Secuencias: 26 de 26 con el mismo valor (24 de public).
+
+  Objetos de public               respaldo  restaurada
+    Tablas                          26          26
+    Vistas                           2           2
+    Funciones                       59          59
+    Disparadores                     6           6
+    Índices propios                 48          48
+    Llaves primarias y únicas       37          37
+    Llaves foráneas                 38          38
+    Secuencias                      24          24
+    Tablas con RLS activada         26          26
+
+  Balanza contable: cuadra (ninguna partida descuadrada; debe = haber).
+  configuracion_negocio.nombre: JCL Sport.
+  pgcrypto (crypt y gen_salt, de los que depende el inicio de sesión): responde.
+
+  La primera comparación marcó 11 tablas con la misma cantidad de filas pero distinta huella. Causa: el
+  respaldo escribe las fechas con zona horaria en la hora de la base de origen (-06) y la comparación las
+  leía en UTC. Es el mismo instante con otro formato. Con la comparación en America/Tegucigalpa, las 65
+  tablas coinciden. Esa falsa alarma muestra que la comparación detecta cualquier diferencia de texto.
+
+4. LIMPIEZA
+  dropdb andeliza_restore_test; se borraron el respaldo y los datos extraídos para comparar; pg_ctl stop;
+  se borraron los binarios, la carpeta de datos y los logs. Puerto 5432 cerrado, ningún proceso postgres y
+  ningún archivo .dump en la carpeta temporal ni en el repositorio.
+
+LO QUE ESTE RESPALDO NO TRAE
+  Las imágenes de los productos y el logo. storage.objects guarda solo sus datos (nombre, tamaño, fecha);
+  los archivos viven en el bucket de Supabase Storage y se respaldan aparte.
+
+PRIVACIDAD
+  Este archivo no trae ninguna fila ni cifra del negocio: solo nombres de tablas (los de las migraciones del
+  repositorio), conteos de objetos del esquema y si cada tabla coincidió. El respaldo nunca estuvo dentro de
+  la carpeta del repositorio.

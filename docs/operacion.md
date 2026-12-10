@@ -16,7 +16,7 @@ Cada negocio tiene su propia instancia: un proyecto de Vercel y un proyecto de S
 
 | Instancia | Proyecto de Vercel | Para qué |
 |---|---|---|
-| Desarrollo | `andeliza-dev.vercel.app` | Programar y probar. Es la única donde se cobran ventas de prueba |
+| Desarrollo | `andeliza-erp.vercel.app` | Programar y probar. Es la única donde se cobran ventas de prueba |
 | JCL Sport | `andeliza-jcl-sport.vercel.app` | Producción (comprobante interno) |
 | Las Flores | Su propio proyecto | Producción (factura con CAI del SAR) |
 
@@ -81,6 +81,18 @@ curl -s -H "Accept: application/json" $I/no-existe                        # {"er
 
 Desde la semana 9, cada página registra un Service Worker ([`public/sw.js`](../public/sw.js)). Con él la aplicación se puede instalar en la computadora o el celular y, sin internet, muestra una pantalla propia en vez del error del navegador.
 
+**Instalarla.** El navegador depende del sistema del teléfono:
+
+| Equipo | Navegador | Cómo |
+|---|---|---|
+| **Android** | **Chrome**, de preferencia, o el navegador del fabricante, como Samsung Internet | El aviso de instalar o el menú del navegador → *Instalar aplicación* |
+| **iPhone y iPad (iOS)** | **Safari, obligatorio** | *Compartir → Agregar a inicio* |
+| Computadora | Chrome o Edge | El ícono de instalar de la barra de direcciones |
+
+- **En iOS no se usa Chrome ni otro navegador para instalar.** Es Safari el que deja la aplicación a pantalla completa, y es con el que está probada. Desde otro navegador la opción puede no aparecer, o la aplicación abre como una página más.
+- **Probada en un iPhone real** el 10 de diciembre de 2026, con JCL Sport, instalada desde Safari. Abre a pantalla completa, sin la barra de Safari, y el acceso y el punto de venta se ven completos ([acceso](evidencias/semana-9/pwa-iphone-login.png), [punto de venta](evidencias/semana-9/pwa-iphone-pos.png)).
+- **En iPhone, la aplicación instalada no comparte la sesión ni el almacenamiento con Safari.** La primera vez pide iniciar sesión. Un carrito guardado en Safari, con su clave de cobro, no aparece en la aplicación, ni al revés. Un cobro cortado se reintenta donde se empezó.
+
 **Qué guarda en el dispositivo:** solo lo público.
 
 - Estilos, JavaScript, íconos e imágenes de `public/`.
@@ -99,7 +111,7 @@ Desde la semana 9, cada página registra un Service Worker ([`public/sw.js`](../
 2. Si sigue: Chrome → candado de la barra de direcciones → *Configuración del sitio* → *Borrar datos*. No borra nada del negocio, porque todo vive en el servidor. Solo cierra la sesión en ese navegador.
 3. Para mirar qué hay guardado: herramientas de desarrollo → *Application* → *Service Workers* y *Cache Storage*.
 
-**Desinstalar la aplicación:** como cualquier aplicación del equipo, o en Chrome desde el menú de la aplicación instalada → *Desinstalar*.
+**Desinstalar la aplicación:** como cualquier aplicación del equipo, o en Chrome desde el menú de la aplicación instalada → *Desinstalar*. En iPhone, se mantiene presionado su ícono en la pantalla de inicio y se elimina.
 
 **Apagar el Service Worker en una emergencia.** Si una versión del Service Worker diera problemas en todos los equipos, se publica en su lugar este `public/sw.js`, que borra sus cachés y se da de baja solo. Además, se quita el registro de `views/partials/head.ejs`.
 
@@ -155,14 +167,67 @@ El panel de inicio muestra el dólar de referencia en la moneda del negocio (lem
 
 ## 8. Respaldos
 
-- **Supabase.** En *Database → Backups* de cada proyecto se ve qué copias automáticas guarda su plan.
-- **Antes de cada migración o de correr `seguridad.sql`**, una copia manual de esa base. `pg_dump` necesita la cadena de conexión directa o la del *Session pooler*; con la del *Transaction pooler* (puerto 6543) no funciona.
+**Lo que guarda Supabase.** En *Database → Backups* de cada proyecto se ve qué copias automáticas guarda su plan. El plan gratuito no tiene *Point in Time Recovery* ni *Restore to a new project*. Por eso, la copia que se puede restaurar por cuenta propia es la lógica, con `pg_dump`.
 
-  ```bash
-  pg_dump "<cadena de conexión directa>" --format=custom --file=respaldo-<instancia>-<fecha>.dump
-  ```
+**Cuándo.** Antes de cada migración o de correr `seguridad.sql`, una copia de esa base. Y una prueba de restauración cada trimestre (sección 11).
 
-- **Las copias se guardan fuera del repositorio** y fuera de equipos compartidos: tienen los datos reales del negocio.
+**Con qué.** PostgreSQL de la **misma versión mayor que Supabase o una más nueva**. Hoy Supabase corre la 17. Sirven los binarios portables de EnterpriseDB, sin instalar nada, como en las pruebas ([`pruebas.md`](pruebas.md#6-cómo-correrlas-en-local)).
+
+**Respaldar y restaurar.** Son los comandos de la prueba del 10 de diciembre de 2026:
+
+```bash
+# 1. Respaldo. pg_dump solo lee: trabaja dentro de una transacción de solo lectura.
+#    Session pooler: el mismo host de DATABASE_URL, con el puerto 5432.
+#    Con el Transaction pooler (6543) no funciona.
+PGPASSWORD='<clave de la base en Supabase>' PGSSLMODE=require \
+pg_dump --host=<host del Session pooler> --port=5432 --username=postgres.<referencia del proyecto> \
+        --dbname=postgres --format=custom --file=respaldo-prueba.dump
+
+# 2. Una base vacía en el PostgreSQL local, que solo escucha en localhost
+createdb -h localhost -U postgres andeliza_restore_test
+
+# 3. Restaurar. --no-owner y --no-privileges: los roles de Supabase no existen fuera de Supabase.
+pg_restore -h localhost -U postgres --no-owner --no-privileges \
+           --dbname=andeliza_restore_test respaldo-prueba.dump
+```
+
+**Lo que se espera de `pg_restore`.** Termina con «errores ignorados durante la recuperación: 3». Los tres son de `supabase_vault`, una extensión que solo existe en Supabase:
+
+- crear la extensión;
+- su comentario;
+- los datos de `vault.secrets`.
+
+Andeliza no usa Vault, y en JCL Sport esa tabla está vacía. **Cualquier otro error sí se revisa.**
+
+**Comprobarlo.** En la base restaurada:
+
+```sql
+SELECT count(*) FROM pg_tables WHERE schemaname = 'public';   -- 26
+SELECT nombre FROM configuracion_negocio;                     -- el negocio que se respaldó
+SELECT count(*) FROM (SELECT partida_id FROM partida_lineas
+  GROUP BY partida_id HAVING SUM(debe) <> SUM(haber)) x;      -- 0: la balanza cuadra
+```
+
+En la prueba, cada tabla se comparó, fila por fila, con el contenido del propio respaldo y no con la base en vivo. Producción sigue vendiendo mientras tanto, así que un conteo posterior podría no coincidir sin que la restauración tenga nada mal.
+
+**Prueba del 10 de diciembre de 2026: exitosa.**
+
+- **Origen:** JCL Sport en producción (Supabase, PostgreSQL 17.11). La base de desarrollo está pausada: el plan gratuito permite dos proyectos activos, y los ocupan los dos clientes. `pg_dump` fue la única conexión a producción.
+- **Destino:** PostgreSQL 17.12 portable en `localhost`, con la firma de los ejecutables verificada.
+- **Resultado:**
+  - las 26 tablas de la aplicación quedaron idénticas fila por fila, con la misma cantidad de filas y la misma huella SHA-256 de su contenido, igual que las de `auth`, `storage` y `realtime`;
+  - las secuencias quedaron con su valor;
+  - están las 59 funciones, los 6 disparadores, los 48 índices, las 75 llaves y RLS en las 26 tablas;
+  - la balanza cuadra.
+- **Tiempo y peso:** el respaldo pesó 0,6 MB y tardó 21 segundos.
+- **Al terminar** se borraron el respaldo, la base local y el servidor portable.
+- **Detalle:** [`restauracion-respaldo.txt`](evidencias/semana-9/restauracion-respaldo.txt).
+
+**El respaldo no trae las imágenes.** `storage.objects` guarda solo los datos de cada archivo (nombre, tamaño, fecha). Las fotos de los productos y el logo viven en el bucket de Supabase Storage y se respaldan aparte, descargándolos.
+
+**Restaurar sobre un proyecto nuevo de Supabase no se probó**, porque el plan gratuito no deja crear otro. En un proyecto nuevo, los esquemas propios de Supabase (`auth`, `storage`…) ya existen. Por eso se restauraría solo `public` (`pg_restore --schema=public …`) y después se correría `db/seguridad.sql`, porque `--no-privileges` no copia los permisos.
+
+**Las copias se guardan fuera del repositorio** y fuera de equipos compartidos, porque tienen los datos reales del negocio. Se borran cuando ya no hacen falta.
 
 ## 9. Registros del servidor
 
@@ -204,4 +269,5 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | Mes | El *Security Advisor* de cada proyecto de Supabase: no debe aparecer «RLS Disabled in Public» |
 | Mes | `npm audit --omit=dev` (el pipeline ya lo exige en cada push) |
 | Antes de una migración | Copia de seguridad de cada base (sección 8) |
+| Trimestre | Una prueba de restauración (sección 8). Un respaldo que nunca se restauró no está probado |
 | Si se sospecha una filtración | Cambiar `SESSION_SECRET` y la `SUPABASE_KEY` del proyecto afectado |

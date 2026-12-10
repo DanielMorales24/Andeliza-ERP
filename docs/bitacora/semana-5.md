@@ -34,7 +34,7 @@
 
 Las cinco están desarrolladas en `docs/plan.md` con sus alternativas y consecuencias.
 
-- **D-07: una instancia por cliente, con el mismo código.** Dos despliegues de Vercel y dos bases de Supabase: `andeliza-dev` para desarrollo y pruebas y `andeliza-jcl-sport` para la producción de JCL Sport. Lo que diferencia a una instancia son sus variables de entorno, su fila de `configuracion_negocio` y su seed. Sigue siendo *single-tenant*: son instancias independientes, no una base compartida.
+- **D-07: una instancia por cliente, con el mismo código.** Dos despliegues de Vercel y dos bases de Supabase: `andeliza-erp` para desarrollo y pruebas y `andeliza-jcl-sport` para la producción de JCL Sport. Lo que diferencia a una instancia son sus variables de entorno, su fila de `configuracion_negocio` y su seed. Sigue siendo *single-tenant*: son instancias independientes, no una base compartida.
 - **D-08: `client.config.js` pasa a ser el catálogo maestro.** El archivo dice qué existe (unidades, variantes, monedas, paletas…) y la base dice qué eligió cada negocio. Se cambia desde *Configuración* sin `git push`.
 - **D-09: un asistente de configuración inicial obligatorio.** Seis pasos, tres esenciales. Se detecta con dos marcas: una en el negocio (ya se configuró) y otra en el usuario (a quién le toca). Cerrarlo lo valida la base.
 - **D-10: contraseñas con retroalimentación en vivo**, con exactamente las reglas que valida el servidor, en las cuatro pantallas donde se elige una.
