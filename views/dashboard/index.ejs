@@ -83,7 +83,7 @@
 <!-- 2. Insights del día -->
 <section class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-<%= Math.min(tarjetas.length, 4) %>" aria-label="Resumen del día" id="insights">
   <% tarjetas.forEach(function (t) { const c = tonos[t.tono] || tonos.gris; %>
-    <<%- t.enlace ? 'a href="' + t.enlace + '"' : 'article' %> class="<%= tarjetaBase %> flex items-start gap-3 p-4 <%= t.enlace ? 'transition hover:-translate-y-0.5 hover:shadow-md' : '' %>" data-insight="<%= t.id %>">
+    <<%- t.enlace ? 'a href="' + t.enlace + '"' : 'article' %> class="<%= tarjetaBase %> flex min-w-0 items-start gap-3 p-4 <%= t.enlace ? 'transition hover:-translate-y-0.5 hover:shadow-md' : '' %>" data-insight="<%= t.id %>">
       <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full <%= c.circulo %>"><%- icono(t.icono, 'h-5 w-5') %></span>
       <div class="min-w-0">
         <p class="text-sm text-gray-600"><%= t.etiqueta %></p>
@@ -112,7 +112,7 @@
 <% if (accesos.length) { %>
   <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-<%= Math.min(accesos.length, 4) %>" aria-label="Accesos rápidos" id="accesos">
     <% accesos.forEach(function (a) { %>
-      <a href="<%= a.href %>" class="<%= tarjetaBase %> group flex items-center gap-4 p-4 transition duration-150 hover:-translate-y-0.5 hover:border-primario/40 hover:shadow-md">
+      <a href="<%= a.href %>" class="<%= tarjetaBase %> group flex min-w-0 items-center gap-4 p-4 transition duration-150 hover:-translate-y-0.5 hover:border-primario/40 hover:shadow-md">
         <span class="flex h-11 w-11 flex-none items-center justify-center rounded-lg bg-primario text-white"><%- icono(a.icono, 'h-6 w-6') %></span>
         <span class="min-w-0">
           <span class="block font-semibold"><%= a.titulo %></span>
@@ -123,10 +123,14 @@
   </section>
 <% } %>
 
+<%# min-w-0 en cada hijo de las grillas del panel: en el celular la grilla tiene una sola columna sin ancho fijo, y sin él
+    el contenido más ancho (la tabla de últimas ventas, de 560 px como mínimo, o un texto largo de una sola línea) ensancha
+    esa columna y toda la página se desliza de lado. Con él, la columna mide lo que mide la pantalla y la tabla se desliza
+    dentro de su recuadro. %>
 <div class="mt-6 grid gap-6 <%= d.ultimasVentas ? 'lg:grid-cols-3' : '' %>">
 
   <!-- 5. Top 5 productos del mes -->
-  <section class="<%= tarjetaBase %> p-4 sm:p-5" aria-labelledby="t-top" id="top-productos">
+  <section class="<%= tarjetaBase %> min-w-0 p-4 sm:p-5" aria-labelledby="t-top" id="top-productos">
     <h2 id="t-top" class="font-titulo text-xl font-semibold">Los 5 productos del mes</h2>
     <% if (!d.topProductos.length) { %>
       <p class="mt-3 text-sm text-gray-500">Todavía no hay ventas este mes.</p>
@@ -150,7 +154,7 @@
 
   <!-- 6. Últimas 5 ventas: solo con facturas.ver (todas) o facturas.ver_propias (las propias) -->
   <% if (d.ultimasVentas) { %>
-    <section class="<%= tarjetaBase %> p-4 sm:p-5 lg:col-span-2" aria-labelledby="t-ultimas" id="ultimas-ventas">
+    <section class="<%= tarjetaBase %> min-w-0 p-4 sm:p-5 lg:col-span-2" aria-labelledby="t-ultimas" id="ultimas-ventas">
       <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="t-ultimas" class="font-titulo text-xl font-semibold">Últimas ventas<% if (d.soloPropias) { %> <span class="text-sm font-normal text-gray-500">(solo las tuyas)</span><% } %></h2>
         <a href="/facturas" class="text-sm font-medium text-primario hover:underline">Ver todas</a>
