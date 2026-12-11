@@ -9,6 +9,9 @@ const Negocio = require('../models/negocio');
 const Clientes = require('../models/clientes');
 const { normalizar: normalizarCliente } = require('./clientes');
 const Documentos = require('./documentos');
+const Telegram = require('../services/telegramService');
+const Avisos = require('../services/avisosService');
+const { enSegundoPlano } = require('../utils/segundoPlano');
 
 async function index(req, res, next) {
   try {
@@ -27,6 +30,7 @@ async function index(req, res, next) {
       unidadesDecimales: unidadesDecimales(),
       usuarioId: req.user.id,
       hoy: hoyISO(),
+      telegram: Telegram.configurado(),   // la casilla «Notificar por Telegram» solo aparece si la instancia tiene bot
       permisos: {
         facturas: req.user.tieneAlguno([['facturas', 'ver'], ['facturas', 'ver_propias']]) && config.funcionalidades.facturas === true,
         crearCliente: req.user.tiene('clientes', 'crear'),
@@ -129,10 +133,22 @@ async function cobrar(req, res, next) {
       throw new V.ErrorValidacion('La fecha de vencimiento debe ser de hoy en adelante.');
     }
 
+    // «Notificar por Telegram» (Semana 9, ADR-004): no cambia la venta, solo si se avisa al cliente
+    const notificar = V.booleano(b.notificar_telegram);
+
     const r = await Ventas.crear({
       clienteId, usuarioId: req.user.id, items, pendiente, clave, fechaVencimiento, metodoPago,
     });
-    res.status(r.repetida ? 200 : 201).json({ ok: true, repetida: r.repetida, venta: resumenVenta(r.venta) });
+
+    // Solo una venta NUEVA avisa: el reintento de un cobro que ya había llegado (repetida) no avisa otra vez.
+    // Se decide antes de responder (una consulta rápida) y el mensaje sale después, sin hacer esperar a la caja.
+    let telegram = null;
+    if (notificar && !r.repetida) {
+      const aviso = await Avisos.prepararAvisoDeVenta(r.venta, res.locals.negocioActual.nombre);
+      telegram = aviso.estado;
+      if (aviso.enviar) enSegundoPlano(aviso.enviar);
+    }
+    res.status(r.repetida ? 200 : 201).json({ ok: true, repetida: r.repetida, venta: resumenVenta(r.venta), telegram });
   } catch (err) {
     next(err);
   }

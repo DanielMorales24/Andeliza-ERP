@@ -2,7 +2,7 @@
   // Política de privacidad (Semana 8). Pública: se ve con sesión o sin ella.
   // El responsable es el negocio de esta instancia; sus datos de contacto salen de Configuración → Negocio.
   const n = negocioActual;
-  const ACTUALIZADA = '30 de noviembre de 2026';
+  const ACTUALIZADA = '11 de diciembre de 2026';
   const contacto = [
     n.correo ? { etiqueta: 'Correo', valor: n.correo, enlace: 'mailto:' + n.correo } : null,
     n.telefono ? { etiqueta: 'Teléfono', valor: n.telefono } : null,
@@ -88,6 +88,18 @@
           El panel de inicio muestra un tipo de cambio de referencia del dólar, que el servidor consulta una vez cada
           varias horas a ExchangeRate-API. Esa consulta no lleva ningún dato del negocio ni de las personas.
         </p>
+        <%# Avisos por Telegram (Semana 9, ADR-004): solo en la instancia que tiene el bot configurado %>
+        <% if (typeof telegram !== 'undefined' && telegram) { %>
+          <p class="mt-3" id="privacidad-telegram">
+            Avisos por Telegram: el cliente que quiere recibirlos se suscribe con el asistente del negocio en Telegram y
+            comparte su número de celular. El sistema guarda ese número junto con el identificador de su chat, solo para
+            reconocerlo como cliente. Cuando la caja lo marca al cobrar, el sistema le envía el aviso de su compra (el
+            nombre del negocio, el número del comprobante, la fecha y el total), y ese mensaje pasa por los servidores de
+            Telegram. La persona deja de recibirlos cuando quiera escribiendo /stop en el chat. El código QR de la página de
+            suscripción lo dibuja el servicio público api.qrserver.com a partir del enlace del asistente; ese servicio no
+            recibe ningún dato registrado en el sistema.
+          </p>
+        <% } %>
       </section>
 
       <section class="mt-9" aria-labelledby="p-seguridad">

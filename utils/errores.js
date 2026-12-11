@@ -74,4 +74,15 @@ function manejarErrores(enProduccion) {
   };
 }
 
-module.exports = { pideJSON, noEncontrada, traducirErrorDB, manejarErrores };
+// Una línea para los logs: el mensaje del error o, si viene vacío, su código. Con la base caída, pg lanza un
+// AggregateError sin mensaje (un intento por IPv4 y otro por IPv6): sin esto, el log mostraría la traza completa.
+function motivo(err) {
+  if (!err) return 'error desconocido';
+  if (err.message) return err.message;
+  if (err.code) return err.code;
+  const primero = Array.isArray(err.errors) && err.errors[0];
+  if (primero) return primero.code || primero.message || String(primero);
+  return String(err);
+}
+
+module.exports = { pideJSON, noEncontrada, traducirErrorDB, manejarErrores, motivo };

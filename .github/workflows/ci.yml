@@ -78,7 +78,7 @@ jobs:
       - name: Comprobar que la base es local y de pruebas
         run: node -e "console.log('Base de pruebas:', require('./tests/soporte/guardas').validarBaseDePruebas(process.env.DATABASE_URL))"
 
-      - name: Aplicar las migraciones 01 → 09, functions.sql y seguridad.sql
+      - name: Aplicar las migraciones (01 → 10), functions.sql y seguridad.sql
         env:
           PGOPTIONS: -c client_min_messages=warning   # sin los avisos de "ya existe, se omite"
         run: |

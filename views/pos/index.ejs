@@ -289,6 +289,18 @@
             </div>
           </div>
 
+          <%# Avisos por Telegram (Semana 9, ADR-004): solo si esta instancia tiene bot. Desmarcada en cada venta nueva. %>
+          <% if (datos.telegram) { %>
+            <label for="pos-telegram" class="mt-3 flex min-h-[2.75rem] cursor-pointer items-center gap-3 rounded-md border border-borde px-3 py-2" :class="cliente ? '' : 'cursor-not-allowed opacity-60'">
+              <input id="pos-telegram" type="checkbox" class="interruptor" x-model="notificar" :disabled="!cliente" @change="cambioDatos()">
+              <span class="text-sm">
+                <span class="font-medium">Notificar por Telegram</span>
+                <span class="block text-xs text-gray-500" x-text="cliente ? 'Le envía al cliente el aviso de la compra, si se suscribió.' : 'Elige un cliente para poder avisarle.'"></span>
+              </span>
+            </label>
+            <p class="mt-1 text-xs text-gray-500">El cliente se suscribe con el QR de <a href="/suscripcion" target="_blank" rel="noopener" class="text-primario underline underline-offset-2">la página de avisos</a>.</p>
+          <% } %>
+
           <div x-show="errorCobro" x-cloak role="alert" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errorCobro"></div>
 
           <button type="button" class="btn btn-primario mt-3 h-14 w-full text-base" :disabled="carrito.length === 0 || cobrando" @click="cobrar()">
@@ -326,6 +338,8 @@
         <p class="mt-4 font-titulo text-4xl font-semibold tabular-nums" x-text="dinero(exito.total)"></p>
         <p class="mt-1 text-sm text-gray-600">Cliente: <span class="font-medium text-tinta" x-text="exito.cliente"></span></p>
         <p class="mt-0.5 text-sm text-gray-600" x-show="exito.metodo_nombre" data-exito-metodo>Pagó con <span class="font-medium text-tinta" x-text="exito.metodo_nombre"></span></p>
+        <%# Qué pasó con el aviso por Telegram, si la caja lo pidió (controllers/pos.js → services/avisosService.js) %>
+        <p class="mx-auto mt-2 max-w-sm text-sm" x-show="exito.telegram" :class="exito.telegram === 'en_camino' ? 'text-emerald-700' : 'text-gray-600'" x-text="textoTelegram(exito.telegram)" data-exito-telegram></p>
 
         <ul class="mx-auto mt-4 w-full max-w-sm divide-y divide-borde rounded-md border border-borde text-left text-sm">
           <template x-for="it in exito.items" :key="it.nombre + it.detalle">

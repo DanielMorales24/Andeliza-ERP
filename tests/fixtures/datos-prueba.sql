@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Datos de prueba de Andeliza ERP
--- Se cargan en la base andeliza_test DESPUÉS de las migraciones 01 a 09 y de functions.sql
+-- Se cargan en la base andeliza_test DESPUÉS de las migraciones 01 a 10 y de functions.sql
 -- (tests/soporte/base.js lo hace solo). Son inventados: no vienen de ningún cliente.
 --
 --   Usuarios (todos con la contraseña Pruebas.2026): admin, supervisor, vendedor, contador

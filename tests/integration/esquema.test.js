@@ -6,7 +6,7 @@ const { leerEsquema } = require('../../db/exportar-esquema');
 let esquema;
 
 beforeAll(async () => {
-  await B.prepararBase();   // migraciones 01 → 09, functions.sql y los datos de prueba
+  await B.prepararBase();   // migraciones 01 → 10, functions.sql y los datos de prueba
   const cliente = new Client({ connectionString: process.env.DATABASE_URL });
   await cliente.connect();
   try {

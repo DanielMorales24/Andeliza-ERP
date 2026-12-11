@@ -47,6 +47,7 @@ document.addEventListener('alpine:init', function () {
       carrito: [],
       cliente: null,
       pendiente: false,
+      notificar: false,    // «Notificar por Telegram» (Semana 9, ADR-004): desmarcada en cada venta nueva
       metodo: '',          // método de pago de la venta de contado
       fechaVenc: '',
       clave: null,
@@ -403,6 +404,7 @@ document.addEventListener('alpine:init', function () {
         this.carrito = [];
         this.cliente = null;
         this.pendiente = false;
+        this.notificar = false;
         this.fechaVenc = '';
         this.cambioCarrito();
       },
@@ -439,7 +441,7 @@ document.addEventListener('alpine:init', function () {
         this.idxCliente = -1;
         this.cambioDatos();
       },
-      quitarCliente() { this.cliente = null; this.cambioDatos(); },
+      quitarCliente() { this.cliente = null; this.notificar = false; this.cambioDatos(); },
 
       abrirNuevoCliente() {
         if ((this.d.permisos || {}).crearCliente === false) return;   // el servidor también lo rechaza
@@ -483,6 +485,16 @@ document.addEventListener('alpine:init', function () {
         this.cambioDatos();
       },
 
+      // Lo que pasó con el aviso por Telegram que pidió la caja (controllers/pos.js → services/avisosService.js)
+      textoTelegram(estado) {
+        return ({
+          en_camino: 'El aviso por Telegram va en camino al cliente.',
+          sin_telefono: 'No se envió el aviso: el cliente no tiene un celular válido en su ficha.',
+          sin_suscripcion: 'No se envió el aviso: el cliente no se ha suscrito a los avisos por Telegram.',
+          no_disponible: 'No se pudo enviar el aviso por Telegram en este momento.',
+        })[estado] || '';
+      },
+
       // El primer método activo (normalmente efectivo) es el que viene marcado en cada venta nueva
       metodoInicial() { return (this.d.metodosPago && this.d.metodosPago[0]) ? this.d.metodosPago[0][0] : 'efectivo'; },
 
@@ -504,13 +516,17 @@ document.addEventListener('alpine:init', function () {
         try {
           const r = await api('/pos/cobrar', {
             method: 'POST',
-            body: Object.assign(this.datosVenta(), { pendiente: this.pendiente, clave: this.clave, metodo_pago: this.pendiente ? null : this.metodo }),
+            body: Object.assign(this.datosVenta(), {
+              pendiente: this.pendiente, clave: this.clave, metodo_pago: this.pendiente ? null : this.metodo,
+              notificar_telegram: this.notificar && !!this.cliente,
+            }),
           });
           // repetida: el servidor ya tenía esta clave, así que devolvió la venta del primer intento sin tocarla
-          this.exito = Object.assign({}, r.venta, { repetida: r.repetida === true });
+          this.exito = Object.assign({}, r.venta, { repetida: r.repetida === true, telegram: r.telegram || null });
           this.carrito = [];
           this.cliente = null;
           this.pendiente = false;
+          this.notificar = false;
           this.metodo = this.metodoInicial();
           this.fechaVenc = '';
           this.clave = null;
@@ -606,6 +622,7 @@ document.addEventListener('alpine:init', function () {
             clave: this.clave,
             cliente_id: this.cliente ? this.cliente.id : null,
             pendiente: this.pendiente,
+            notificar: this.notificar,
             metodo: this.metodo,
             fecha_venc: this.fechaVenc,
             lineas: this.carrito.map((l) => ({ producto_id: l.producto_id, variante_id: l.variante_id, cantidad: l.cantidad })),
@@ -631,6 +648,7 @@ document.addEventListener('alpine:init', function () {
           });
           this.cliente = g.cliente_id ? this.clientes.find((c) => c.id === g.cliente_id) || null : null;
           this.pendiente = !!g.pendiente;
+          this.notificar = !!g.notificar && !!this.cliente && this.d.telegram === true;
           if (g.metodo && this.d.metodosPago.some((m) => m[0] === g.metodo)) this.metodo = g.metodo;
           this.fechaVenc = typeof g.fecha_venc === 'string' && g.fecha_venc >= this.d.hoy ? g.fecha_venc : '';
           // Mismo formato que exige el servidor (controllers/pos.js); una clave dañada se descarta

@@ -1,4 +1,4 @@
-// npm run test:db — reconstruye la base de pruebas (migraciones 01 a 09, functions.sql y datos de prueba)
+// npm run test:db — reconstruye la base de pruebas (migraciones 01 a 10, functions.sql y datos de prueba)
 // sin correr ninguna prueba. Sirve para revisar a mano en psql o en DBeaver lo que ven las pruebas.
 require('./entorno');
 const path = require('path');

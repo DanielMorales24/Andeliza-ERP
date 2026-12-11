@@ -127,6 +127,10 @@ app.get('/salud', async (req, res) => {
   }
 });
 
+// Monitoreo proactivo (Semana 9): GET /api/cron/salud, con CRON_SECRET. Antes del middleware del negocio:
+// con la base caída no se consulta nada más y la alerta sale por Telegram (controllers/monitoreo.js).
+app.use('/api/cron', require('./routes/monitoreo'));
+
 // El negocio de esta instancia (nombre, logo, colores, catálogo activo) disponible en todas las vistas, con sesión o sin ella
 app.use(require('./middlewares/negocio'));
 
@@ -134,12 +138,19 @@ app.use(require('./middlewares/negocio'));
 app.get('/privacidad', (req, res) => {
   res.render('privacidad', {
     layout: 'layouts/auth', titulo: 'Política de Privacidad', conSesion: Boolean(req.session && req.session.usuarioId),
+    telegram: require('./services/telegramService').configurado(),   // el párrafo de los avisos por Telegram
     descripcion: `Política de privacidad de ${res.locals.negocioActual.nombre}: qué datos registra el sistema, para qué se usan y cómo se protegen.`,
   });
 });
 
 // Pantalla sin conexión (Semana 9): pública. El Service Worker la guarda al instalarse y la muestra cuando no hay red.
 app.get('/offline', pwa.offline);
+
+// Avisos por Telegram (Semana 9, ADR-004): la página pública con el QR y el webhook del bot. Sin las
+// variables TELEGRAM_* las dos responden 404 (controllers/telegram.js).
+const telegram = require('./controllers/telegram');
+app.get('/suscripcion', telegram.suscripcion);
+app.use('/api/telegram', require('./routes/telegram'));
 
 app.use('/', require('./routes/auth'));
 app.use('/onboarding', require('./routes/onboarding'));         // asistente de configuración inicial (Fase 6.5)

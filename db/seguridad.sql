@@ -20,7 +20,7 @@
 --      Las funciones de extensiones (pgcrypto) no se tocan.
 --
 -- Cuándo se ejecuta
---   En cada base, DESPUÉS de functions.sql (instalación nueva: migraciones 01 a 09, functions.sql, este
+--   En cada base, DESPUÉS de functions.sql (instalación nueva: migraciones 01 a 10, functions.sql, este
 --   archivo y el seed). Hay que repetirlo cada vez que se vuelva a correr functions.sql, porque una función
 --   nueva nace con los permisos por defecto. Se puede repetir sin problema y trae BEGIN y COMMIT.
 --   Se ejecuta con el MISMO usuario de DATABASE_URL (en el SQL Editor de Supabase, postgres). Si quien lo
