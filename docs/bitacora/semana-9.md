@@ -13,6 +13,7 @@
 - Pruebas propias del servidor para esa protección, también con dos cobros a la vez.
 - El manual de operación, [`docs/operacion.md`](../operacion.md).
 - La aplicación instalada y probada en un iPhone real.
+- El panel de inicio ya no se desliza de lado en el celular.
 - Una prueba de restauración de un respaldo: `pg_dump` de JCL Sport y `pg_restore` en un PostgreSQL local, verificada fila por fila.
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
@@ -246,10 +247,28 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **La base de desarrollo está pausada.** El plan gratuito de Supabase permite dos proyectos activos, y los ocupan JCL Sport y Las Flores. Mientras tanto, `andeliza-erp.vercel.app/salud` responde «sin conexión». La prueba de restauración se hizo con un respaldo de JCL Sport (sección 9).
 - **`pg_restore` terminó con 3 errores.** Los tres eran de `supabase_vault`, que solo existe en Supabase, y su tabla estaba vacía. Quedaron documentados en `operacion.md` como esperados, para que quien restaure sepa que los demás errores sí importan.
 - **La primera comparación marcó 11 tablas distintas**, con la misma cantidad de filas. Antes de tocar nada se buscó la causa: el respaldo escribe las fechas en la hora de la base de origen (-06) y la comparación las leía en UTC. Era el mismo instante. Con la comparación en la misma zona horaria, coincidieron todas.
+- **El panel de inicio se deslizaba de lado en el celular.** Apareció en la versión móvil, después del cierre de la documentación. Se resolvió en el commit `fix: corregir desbordamiento horizontal en el dashboard movil`.
+  - **Contexto:** En el celular, toda la pantalla del panel se deslizaba hacia la derecha. La causa estaba en las grillas del panel, no en la tabla, que ya se deslizaba dentro de su recuadro:
+    - en el celular, la grilla de «Los 5 productos del mes» y «Últimas ventas» no define columnas, así que su única columna tomaba el ancho del contenido más ancho;
+    - ese contenido era la tabla de últimas ventas, que mide 560 px como mínimo. Las dos secciones quedaban de 732 px en una pantalla de 360;
+    - los accesos rápidos se salían 12 px por la misma razón, con un subtítulo largo de una sola línea;
+    - a 768 px (tableta) no se notaba, pero las dos secciones invadían 20 px del margen de la página.
+  - **Decisión del Autor:** Se decide corregir la grilla con `min-w-0`, para que la tabla no empuje el ancho de la pantalla y se deslice solo dentro de su recuadro, sin cambiar la vista de escritorio.
+  - **Instrucción a la IA:** Investigar la causa raíz del desbordamiento en `views/dashboard/index.ejs` y aplicar las clases de Tailwind necesarias sin romper la vista de escritorio.
+  - **Resultado:**
+    - **`min-w-0` en los hijos de las tres grillas del panel.** En las tarjetas del resumen es por prevención: no se desbordaban ni con una cifra como L 12,345,678.90.
+    - **Medido en Chromium, antes y después**, con las vistas reales del panel y datos inventados, sin base de datos:
+      - a 360 y 390 px, la página mide lo mismo que la pantalla, y la tabla se desliza dentro de su recuadro;
+      - a 1024 y 1280 px, los 200 elementos del panel quedan en la misma posición y tamaño que antes;
+      - a 768 px, las dos secciones quedan alineadas con el resto de las tarjetas.
+    - **La comparación detectó un error de la primera edición:** dos clases quedaron pegadas (`p-4transition`) y los accesos rápidos se quedaron sin relleno. Se corrigió antes del commit.
+    - **Probado por mí en un iPhone real:** la pantalla ya no se desliza de lado, y la tabla de «Últimas ventas» se desliza dentro de su recuadro.
+    - **El pipeline, en verde** en Node 20 y Node 24: 332 pruebas de Jest y 10 de extremo a extremo.
+    - **Sin cambios en el servidor ni en la base.**
 
 ## Uso de inteligencia artificial
 
-**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Después lo movió al último commit de `main`, que trae la documentación final.
+**Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Después lo movió al último commit de `main`, que trae la documentación final y el arreglo del panel en el celular. Ese arreglo lo subió directo a `main`, con mi autorización, cuando el pipeline de la rama salió en verde. Para verlo consultó el pipeline con el GitHub CLI.
 
 **Acceso a las bases.** Para la prueba de restauración, a pedido mío, ejecutó un solo `pg_dump` contra la base de JCL Sport, de solo lectura, con las credenciales que yo puse en mi `.env`.
 
@@ -315,6 +334,7 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
    - la balanza cuadra.
 
    Una primera diferencia en 11 tablas resultó ser la zona horaria de la comparación, no del respaldo ([`restauracion-respaldo.txt`](../evidencias/semana-9/restauracion-respaldo.txt)).
+9. El panel de inicio en Chromium a 360, 390, 768, 1024 y 1280 px, antes y después del arreglo del desbordamiento (en «Problemas encontrados»).
 
 **Lo que reviso yo antes de fusionar.**
 
@@ -356,6 +376,7 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
+- **Una E2E del panel en el celular** que compruebe que la página no se desliza de lado. La medición del arreglo se hizo con un script aparte, y los datos de prueba no traen ventas para dibujar la tabla.
 - **Exportar por partes** si algún negocio llegara a pasar de 4 MB en un solo año.
 - **La tasa oficial del Banco Central**, si un negocio la necesita para su contabilidad.
 - **Sigue la deuda anterior:**
