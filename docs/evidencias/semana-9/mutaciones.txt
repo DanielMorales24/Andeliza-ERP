@@ -180,3 +180,79 @@ Mutaciones de las dos deudas: 13 de 13 detectadas (8 en el navegador y 5 en el s
 Antes del arreglo, las 2 E2E nuevas fallaban contra el código anterior (spec:208 y spec:246: cambiar el método o el cliente borraba la clave guardada).
 Demostración con el código anterior: cobro en efectivo cortado, cambio a Tarjeta y reintento = 2 ventas (efectivo y tarjeta) y 2 camisetas descontadas.
 Con el código nuevo, el mismo escenario: la misma clave, 1 venta (en efectivo) y 1 camiseta descontada.
+
+# Mutaciones de los avisos por Telegram y el monitoreo (2026-12-11): el mismo método, con un script que rompe cada
+# protección, corre el archivo de pruebas que debería detectarla (unitario o de integración) y restaura el original.
+
+[49] DETECTADA  El bot acepta el contacto de otra persona
+        falla: × el contacto de OTRA persona (otro user_id, o sin user_id) no vincula
+[50] VIVA en la primera corrida, DETECTADA después de reforzar la prueba  El bot vincula un número escrito a mano
+        falla: × un número ESCRITO (98765432) no vincula nada, aunque sea el de un cliente: responde con la explicación y el botón
+[51] DETECTADA  El webhook no exige el secreto de Telegram
+        falla: × sin el bot configurado la ruta no existe (404), y sin el secreto correcto responde 401 sin hablar con Telegram
+[52] VIVA en la primera corrida, DETECTADA después de reforzar la prueba  El webhook responde 500 si algo falla (Telegram reintentaría sin fin)
+        falla: × una falla inesperada (la base caída justo cuando alguien bloquea el bot) también responde 200, con el log
+[53] DETECTADA  /stop no da de baja
+        falla: × /stop: deja de recibir avisos (la fila queda inactiva) y el bot lo confirma; /start y el botón lo reactivan
+[54] DETECTADA  Bloquear el bot no da de baja
+        falla: × si la persona bloquea el bot (my_chat_member: kicked), deja de estar suscrita
+[55] DETECTADA  El bot atiende grupos
+        falla: × mensajes de grupos, de otros bots o sin mensaje se ignoran (200, sin responder)
+[56] DETECTADA  Un número pasa a otra cuenta sin soltar la anterior
+        falla: × si el mismo número llega desde otra cuenta de Telegram, el número pasa a esa cuenta (nunca queda en dos chats)
+[57] DETECTADA  Un cliente inactivo se puede vincular
+        falla: × un cliente inactivo no se puede vincular
+[58] DETECTADA  El SQL no antepone el código del país a un número local
+        falla: × el contacto propio con un número que no es de ningún cliente: no vincula y lo dice
+[59] DETECTADA  Un cobro repetido vuelve a avisar
+        falla: × el mismo cobro reintentado (repetida): 200 y NO vuelve a avisar
+[60] DETECTADA  Se avisa aunque la casilla esté desmarcada
+        falla: × desmarcada: no avisa (telegram null) ni consulta a Telegram
+[61] VIVA en la primera corrida, DETECTADA después de reforzar la prueba  Se avisa a un suscriptor inactivo
+        falla: × un cliente que escribió /stop (suscripción inactiva) ya no recibe avisos: «sin_suscripcion»
+[62] DETECTADA  Un 403 de Telegram no da de baja
+        falla: × si Telegram falla después de responder, la venta queda igual; si la persona bloqueó el bot (403), deja de estar suscrita
+[63] DETECTADA  El aviso incluye los productos
+        falla: × marcada, con un cliente suscrito: 201 «en_camino» y el aviso llega con lo mínimo (sin productos ni vendedor)
+[64] DETECTADA  Una falla al buscar la suscripción tumba el cobro
+        falla: × si la base falla al buscar la suscripción, la venta se registra igual («no_disponible»)
+[65] DETECTADA  La casilla aparece sin bot
+        falla: × la casilla aparece en el POS solo si la instancia tiene bot
+[66] DETECTADA  /suscripcion acepta cualquier usuario de bot
+        falla: × sin el bot (token o usuario), o con un usuario que no es de Telegram, la página no existe
+[67] DETECTADA  La política declara Telegram en toda instancia
+        falla: × la política de privacidad declara los avisos por Telegram solo en la instancia que los usa
+[68] DETECTADA  El cron queda abierto sin CRON_SECRET
+        falla: × sin CRON_SECRET configurado la ruta no existe (404): nunca queda abierta por olvido
+[69] DETECTADA  El cron no exige el secreto
+        falla: × sin el secreto, o con otro, responde 401 y no consulta la base
+[70] DETECTADA  El cron responde 200 con la base caída
+        falla: × con la base caída: 503, la alerta llega al chat de alertas con la instancia y el log queda en una línea
+[71] DETECTADA  Sin espera entre alertas
+        falla: × mientras dura la caída, una alerta cada 30 minutos como máximo (no una cada 5)
+[72] DETECTADA  Una alerta fallida cuenta como enviada
+        falla: × si Telegram falla, la alerta no cuenta como enviada y se reintenta en la llamada siguiente
+[73] DETECTADA  El cron espera a una base colgada sin límite
+        falla: × con la base colgada (no responde ni falla), a los 5 s responde 503 y alerta
+        nota: la prueba falló a los 15 s; Jest quedó abierto por la petición pendiente y se detuvo a mano. La corrida siguiente usa --forceExit.
+[74] DETECTADA  La migración no activa RLS
+        falla: × sola (sin repetir seguridad.sql) deja la tabla con RLS y sin permisos para el rol anon de Supabase, y se puede repetir
+[75] DETECTADA  La migración no quita los permisos de anon
+        falla: × sola (sin repetir seguridad.sql) deja la tabla con RLS y sin permisos para el rol anon de Supabase, y se puede repetir
+[76] DETECTADA  telegramService envía con parse_mode Markdown
+        falla: × un POST a sendMessage con el chat y el texto plano, sin vista previa de enlaces
+[77] DETECTADA  telegramService sin tiempo límite
+        falla: × Telegram colgado: a los 3 s se corta la espera y devuelve false
+[78] DETECTADA  telegramService pone la dirección (con el token) en el motivo
+        falla: × la red caída: false, con el código del error y sin la dirección (lleva el token)
+[79] DETECTADA  telegramService envía sin token
+        falla: × sin TELEGRAM_BOT_TOKEN: false, sin llamar a Telegram y sin escribir en los logs
+[80] DETECTADA  segundoPlano no usa waitUntil de Vercel
+        falla: × en Vercel, la promesa se registra con waitUntil para que la función no se congele antes de terminar
+[81] VIVA en la primera corrida, DETECTADA después de reforzar la prueba  secretos: un secreto vacío coincide con otro vacío
+        falla: × un secreto esperado que no es texto no coincide ni con su forma escrita («undefined», «null»)
+[82] DETECTADA  telefono: no se quita el 00 internacional
+        falla: × 0050498765432 -> 50498765432
+
+Primera corrida: 30 de 34 detectadas. Las 4 vivas mostraron pruebas débiles (número escrito solo con guion, ninguna falla que
+llegara al catch exterior del webhook, ningún cobro después de /stop, un secreto esperado que no es texto). Reforzadas: 34 de 34.

@@ -45,7 +45,7 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 | 6 | Estadísticas de ventas: indicadores, seis gráficos, insights automáticos, ranking de vendedores y reporte en PDF. Incluye el panel de inicio rediseñado y el menú de perfil | Hecha (se construyó después de la 7 para poder medir por vendedor y por rol) |
 | 6.5 | Preparación para producción: una instancia por cliente, catálogo del negocio configurable, asistente de configuración inicial, paletas de colores validadas y contraseñas con retroalimentación en vivo | Hecha |
 | 7 | Configuración, usuarios y roles con permisos granulares, contraseñas con bcrypt, bloqueo por intentos y auditoría | Hecha (se construyó antes que la 6, falta CSRF) |
-| 8 | Avisos automáticos por WhatsApp o correo y asistente virtual con IA | Pendiente (ideas por validar). El método de pago, que estaba aquí, se adelantó a la semana 6 |
+| 8 | Avisos automáticos y asistente virtual con IA | En parte: los avisos de compra por Telegram y la alerta de base caída se hicieron en la semana 9 ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)). Faltan los avisos de stock bajo y de facturas vencidas, y el asistente. El método de pago, que estaba aquí, se adelantó a la semana 6 |
 
 **Semana 9: listo para el mercado.**
 
@@ -54,6 +54,7 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 - **Metadatos** para buscadores y para compartir enlaces, y una página 404 propia.
 - **Exportación de ventas a CSV** por período o por año fiscal.
 - **El dólar de referencia** en el panel de inicio.
+- **Avisos de compra por Telegram:** el cliente se suscribe con un QR y comparte su número con un botón; la caja decide cada aviso. Y una **alerta al administrador** si la base deja de responder ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)).
 
 El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referencia-tecnica.md](docs/referencia-tecnica.md). Cómo se opera cada instancia en producción está en [docs/operacion.md](docs/operacion.md).
 
@@ -80,6 +81,8 @@ flowchart LR
     V -->|"SQL y funciones"| P[("Supabase<br/>PostgreSQL")]
     V -->|imágenes| S[("Supabase<br/>Storage")]
     V -.->|"tipo de cambio<br/>(solo lectura)"| X["ExchangeRate-API"]
+    V -.->|"avisos<br/>(opcional)"| T["Telegram<br/>Bot API"]
+    T -.->|webhook| V
     P --- R["Reglas en la base:<br/>stock, numeración fiscal,<br/>partida doble"]
 ```
 
@@ -99,7 +102,7 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 2. **Crear la base de datos.** En un proyecto nuevo de Supabase abre *SQL Editor* y ejecuta en este orden:
 
-   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/09_migracion_semana6.sql` (nueve archivos, en orden)
+   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/10_migracion_semana9_telegram.sql` (diez archivos, en orden)
    2. `db/functions.sql`
    3. `db/seguridad.sql`, que cierra la Data API de Supabase (semana 8)
    4. Un solo seed, según el camino:
@@ -119,7 +122,7 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
    | `SUPABASE_URL` | URL del proyecto, para subir imágenes. |
    | `SUPABASE_KEY` | Clave secreta de Supabase. Solo en el servidor, nunca en el navegador ni en el repositorio. |
 
-   Hay además variables opcionales: `SUPABASE_BUCKET` y, desde la semana 9, `URL_PUBLICA`, `TIPO_CAMBIO_URL` y `TIPO_CAMBIO_DESACTIVADO`. Se describen en [docs/operacion.md](docs/operacion.md#2-variables-de-entorno).
+   Hay además variables opcionales: `SUPABASE_BUCKET` y, desde la semana 9, `URL_PUBLICA`, `TIPO_CAMBIO_URL`, `TIPO_CAMBIO_DESACTIVADO`, las de los avisos por Telegram (`TELEGRAM_*` y `CODIGO_PAIS_TELEFONO`) y `CRON_SECRET` para el monitoreo. Se describen en [docs/operacion.md](docs/operacion.md#2-variables-de-entorno).
 
 4. **Ejecutar**
 
@@ -178,11 +181,12 @@ andeliza-erp/
 │   ├── pruebas.md             Estrategia de pruebas automatizadas
 │   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
 │   ├── operacion.md           Publicar, verificar, vigilar y resolver incidentes en producción
+│   ├── resumen.md             El proyecto en una página
 │   ├── db-export.json         Esquema de la base en JSON (sin datos)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/
-│   ├── migrations/            01 a 09: de la Fase 1 a la semana 6 (la 05 es la Fase 7)
+│   ├── migrations/            01 a 10: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
 │   ├── functions.sql          Funciones y triggers (se puede repetir)
 │   ├── seguridad.sql          Cierra la Data API de Supabase (después de functions.sql)
 │   ├── exportar-esquema.js    Escribe docs/db-export.json (solo estructura)

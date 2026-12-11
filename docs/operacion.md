@@ -36,6 +36,12 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 | `URL_PUBLICA` | No (semana 9) | Dirección pública de la instancia, sin barra final, por ejemplo `https://andeliza-jcl-sport.vercel.app`. Se usa en las vistas previas al compartir un enlace (Open Graph). Sin ella se arma con la dirección de cada petición, que en Vercel ya es la correcta |
 | `TIPO_CAMBIO_URL` | No (semana 9) | Proveedor del tipo de cambio. Por defecto `https://open.er-api.com/v6/latest/USD`. Otro proveedor tiene que responder con el mismo formato (`result`, `rates`, `time_last_update_unix`) |
 | `TIPO_CAMBIO_DESACTIVADO` | No (semana 9) | `1` apaga la consulta del tipo de cambio. El panel de inicio deja de mostrar la tarjeta y nada más cambia |
+| `TELEGRAM_BOT_TOKEN` | No (semana 9) | Token del bot de **esta** instancia (BotFather). Sin él, los avisos por Telegram no existen: ni la casilla del POS, ni `/suscripcion`, ni el webhook. Sección 12 |
+| `TELEGRAM_BOT_USUARIO` | No (semana 9) | Usuario del bot sin `@`, por ejemplo `AlertasAndelizaERP_bot`. Arma el enlace y el QR de `/suscripcion` |
+| `TELEGRAM_WEBHOOK_SECRET` | No (semana 9) | Texto aleatorio (letras, números, `_` y `-`). Telegram lo manda en cada llamada al webhook; sin él, el webhook responde 404 |
+| `TELEGRAM_CHAT_ID_ALERTAS` | No (semana 9) | Chat del administrador que recibe las alertas de base caída. Sección 12 |
+| `CRON_SECRET` | No (semana 9) | Texto largo y aleatorio que protege `/api/cron/salud`. Sin él, esa ruta responde 404 |
+| `CODIGO_PAIS_TELEFONO` | No (semana 9) | Código del país para los celulares de 8 dígitos. Por defecto `504` (Honduras) |
 
 **Cambiar `SESSION_SECRET` cierra todas las sesiones** de esa instancia: todas las personas vuelven a iniciar sesión. Se hace si el secreto pudo filtrarse.
 
@@ -73,6 +79,10 @@ curl -s -o /dev/null -w "%{http_code}\n" $I/offline   # 200
 curl -s $I/robots.txt                                                     # Allow /login y /privacidad, Disallow /
 curl -s $I/login | grep -oE '<meta (name|property)="(description|og:image)"[^>]*>'
 curl -s -H "Accept: application/json" $I/no-existe                        # {"error":"No se encontró lo que buscas."}
+
+# Monitoreo y avisos (semana 9), solo si la instancia los tiene configurados (sección 12)
+curl -s -H "Authorization: Bearer <CRON_SECRET>" $I/api/cron/salud         # {"ok":true}
+curl -s -o /dev/null -w "%{http_code}\n" $I/suscripcion                    # 200 con el bot; 404 sin él
 ```
 
 **En el navegador:** iniciar sesión, abrir el panel de inicio (con la tarjeta del dólar de referencia), abrir Estadísticas y descargar un CSV. En **desarrollo**, además: cobrar una venta, imprimir su PDF y subir un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
@@ -242,6 +252,9 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | `[auditoria]` | No se pudo anotar algo en la auditoría (la acción sí se hizo) | Revisar la base: la auditoría no debería fallar |
 | `[pdf]`, `[storage]` | El logo no está o no es válido (el PDF sale sin logo), o no se pudo borrar una imagen vieja | Revisar el logo en *Configuración* y el bucket |
 | `[externo]` | El proveedor del tipo de cambio no respondió o respondió mal | Nada urgente: el panel sigue funcionando. Si dura días, cambiar de proveedor o apagarlo (sección 7) |
+| `[telegram]` | Telegram rechazó un mensaje (por ejemplo, la persona bloqueó el bot), no respondió en 3 s, o la base falló al vincular un número | Nada urgente: la venta ya quedó registrada. Si es «Unauthorized», el token cambió: actualizar `TELEGRAM_BOT_TOKEN` |
+| `[monitoreo]` | `/api/cron/salud` no llegó a la base | Lo mismo que `[salud]`. La alerta por Telegram ya salió (o salió hace menos de 30 minutos) |
+| `[segundo-plano]` | Falló una tarea que corre después de responder (el aviso de una venta) | Leer la causa; la venta no se ve afectada |
 
 ## 10. Problemas frecuentes
 
@@ -258,6 +271,8 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | Una cuenta bloqueada | 5 contraseñas incorrectas: se bloquea 15 minutos | Esperar, o que un administrador genere un código de recuperación |
 | El único administrador olvidó su contraseña | Nadie más puede generar su código | [Recuperación de emergencia](referencia-tecnica.md#recuperación-de-emergencia-del-administrador) |
 | No se puede facturar con CAI | El CAI venció o se agotó el rango (el panel lo avisaba) | Registrar el CAI nuevo en *Configuración → Negocio* |
+| El cliente no recibe el aviso por Telegram | La vista de éxito del cobro dice por qué: no se suscribió, su ficha no tiene un celular válido de 8 dígitos, o escribió `/stop` | Que se suscriba en `/suscripcion` con el número de su ficha. Si dice «va en camino» y no llega, ver `[telegram]` en los logs |
+| El bot no responde en Telegram | El webhook no está registrado, o el secreto no coincide | `getWebhookInfo` (sección 12): `url` y `last_error_message` |
 
 ## 11. Tareas periódicas
 
@@ -270,4 +285,59 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | Mes | `npm audit --omit=dev` (el pipeline ya lo exige en cada push) |
 | Antes de una migración | Copia de seguridad de cada base (sección 8) |
 | Trimestre | Una prueba de restauración (sección 8). Un respaldo que nunca se restauró no está probado |
-| Si se sospecha una filtración | Cambiar `SESSION_SECRET` y la `SUPABASE_KEY` del proyecto afectado |
+| Mes | El servicio de monitoreo (sección 12) sigue activo y su última llamada a `/api/cron/salud` respondió 200 |
+| Si se sospecha una filtración | Cambiar `SESSION_SECRET` y la `SUPABASE_KEY` del proyecto afectado. Si es el token del bot, revocarlo con BotFather (`/revoke`), poner el nuevo en Vercel y volver a registrar el webhook |
+
+## 12. Avisos por Telegram y monitoreo
+
+Semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md). Las dos cosas son opcionales y se activan por instancia, con variables de entorno. Sin ellas no aparece nada nuevo.
+
+### Cómo se suscribe un cliente
+
+1. **La página.** La caja le muestra al cliente `/suscripcion`, impresa o en pantalla. Tiene un QR que abre el bot del negocio en Telegram (en el celular, el botón *Abrir en Telegram*).
+2. **Iniciar.** El cliente presiona *Iniciar* y el bot le responde con el botón **«Compartir mi número»**.
+3. **El webhook.** Al tocar el botón, Telegram envía al webhook (`POST /api/telegram/webhook`) el número verificado de esa cuenta. El bot lo busca entre los clientes activos (el teléfono de su ficha, de 8 dígitos o con el código del país) y, si lo encuentra, lo guarda en `telegram_suscriptores`.
+
+Desde entonces, al cobrar a ese cliente con **«Notificar por Telegram»** marcada, le llega el aviso: el negocio, el comprobante, la fecha y el total. Para darse de baja, escribe `/stop` o bloquea el bot.
+
+### Activar los avisos en una instancia
+
+1. **Crear el bot**, uno por instancia: en Telegram, [@BotFather](https://t.me/BotFather) → `/newbot`. Da el token y el usuario.
+2. **Aplicar la migración 10** en la base de la instancia: `db/migrations/10_migracion_semana9_telegram.sql`, en el SQL Editor de Supabase. Ver [`db/README.md`](../db/README.md).
+3. **El chat de alertas.** El administrador le escribe `/start` a su bot y obtiene el número de su chat **antes** de registrar el webhook. Mientras no haya webhook, Telegram guarda los mensajes y los entrega con `getUpdates`:
+
+   ```bash
+   curl -s https://api.telegram.org/bot<TOKEN>/getUpdates   # "chat":{"id":<este número>, …}
+   ```
+
+4. **Las variables**, en Vercel: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USUARIO`, `TELEGRAM_WEBHOOK_SECRET` y `TELEGRAM_CHAT_ID_ALERTAS` (sección 2). Después, *Redeploy*.
+5. **Registrar el webhook**, con el mismo secreto:
+
+   ```bash
+   curl -s https://api.telegram.org/bot<TOKEN>/setWebhook \
+        -d url=https://<instancia>.vercel.app/api/telegram/webhook \
+        -d secret_token=<TELEGRAM_WEBHOOK_SECRET> \
+        -d 'allowed_updates=["message","my_chat_member"]'
+   curl -s https://api.telegram.org/bot<TOKEN>/getWebhookInfo   # la url, y sin last_error_message
+   ```
+
+6. **Comprobar:** abrir `/suscripcion`, suscribirse con el celular de un cliente de prueba y escribir `/stop`. Desde la semana 9 la política de privacidad incluye el párrafo de Telegram en esta instancia.
+
+**Apagarlo:** quitar `TELEGRAM_BOT_TOKEN` y hacer *Redeploy*, y borrar el webhook con `deleteWebhook`. La tabla queda, sin uso.
+
+### Monitoreo de la base cada 5 minutos
+
+`GET /api/cron/salud` comprueba la base, igual que `/salud`:
+
+- **Si responde:** 200 `{"ok":true}`.
+- **Si falla o tarda más de 5 s:** 503. Además, Telegram le avisa a `TELEGRAM_CHAT_ID_ALERTAS` («⚠️ ALERTA: Andeliza ERP en <instancia> ha perdido conexión con la base de datos…»), como máximo una vez cada 30 minutos.
+
+**Para activarlo:**
+
+1. **El secreto.** Definir `CRON_SECRET` en Vercel y hacer *Redeploy*. Sin él, la ruta responde 404.
+2. **El servicio que llama.** Crear un monitor que llame a la ruta cada 5 minutos. Vercel Cron no sirve en el plan gratuito, que permite una ejecución al día. Dos opciones gratuitas:
+   - **[cron-job.org](https://cron-job.org):** *Create cronjob*, URL `https://<instancia>.vercel.app/api/cron/salud`, cada 5 minutos. En la configuración avanzada del trabajo, la cabecera `Authorization: Bearer <CRON_SECRET>`. Que avise si la respuesta no es 200.
+   - **[UptimeRobot](https://uptimerobot.com):** monitor HTTP(s) cada 5 minutos, con la misma URL. Si el plan no permite cabeceras, usar `?token=<CRON_SECRET>`.
+3. **Si el secreto va en la dirección:** queda en los logs de Vercel. Por eso se prefiere la cabecera, y si la dirección se comparte, hay que cambiar el secreto.
+
+**Si Vercel entero cae**, esta ruta tampoco responde y Telegram no avisa. Ese caso lo detecta el propio monitor, que avisa por correo con su cuenta. Las dos alertas se complementan.

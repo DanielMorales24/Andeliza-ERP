@@ -40,17 +40,25 @@ flowchart LR
     sar -.->|el administrador copia el CAI<br/>en Configuración| admin
     andeliza -.->|las páginas cargan estilos<br/>y scripts| cdn
     andeliza -.->|el servidor consulta el dólar<br/>cada 6 h, sin datos del negocio| fx
+    cliente(["Cliente del negocio<br/>se suscribe a los avisos<br/>de sus compras"])
+    tg["Telegram<br/>Bot API (semana 9, opcional)"]
+    monitor["Monitor externo<br/>cron-job.org o UptimeRobot"]
+    cliente -->|comparte su número<br/>con el bot| tg
+    tg -.->|webhook| andeliza
+    andeliza -.->|aviso de una compra;<br/>alerta de base caída| tg
+    monitor -.->|cada 5 min<br/>/api/cron/salud| andeliza
 ```
 
 **Qué queda fuera del sistema.**
 
 - **El SAR.** No hay integración automática: el CAI, su rango y su fecha límite los registra el administrador a mano, y el sistema los hace cumplir (bloquea la factura si el CAI venció o se agotó).
 - **Una pasarela de pago.** El método de pago (efectivo, tarjeta, transferencia) se **registra**, no se procesa; el cobro con tarjeta ocurre en el datáfono del banco.
-- **El tipo de cambio oficial.** La única integración externa (semana 9) es de solo lectura y prescindible: un dólar **de referencia** para el panel de inicio. Si el servicio no responde, nada más se afecta. No es la tasa oficial del Banco Central y no entra en ningún cálculo contable.
+- **El tipo de cambio oficial.** La integración del tipo de cambio (semana 9) es de solo lectura y prescindible: un dólar **de referencia** para el panel de inicio. Si el servicio no responde, nada más se afecta. No es la tasa oficial del Banco Central y no entra en ningún cálculo contable.
+- **Los mensajes al cliente fuera de Telegram.** Los avisos de compra y las alertas de base caída (semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md)) van solo por Telegram y son opcionales por instancia. No hay WhatsApp, SMS ni correo.
 
 ## 2. Vista de contenedores
 
-Una instancia son cuatro contenedores: navegador, aplicación, PostgreSQL y Storage. Desde la semana 9, el navegador aloja además un Service Worker, y la aplicación consulta un servicio externo de solo lectura. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
+Una instancia son cuatro contenedores: navegador, aplicación, PostgreSQL y Storage. Desde la semana 9, el navegador aloja además un Service Worker, y la aplicación consulta un servicio externo de solo lectura. Si la instancia los activa, la aplicación también habla con la Bot API de Telegram y un monitor externo la llama cada 5 minutos. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
 
 ```mermaid
 flowchart TB
@@ -60,13 +68,15 @@ flowchart TB
     end
 
     fx["ExchangeRate-API<br/>(tipo de cambio)"]
+    tg["Telegram Bot API<br/>(avisos, opcional)"]
+    monitor["Monitor externo<br/>(cada 5 min)"]
 
     subgraph vercel["Vercel (un proyecto por cliente)"]
         app["<b>Aplicación Node.js 24 + Express</b><br/>api/index.js como función serverless<br/>rutas, permisos, validación, PDF con pdfkit<br/>sesión en cookie firmada"]
     end
 
     subgraph supabase["Supabase (un proyecto por cliente)"]
-        pg[("<b>PostgreSQL</b><br/>26 tablas, 2 vistas<br/>funciones y triggers: venta, stock,<br/>numeración fiscal, partida doble,<br/>anulación, auditoría")]
+        pg[("<b>PostgreSQL</b><br/>27 tablas, 2 vistas<br/>funciones y triggers: venta, stock,<br/>numeración fiscal, partida doble,<br/>anulación, auditoría")]
         storage[("<b>Storage</b><br/>imágenes de productos<br/>y logo del negocio")]
     end
 
@@ -77,6 +87,9 @@ flowchart TB
     app -->|"SQL parametrizado con pg<br/>Transaction pooler, puerto 6543, SSL"| pg
     app -->|"supabase-js con la llave secreta<br/>(solo en el servidor)"| storage
     app -.->|"GET con 3 s de límite<br/>y caché de 6 h"| fx
+    app -.->|"sendMessage con 3 s de límite,<br/>después de responder"| tg
+    tg -.->|"webhook con secreto"| app
+    monitor -.->|"GET /api/cron/salud<br/>con CRON_SECRET"| app
     repo -->|cada git push despliega| app
 ```
 
@@ -85,7 +98,9 @@ flowchart TB
 | Navegador | HTML de EJS, Alpine.js, Tailwind por CDN | Mostrar, filtrar en vivo, armar el carrito, confirmar acciones | Calcular totales que se guardan, decidir permisos, hablar con la base |
 | Service Worker (semana 9) | `public/sw.js` | Hacer la aplicación instalable, servir de la caché los estilos, scripts e íconos versionados, y mostrar `/offline` sin red | Guardar una página o un dato privado: las rutas de los módulos y toda respuesta `no-store` van siempre al servidor |
 | Servicio externo (semana 9) | ExchangeRate-API, consultado por `services/externoService.js` | Dar el dólar de referencia del panel de inicio | Recibir datos del negocio o bloquear una página: con 3 s sin respuesta, el panel sale sin la tarjeta |
-| Aplicación | Node.js 24, Express 4, EJS, pdfkit, `pg`, `cookie-session` | Autenticar, autorizar cada ruta, validar entradas, llamar a la base, generar PDF | Guardar estado en memoria (cada petición puede caer en otra instancia de la función) |
+| Telegram (semana 9, opcional) | Bot API, por `services/telegramService.js`; webhook en `controllers/telegram.js` | Avisar al cliente de su compra y al administrador de una base caída; vincular el número que el cliente comparte | Frenar o deshacer un cobro: el aviso sale después de responder, con 3 s de límite. Tampoco recibe productos ni vendedores |
+| Monitor externo (semana 9, opcional) | cron-job.org o UptimeRobot | Llamar a `/api/cron/salud` cada 5 minutos y avisar por su cuenta si Vercel no responde | Entrar sin `CRON_SECRET` |
+| Aplicación | Node.js 24, Express 4, EJS, pdfkit, `pg`, `cookie-session` | Autenticar, autorizar cada ruta, validar entradas, llamar a la base, generar PDF | Guardar estado en memoria (cada petición puede caer en otra instancia de la función). La única excepción es de mejor esfuerzo: la espera de 30 minutos entre alertas del monitoreo, que en otra instancia puede repetir una alerta |
 | PostgreSQL | Supabase | Hacer cumplir las reglas que no pueden fallar, de forma atómica | Confiar en lo que mande el navegador (recalcula precios, valida stock y saldos) |
 | Storage | Supabase | Guardar imágenes con nombre aleatorio | Exponer la llave: solo el servidor sube y borra |
 
@@ -182,12 +197,12 @@ andeliza-erp/
 ├── middlewares/          Sesión y permisos, negocio de la instancia, auditoría
 ├── controllers/          Leen y validan la petición; responden HTML o JSON
 ├── models/               Todo el SQL (parametrizado) y las llamadas a funciones de la base
-├── services/             PDF de facturas y reportes, imágenes en Supabase Storage, tipo de cambio (semana 9)
+├── services/             PDF de facturas y reportes, imágenes en Supabase Storage, tipo de cambio y Telegram (semana 9)
 ├── utils/                Validación, formato regional, catálogo, colores, totales, CSV y asset() (semana 9)
 ├── views/                EJS: layouts, partials, una carpeta por módulo y la pantalla sin conexión
 ├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/, icons/, y en la raíz
 │                         sw.js, manifest.json (base del manifiesto dinámico), robots.txt y favicon.ico
-├── db/                   migrations/ 01 a 09, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
+├── db/                   migrations/ 01 a 10, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
 ├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request
@@ -210,7 +225,7 @@ andeliza-erp/
 
 **Dónde se toca cada cosa en la semana 6.** El método de pago y la anulación no necesitaron archivos nuevos: entraron en los módulos que ya existían (`pos`, `facturas`, `ventas`, `documentos`, `finanzas`) y en la migración `db/migrations/09_migracion_semana6.sql`. Que un flujo nuevo quepa en la estructura sin forzarla es la señal de que la organización por módulos y capas funciona.
 
-**Dónde se toca cada cosa en la semana 9.** Cada pieza cayó en la carpeta que ya existía para su tipo, y la base no cambió:
+**Dónde se toca cada cosa en la semana 9.** Cada pieza cayó en la carpeta que ya existía para su tipo. La base solo sumó una tabla, la de los avisos (migración 10):
 
 | Pieza | Capa y carpeta | Por qué ahí |
 |---|---|---|
@@ -219,6 +234,8 @@ andeliza-erp/
 | Tipo de cambio | `services/externoService.js` | Habla con algo distinto de la base, como el PDF y Storage, y se puede cambiar de proveedor sin tocar el controlador |
 | Manifiesto y `/offline` | `controllers/pwa.js` | Necesitan los datos del negocio de la instancia |
 | Service Worker | `public/sw.js` | Corre en el navegador. Su decisión de qué guardar son funciones puras que Jest prueba en Node |
+| Avisos por Telegram | El transporte en `services/telegramService.js`, el aviso de la venta en `services/avisosService.js`, el bot en `controllers/telegram.js` y la tabla en `models/telegram.js` | Telegram es algo distinto de la base, como el tipo de cambio. El bot es un controlador más, con su ruta pública protegida por el secreto de Telegram |
+| Monitoreo | `controllers/monitoreo.js`, registrado en `app.js` antes del middleware del negocio | Con la base caída no debe consultar nada más que la propia comprobación |
 | `asset()` | `utils/assets.js` | Lo usan todas las vistas, desde `app.locals` |
 | 404 | `noEncontrada` en `utils/errores.js` | Junto al manejador de errores. Reemplazó cinco copias de la misma respuesta |
 | Clave del cobro que sobrevive a recargar y a cambiar el método de pago | `public/js/pos.js` (`guardar`, `restaurar`, `cobrar`, `cambioCarrito` y `cambioDatos`) | El defecto estaba en lo que el navegador recordaba: el servidor ya devolvía la venta existente ante una clave repetida, así que no cambió ni el controlador ni la base. Esa protección del servidor quedó probada por HTTP, también con dos cobros a la vez |

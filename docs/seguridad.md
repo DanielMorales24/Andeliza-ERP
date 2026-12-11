@@ -186,7 +186,7 @@ Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos n
   `X-Powered-By` ya no se envía.
 
 - **`db/seguridad.sql` cierra la Data API** sin cambiar nada de lo que usa la aplicación:
-  1. activa RLS en las 26 tablas, sin políticas;
+  1. activa RLS en todas las tablas, sin políticas (26 en la semana 8; la de los avisos, de la semana 9, trae además su propio RLS en la migración 10);
   2. pasa las vistas a `security_invoker`;
   3. quita todo permiso a `anon` y `authenticated`, también para los objetos que se creen después;
   4. deja las funciones del sistema solo para su dueño.
@@ -233,11 +233,12 @@ Andeliza guarda las ventas, la contabilidad, los clientes y las cuentas de dos n
 
 ## Semana 9: lo nuevo, revisado con la misma lista
 
-La semana 9 agregó tres superficies que no existían:
+La semana 9 agregó cuatro superficies que no existían:
 
 - **Algo que se guarda en el dispositivo:** el Service Worker de la aplicación instalable.
 - **Un archivo con datos que sale del sistema:** la exportación CSV.
 - **Una conexión a un servicio de afuera:** el tipo de cambio.
+- **Dos rutas públicas sin sesión y datos que salen hacia Telegram:** el bot de los avisos y el monitoreo ([ADR 004](decisiones/004-notificaciones-telegram.md)). Su tabla está más abajo.
 
 Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada cierre tiene su prueba. Todas las protecciones de esta tabla se rompieron a propósito una por una, y las pruebas lo detectaron (29 de 29; 5 de 5 en la corrección del cobro y 13 de 13 en sus dos deudas, ver [pruebas](pruebas.md#5-cómo-se-sabe-que-las-pruebas-detectan-errores)).
 
@@ -259,6 +260,17 @@ Cada una se revisó con las mismas amenazas antes de darla por terminada, y cada
   - la consulta del tipo de cambio, que no lleva datos;
   - la copia de archivos públicos que guarda el navegador;
   - el carrito del punto de venta, que se guarda en el navegador hasta 12 horas y que ya existía sin estar declarado.
+  - desde los avisos por Telegram, y solo en la instancia que los usa: qué se guarda, qué sale hacia Telegram y cómo darse de baja.
+
+**Los avisos por Telegram y el monitoreo**, revisados con la misma lista:
+
+| Amenaza | Qué podía salir mal | Cómo se cerró | Prueba |
+|---|---|---|---|
+| **Suplantación (A07)** | Con el número escrito a mano, cualquiera podía poner el celular de otro cliente y recibir los avisos de sus compras, o averiguar quién es cliente del negocio | Solo vincula el botón «Compartir mi número»: Telegram entrega el número verificado de la cuenta, y el bot exige que el contacto sea de quien escribe (`contact.user_id = from.id`). Un número escrito o el contacto de otra persona reciben la explicación | `telegram.test.js`: número escrito, contacto de otro y contacto propio |
+| **Acceso roto (A01)** | Que alguien llame al webhook haciéndose pasar por Telegram, o use el monitoreo para sondear la instancia | El webhook exige el secreto que se registró en Telegram (`X-Telegram-Bot-Api-Secret-Token`), y el monitoreo, `CRON_SECRET`. Los dos se comparan en tiempo constante (`utils/secretos.js`). Sin la variable, la ruta no existe (404): nunca queda abierta por olvido | 404 sin configurar, 401 sin el secreto o con otro, y la base no se consulta |
+| **Datos expuestos (A02)** | Un aviso con más de lo necesario, o datos en los logs | El aviso lleva el negocio, el comprobante, la fecha y el total: ni productos ni vendedor. El token no aparece en ningún log (va dentro de la dirección de la API), y el teléfono tampoco. La tabla nueva trae su RLS y quita los permisos de la Data API en la propia migración | La prueba revisa que el aviso no tenga productos ni vendedor, y que el token no salga en el motivo ni en el log; la migración 10 se prueba sola contra un rol `anon` |
+| **Inyección (A03)** | Un nombre con `*`, `_` o `<` cambiando el mensaje, o un usuario de bot raro en el enlace del QR | Los mensajes van como texto plano, sin `parse_mode`. El usuario del bot se valida con el formato de Telegram antes de armar el enlace. Todo el SQL va parametrizado | Texto con `*` y `<b>` sin `parse_mode`; `/suscripcion` responde 404 con `javascript:alert(1)` como usuario |
+| **Disponibilidad** | Que Telegram lento frene la caja, o que la base colgada deje el monitoreo esperando | El aviso sale después de responder, con 3 s de límite, y una falla no toca la venta. A Telegram el webhook siempre le responde 200, para que no reintente sin fin. El monitoreo corta a los 5 s y alerta como máximo cada 30 minutos | Telegram caído o que responde 403, la base caída al vincular, y la base colgada |
 
 ## Declaración de los 5 Flujos Completos
 

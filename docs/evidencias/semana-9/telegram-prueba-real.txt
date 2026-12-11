@@ -1,0 +1,74 @@
+# Prueba real de los avisos por Telegram (2026-12-11), al cerrar la fase de código
+# Servidor local (node tests/e2e/servidor.js, puerto 3200) sobre la base andeliza_test, en PostgreSQL 15.20 portable
+# (solo localhost). El .env de producción no se leyó: el servidor de pruebas carga .env.test y comprueba que la base sea local.
+# El token del bot y el chat del autor estuvieron solo en un archivo temporal fuera del repositorio, borrado al terminar;
+# aquí no aparecen. Los teléfonos de la prueba son ficticios y vivieron solo en la base local.
+
+## Qué es real y qué se simuló
+- Real: el bot (@AlertasAndelizaERP_bot, creado por el autor), la Bot API de Telegram y el chat del autor, que recibió
+  todo lo que el bot respondió.
+- Simulado: la ENTRADA, es decir, las actualizaciones que Telegram le entregaría al webhook (/start, un número escrito,
+  un contacto). Sin una dirección pública, Telegram no puede llamar a esta computadora. Se mandaron por HTTP al webhook
+  local con el mismo formato y el secreto del webhook.
+
+## Antes de empezar (solo lectura)
+getMe:          {"usuario":"AlertasAndelizaERP_bot","nombre":"Alertas-AndelizaERP","es_bot":true}
+getWebhookInfo: {"webhook":"ninguno","pendientes":1}      (la actualización pendiente no se leyó)
+
+## Primera vuelta: 20 comprobaciones, 4 fallas
+ 1. OK    webhook sin el secreto de Telegram: 401
+ 2. OK    webhook con un secreto equivocado: 401
+ 3. OK    /start: 200 y el bot manda el saludo con el botón «Compartir mi número»
+ 4. OK    un número escrito a mano NO vincula (responde con la explicación y el botón)
+ 5. OK    contacto de OTRA persona (user_id distinto): no vincula
+ 6. FALLA contacto PROPIO: vincula el número normalizado con el chat y el bot confirma | sin fila
+ 7. OK    inicio de sesión del administrador de pruebas
+ 8. OK    la casilla «Notificar por Telegram» aparece en el POS (con el bot configurado)
+ 9. FALLA cobro con la casilla marcada: 201 y telegram «en_camino» (el aviso sale después de responder) | venta INT-000001
+10. OK    el mismo cobro reintentado (repetida): 200 y NO vuelve a avisar
+11. OK    cobro con la casilla desmarcada: no avisa
+12. OK    /suscripcion: 200 con el QR del enlace https://t.me/AlertasAndelizaERP_bot
+13. OK    /privacidad declara los avisos por Telegram
+14. FALLA /stop: deja el número inactivo y el bot confirma la baja
+15. FALLA después de /stop, un cobro con la casilla marcada: «sin_suscripcion», sin mensaje
+16. OK    cron sin el secreto: 401
+17. OK    cron con «Authorization: Bearer»: 200 { ok: true }
+18. OK    cron con ?token=: 200
+19. OK    base detenida: 503 y la alerta sale por Telegram | {"ok":false,"base_de_datos":"sin conexión","alerta":"enviada"}
+20. OK    5 minutos después (otra llamada): 503 sin repetir la alerta (espera de 30 min)
+
+Causa de las 4 fallas (6, y por eso 9, 14 y 15): el dato de la prueba, no el código. El cliente ficticio tenía el
+teléfono «0000-0001». La regla quita el «00» internacional del principio y deja 6 dígitos, que no es un celular, así
+que el bot respondió, correctamente, «No encontramos este número». En Centroamérica ningún número empieza con 0.
+Comprobado antes de tocar nada: normalizarTelefono("0000-0001") = null; normalizarTelefono("1000-0001") = 50410000001.
+
+Lo que sí era del código: con la base detenida, el log de [monitoreo] mostraba la traza completa de un AggregateError
+de pg (mensaje vacío). Se corrigió con utils/errores.js → motivo(): ahora queda una línea («ECONNREFUSED»).
+
+## Segunda vuelta: lo que falló, con el teléfono ficticio «1000-0001» (sin repetir el saludo ni la alerta)
+ 1. OK    contacto PROPIO: vincula el número normalizado con el chat y el bot confirma | telefono 504****0001, activo true
+ 2. OK    inicio de sesión del administrador de pruebas
+ 3. OK    la casilla «Notificar por Telegram» aparece en el POS (con el bot configurado)
+ 4. OK    cobro con la casilla marcada: 201 y telegram «en_camino» (el aviso sale después de responder) | venta INT-000001
+ 5. OK    el mismo cobro reintentado (repetida): 200 y NO vuelve a avisar
+ 6. OK    cobro con la casilla desmarcada: no avisa
+ 7. OK    /suscripcion: 200 con el QR del enlace https://t.me/AlertasAndelizaERP_bot
+ 8. OK    /privacidad declara los avisos por Telegram
+ 9. OK    /stop: deja el número inactivo y el bot confirma la baja
+10. OK    después de /stop, un cobro con la casilla marcada: «sin_suscripcion», sin mensaje
+
+Todo bien: 10 comprobaciones. Log del servidor: solo la línea de arranque (ningún [telegram]: Telegram aceptó todos los
+envíos, también el aviso que sale después de responder).
+
+## Lo que recibió el autor en su Telegram (9 mensajes, confirmados por él)
+Primera vuelta: el saludo con el botón; la explicación (al número escrito); «solo tu propio número» (al contacto de otra
+persona); «No encontramos este número» (la falla); la baja (/stop); la alerta de base caída.
+Segunda vuelta: «¡Listo!» (vinculado); el aviso de la venta INT-000001 por L 172.50 de «Negocio de Pruebas»; la baja.
+
+## En pantalla (Chromium, mismo servidor)
+/suscripcion: sin desborde a 360 px ni a 1280 px; el QR cargó (260 px). Capturas: suscripcion-telegram.png.
+POS sin cliente: la casilla «Notificar por Telegram» está deshabilitada. Captura: pos-notificar-telegram.png.
+
+## Al terminar
+Servidor de pruebas detenido; PostgreSQL detenido (0 procesos, puerto 5432 cerrado); borrados la base, los binarios
+extraídos y el archivo temporal con el token. Búsqueda del token en el repositorio y en la carpeta temporal: 0 archivos.

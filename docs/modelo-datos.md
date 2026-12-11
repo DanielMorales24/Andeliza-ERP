@@ -9,6 +9,8 @@ Modelo relacional de Andeliza ERP en PostgreSQL (Supabase). Cubre las Fases 1 a 
 > **Migración 08.** Agrega tres filas al plan de cuentas (6106 `gasto_servicios`, 6107 `gasto_impuestos` y 4206 `ingreso_comisiones`) y vuelve a crear `registrar_gasto` y `registrar_ingreso` para que validen la categoría contra el plan de cuentas en lugar de una lista fija. No cambia el esquema.
 >
 > **Semana 6 (migración 09).** Agrega 5 columnas a `ventas` (`metodo_pago` y la constancia de anulación: `anulada`, `anulada_en`, `anulada_por`, `motivo_anulacion`), 1 a `detalle_venta` (`componentes`, lo que consumió un kit) y 1 a `configuracion_negocio` (`metodos_pago_activos`); 4 restricciones `CHECK`, 1 clave foránea (`anulada_por`), 1 índice parcial y el permiso `facturas.anular`. Funciones nuevas: `cuenta_metodo_pago` y `anular_venta`; cambian `crear_venta`, `contabilizar_venta`, `registrar_abono_cliente`, `generar_apertura_contable`, `estadisticas_lineas` y la vista `v_cxc`. Contado sobre una base instalada con 01 a 09: **26 tablas**, **2 vistas**, **259 columnas** y **38 claves foráneas**.
+>
+> **Semana 9 (migración 10).** Agrega la tabla `telegram_suscriptores` (`id`, `telefono` único, de 8 a 15 dígitos y con el código del país; `chat_id` único; `activo`; `creado_en`), con RLS y sin permisos para la Data API. No tiene claves foráneas: la unión con un cliente es por el número, comparado con `clientes.telefono` normalizado ([ADR 004](decisiones/004-notificaciones-telegram.md)). Con ella, la base tiene 27 tablas.
 
 ## Decisiones de modelado
 

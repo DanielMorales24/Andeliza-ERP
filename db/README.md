@@ -26,16 +26,17 @@ Andeliza se instala **una vez por cliente** (decisión D-07): el mismo código, 
 | 7 | `migrations/07_migracion_fase6.5.sql` | Preparación para producción: formato regional, paleta, elecciones del catálogo maestro y asistente inicial (14 columnas en `configuracion_negocio`, 1 en `usuarios`, 4 `CHECK` y la función `completar_onboarding`) | Sí |
 | 8 | `migrations/08_migracion_fase6.5_categorias.sql` | Categorías nuevas: las cuentas 6106 (servicios), 6107 (impuestos) y 4206 (comisiones), y `registrar_gasto` y `registrar_ingreso` validando contra el plan de cuentas | Sí |
 | 9 | `migrations/09_migracion_semana6.sql` | Semana 6: método de pago de cada venta (Caja o Bancos), anulación de facturas sin borrar nada (`anular_venta`), consumo de los kits en `detalle_venta`, métodos activos del negocio y el permiso `facturas.anular` | Sí |
-| 10 | `functions.sql` | Las 41 funciones y triggers: venta, numeración, partida doble, cobros, pagos, anulación de facturas, login, usuarios, roles y permisos | Sí: todo es `CREATE OR REPLACE` |
-| 11 | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba) | `seed.sql` solo una vez; `seed-produccion.sql` sí (no repite nada) |
+| 10 | `migrations/10_migracion_semana9_telegram.sql` | Semana 9: la tabla `telegram_suscriptores` para los avisos por Telegram ([ADR 004](../docs/decisiones/004-notificaciones-telegram.md)), con RLS y sin permisos para la Data API | Sí |
+| 11 | `functions.sql` | Las 41 funciones y triggers: venta, numeración, partida doble, cobros, pagos, anulación de facturas, login, usuarios, roles y permisos | Sí: todo es `CREATE OR REPLACE` |
+| 12 | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba) | `seed.sql` solo una vez; `seed-produccion.sql` sí (no repite nada) |
 
-Después de la cadena la base tiene **26 tablas y 2 vistas**.
+Después de la cadena la base tiene **27 tablas y 2 vistas**.
 
 > **Importante para el repositorio.** Hasta la Fase 6.5 (semana 5) la carpeta `migrations/` solo tenía 01 a 04 y `functions.sql` era el de la Fase 4. Con eso una instalación desde cero **no funcionaba**: `seed.sql` fallaba (`column "rol_id" of relation "usuarios" does not exist`) y la base quedaba sin usuarios, sin roles y sin función de inicio de sesión. Desde esta entrega están todas las migraciones y el `functions.sql` de la Fase 7, que es el mismo que ya corre en la base de desarrollo.
 
 ## Instalación de una instancia nueva (producción)
 
-1. **Crea un proyecto nuevo de Supabase** para el cliente. En *SQL Editor* ejecuta, uno por uno y en orden, los archivos 1 a 10 de la tabla y al final `seed-produccion.sql` (antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal: si no, la política de contraseñas detiene el seed y no se crea ningún usuario). Cada migración trae su `BEGIN` y su `COMMIT`. El seed también: si algo falla no deja nada a medias.
+1. **Crea un proyecto nuevo de Supabase** para el cliente. En *SQL Editor* ejecuta, uno por uno y en orden, los archivos 1 a 11 de la tabla y al final `seed-produccion.sql` (antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal: si no, la política de contraseñas detiene el seed y no se crea ningún usuario). Cada migración trae su `BEGIN` y su `COMMIT`. El seed también: si algo falla no deja nada a medias.
 2. **El seed comprueba sus requisitos.** Se detiene con un mensaje claro si falta la migración 07 (`Falta la migración 07…`) o `functions.sql` (`Falta functions.sql…`), y avisa sin cambiar nada si la base ya tiene usuarios.
 3. **Qué queda cargado.** El negocio se llama `JCL Sport`, con el logo genérico `/img/logo.png`, zona `America/Tegucigalpa`, 30 días de crédito, la contabilidad sin iniciar, sin CAI y con "unidad" y "par" como unidades de venta. RTN, dirección, teléfono y correo quedan vacíos: los llena el administrador en el asistente. Hay dos usuarios con el rol `admin` de fábrica: `admin` (*Administrador del Sistema*, con el asistente pendiente) y `soporte` (*Administrador de Soporte*, sin él). Los dos con la contraseña temporal que pusiste en lugar del marcador y con el cambio obligatorio. Y nueve categorías: Camisetas, Pantalones, Calzado, Balones, Accesorios, Gorras, Medias, Sudaderas y Conjuntos.
 4. **Seguridad: la contraseña temporal nunca se sube al repositorio.** Se pone solo en la copia local con la que se ejecuta el seed. Entra con `soporte` y con `admin` y cámbialas **antes** de dar a conocer la dirección de la instancia.
@@ -46,7 +47,7 @@ Para otro cliente, copia `seed-produccion.sql`, cambia el nombre del negocio y, 
 
 ## Base de desarrollo nueva
 
-Ejecuta los archivos 1 a 10 y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Ninguna tiene el asistente pendiente, así que entran directo al sistema.
+Ejecuta los archivos 1 a 11 y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Ninguna tiene el asistente pendiente, así que entran directo al sistema.
 
 ## Base que ya está en una fase anterior
 
@@ -90,6 +91,21 @@ SELECT SUM(debe) = SUM(haber) AS cuadra FROM partida_lineas;                   -
 ```
 
 Después del `git push`: una venta de prueba con tarjeta debe aparecer en el libro diario cargando **Bancos**, y una en efectivo, **Caja**. Si la anulas, el stock vuelve, aparece la contrapartida en el libro diario y en *Configuración → Auditoría* queda «Anuló la factura…».
+
+## Avisos por Telegram: migración 10 (Semana 9, base que ya tiene la 09)
+
+La `10_migracion_semana9_telegram.sql` crea la tabla `telegram_suscriptores`. Une el número de celular de una persona, con el código del país, con su chat del bot. Trae RLS y les quita todo permiso a los roles de la Data API, aunque `seguridad.sql` no se vuelva a correr.
+
+1. **Ejecuta solo la 10 en la base de cada instancia que vaya a usar los avisos** (primero desarrollo). Solo agrega una tabla, trae `BEGIN` y `COMMIT` y se puede repetir. **No vuelvas a correr `functions.sql`.**
+2. **El orden con el `git push` no importa.** Sin las variables `TELEGRAM_*`, el código no toca esta tabla. Lo que sí importa es aplicarla **antes** de configurar esas variables ([`operacion.md`](../docs/operacion.md#12-avisos-por-telegram-y-monitoreo)).
+
+**Verificación.**
+
+```sql
+SELECT rowsecurity FROM pg_tables WHERE tablename = 'telegram_suscriptores';                  -- true
+SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public';                                   -- 27
+SELECT has_table_privilege('anon', 'telegram_suscriptores', 'SELECT');                        -- false (solo en Supabase)
+```
 
 ## Puesta en producción de la Fase 6.5 (base que ya está en la Fase 6)
 
@@ -149,6 +165,8 @@ La migración 05 **no borra a ningún usuario**: cada uno conserva su id, nombre
 - La migración **no crea usuarios**. Si quieres las cuentas `contador` y `supervisor` de demostración, créalas en *Configuración → Usuarios* y desmarca "Pedir que la cambie en su primer inicio de sesión".
 
 ## Cómo se verificó
+
+**Migración 10 (Semana 9).** La cadena `01 → 10 → functions.sql → seguridad.sql` se instaló desde cero en PostgreSQL 15.20 local: quedaron 27 tablas, la nueva con RLS. La 10 se repitió sin errores. Una prueba de integración la aplica **sola** sobre la base (sin repetir `seguridad.sql`), le da todos los permisos a un rol `anon` como hace Supabase, la repite y comprueba que `anon` ya no puede leer, insertar, cambiar ni borrar (`tests/integration/telegram.test.js`).
 
 **Migración 09 (Semana 6).** La cadena `01 → 09 → functions.sql` se instaló desde cero con `seed.sql` y con los tres seeds de producción (con una contraseña temporal solo en una copia local), y el administrador entra al cambio de contraseña. Se simuló la actualización de un cliente: base con 01 a 08, el `functions.sql` anterior y ventas hechas con el código anterior (contado, kit y crédito); luego la 09 con el código anterior todavía en línea (siguió vendiendo), la 09 otra vez y el código nuevo: las ventas viejas quedaron sin método, la venta nueva con tarjeta cargó Bancos, el kit viejo se anuló con la receta actual, la venta al crédito vieja se cobró por transferencia y la balanza cuadró. La regresión diferencial (546 respuestas del código anterior contra el nuevo) solo cambió lo esperado: campos nuevos en las respuestas, la forma de pago en el PDF, el permiso nuevo en la matriz y las pantallas rediseñadas; ventas, detalle, stock, partidas, abonos y saldos quedaron idénticos.
 

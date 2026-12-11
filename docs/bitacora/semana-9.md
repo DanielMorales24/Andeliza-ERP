@@ -15,6 +15,8 @@
 - La aplicación instalada y probada en un iPhone real.
 - El panel de inicio ya no se desliza de lado en el celular.
 - Una prueba de restauración de un respaldo: `pg_dump` de JCL Sport y `pg_restore` en un PostgreSQL local, verificada fila por fila.
+- Avisos de compra por Telegram, con el cliente identificado por su celular, y una alerta al administrador si la base deja de responder ([ADR 004](../decisiones/004-notificaciones-telegram.md)).
+- El resumen del proyecto en una página, [`docs/resumen.md`](../resumen.md).
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
 
@@ -180,6 +182,47 @@ Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana 
 - **Al terminar** se borraron el respaldo, la base local y el servidor portable.
 - **Evidencia:** [`restauracion-respaldo.txt`](../evidencias/semana-9/restauracion-respaldo.txt), sin ninguna fila ni cifra del negocio.
 
+### 10. Avisos por Telegram y monitoreo: decisión del autor e instrucción a la IA
+
+Se resolvió en el commit `feat: notificaciones por telegram con vinculacion por celular y webhook`. La decisión completa está en el [ADR 004](../decisiones/004-notificaciones-telegram.md).
+
+- **Contexto:** Había que avisarle al cliente de su compra y alertar al administrador si una instancia pierde la conexión con su base. Todo tenía que quedar listo esta semana, en funciones serverless y con una instancia por negocio.
+- **Análisis de la IA:** Pedí primero la API de WhatsApp de Meta. Antes de programar, el análisis encontró tres límites:
+  - fuera de las 24 horas siguientes al último mensaje del cliente, Meta solo entrega **plantillas aprobadas**, así que casi ningún aviso habría llegado;
+  - Meta exige el **permiso** de cada cliente, y la tabla de clientes no lo guarda;
+  - cada plantilla entregada **cuesta**.
+
+  Propuso tres maneras de pedir el permiso.
+- **Decisión del Autor:**
+  - **Telegram en lugar de WhatsApp.** Además de las plantillas, la verificación del negocio en Meta tarda de 2 a 7 días. Telegram es gratuito, inmediato y sin plantillas. No usé ninguna de las tres opciones de permiso.
+  - **El número de celular como identificador**, porque a un cliente no se le puede pedir un «chat ID». Va en una **tabla independiente**, `telegram_suscriptores`, para no tocar la tabla de clientes.
+  - **El botón «Compartir mi número»** en lugar del número escrito, que propuso el análisis y aprobé porque evita la suplantación.
+  - **A futuro, un solo bot para todos los negocios con *deep linking*** (`?start=jclsport`, `?start=lasflores`), documentado en el ADR, sin programarlo ahora.
+- **Instrucción a la IA:**
+  - la migración 10;
+  - `services/telegramService.js` con 3 s de límite y `try/catch`;
+  - el webhook `POST /api/telegram/webhook`;
+  - la página `/suscripcion` con el QR;
+  - la casilla «Notificar por Telegram» en el POS, sin hacer esperar la respuesta;
+  - `GET /api/cron/salud` con `CRON_SECRET` y 30 minutos entre alertas;
+  - una prueba real con mi bot antes de detenerse;
+  - después, pruebas unitarias e integración del webhook, del cron y del cobro.
+- **Resultado:**
+  - **El bot.**
+    - `/start` responde con el botón «Compartir mi número».
+    - Solo vincula el contacto propio (`contact.user_id = from.id`). Un número escrito o el contacto de otra persona reciben la explicación.
+    - El número se normaliza con el código del país y se busca entre los clientes activos. `/stop` o bloquear el bot lo dan de baja.
+    - El webhook exige el secreto que Telegram manda en cada llamada.
+  - **El cobro.** La casilla solo aparece si la instancia tiene bot, y solo una venta **nueva** avisa: un cobro `repetida` no avisa dos veces. La consulta de la suscripción se hace antes de responder, y el mensaje después, con `waitUntil` de Vercel y sin paquetes nuevos. La vista de éxito dice qué pasó con el aviso.
+  - **El monitoreo.** 404 sin `CRON_SECRET` y 401 con otro secreto. Responde 503 con la base caída o colgada más de 5 s, y alerta como máximo cada 30 minutos.
+  - **La política de privacidad** lo declara, solo en la instancia que usa el bot.
+  - **La base suma una tabla** (migración 10, 27 tablas), con su propio RLS y sin permisos para la Data API.
+  - **La prueba real con el bot:** 20 comprobaciones en una primera vuelta y 10 en la segunda (ver «Problemas encontrados»). Recibí los 9 mensajes en mi Telegram.
+  - **Pruebas nuevas:** 88 (44 unitarias y 44 de integración).
+  - **Mutaciones:** se detectaron las 34, después de reforzar 4 pruebas débiles.
+  - **El pipeline**, en verde en Node 20 y 24 antes de subir a `main`.
+  - **Sin dependencias nuevas.**
+
 ## Decisiones técnicas
 
 | Decisión | Alternativas | Por qué |
@@ -205,25 +248,34 @@ Al cerrar la corrección quedaron dos deudas declaradas. No pasaron a la semana 
 | Respaldo lógico con `pg_dump`, restaurado en un PostgreSQL portable | *Restore to a new project* o *Point in Time Recovery* de Supabase | El plan gratuito no los tiene. El respaldo lógico se restaura en cualquier PostgreSQL, sin depender del plan |
 | Respaldar JCL Sport para la prueba | La base de desarrollo | Decisión del autor. La de desarrollo está pausada por el límite de dos proyectos del plan gratuito. `pg_dump` solo lee, y fue la única conexión a producción |
 | Comparar la base restaurada con el contenido del respaldo, fila por fila | Contar filas en producción después de restaurar | Producción sigue vendiendo: un conteo posterior podría no coincidir sin que la restauración falle. La huella por tabla detecta también una fila cambiada, no solo una de más o de menos |
+| Telegram para los avisos | WhatsApp Cloud API; SMS; correo | Decisión del autor (sección 10). Telegram es gratuito y no exige plantillas ni verificación. WhatsApp pedía todo eso; el SMS cuesta por mensaje; el correo se lee tarde |
+| El cliente comparte su número con el botón de Telegram | Que escriba su número; pedirle su «chat ID» | Con el número escrito, cualquiera recibiría los avisos de otro cliente. El «chat ID» no lo conoce nadie. El botón trae el número que Telegram ya verificó |
+| Una tabla aparte, unida por el número | Una columna en `clientes` | Decisión del autor. La ficha del cliente no cambia, y un número compartido por varios clientes se vincula una sola vez |
+| Un bot por instancia | Un bot común para todos con *deep linking* | Telegram entrega las actualizaciones de un bot a una sola dirección. El bot común necesita un punto de entrada que reparta entre instancias: queda como evolución en el ADR 004 |
+| Buscar la suscripción antes de responder y enviar después, con `waitUntil` de Vercel | Esperar el envío; enviar sin `waitUntil`; agregar `@vercel/functions` | La caja no espera a Telegram, pero sabe si el aviso sale. Sin `waitUntil`, Vercel puede congelar la función con el envío a medias. Se lee del mismo contexto que usa el paquete, sin agregarlo |
+| `/api/cron/salud` llamado por un servicio externo cada 5 minutos | Vercel Cron | En el plan gratuito, Vercel Cron corre una vez al día. Además, el servicio externo detecta también una caída de Vercel, que la ruta no puede avisar |
+| 30 minutos entre alertas, en la memoria de la instancia | Guardarlo en la base; una alerta por llamada | La base es justo lo que está caído. Una alerta cada 5 minutos se vuelve ruido. Si Vercel cambia de instancia puede llegar una de más, y se acepta |
 
 ## Resultados de las pruebas
 
 | Prueba | Resultado |
 |---|---|
-| Unitarias | **172 de 172**: 63 de antes y 109 nuevas (CSV 18, tipo de cambio 24, manifiesto y `asset()` 19, Service Worker 48) |
-| Integración | **160 de 160**: 108 de antes y 52 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26; cobro con la clave repetida 4) |
+| Unitarias | **216 de 216**: 63 de antes y 153 nuevas (CSV 18, tipo de cambio 24, manifiesto y `asset()` 19, Service Worker 48, Telegram 44) |
+| Integración | **204 de 204**: 108 de antes y 96 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26; cobro con la clave repetida 4; Telegram y monitoreo 44) |
 | Extremo a extremo (Chromium) | **10 de 10**: el flujo de venta y 9 nuevas (etiquetas en tres pantallas; caché sin nada privado y pantalla sin conexión con la red cortada; 5 del cobro sin duplicados) |
 | Prueba de mutaciones: 29 protecciones rotas a propósito | **29 de 29 detectadas** |
 | Mutaciones del arreglo de la clave del cobro | **5 de 5 detectadas**, más 1 equivalente: quitar la renovación después de un cobro exitoso no se puede observar, porque para volver a cobrar hay que cambiar el carrito y eso ya la renueva |
 | Mutaciones de las dos deudas de idempotencia | **13 de 13 detectadas**: 8 en el navegador y 5 en el servidor |
+| Mutaciones de los avisos por Telegram y el monitoreo | **34 de 34 detectadas**: 30 en la primera corrida; las otras 4 mostraron pruebas débiles, que se reforzaron |
+| Prueba real con el bot de Telegram (11 de diciembre) | Primera vuelta: 16 de 20, por un teléfono ficticio inválido en los datos de la prueba. Segunda vuelta: **10 de 10** |
 | Las pruebas nuevas del cobro, contra el código **sin** arreglar | Las 3 de la recarga fallaron: sin las comprobaciones del almacenamiento, el reintento después de recargar enviaba otra clave, y el servidor habría registrado una segunda venta. Las 2 del método y el cliente también fallaron: con el código anterior, cambiar a Tarjeta y reintentar registró dos ventas |
 | `npm audit --omit=dev` | 0 vulnerabilidades |
-| Sintaxis de los 123 archivos JS y compilación de las 41 plantillas EJS | Sin errores |
+| Sintaxis de los 137 archivos JS y compilación de las 42 plantillas EJS | Sin errores |
 | Dependencias nuevas | 0 |
-| Base de datos | Sin cambios: 26 tablas, sin migración nueva |
+| Base de datos | Una migración nueva, la 10: 27 tablas. Solo agrega `telegram_suscriptores`, con su RLS |
 | Prueba de restauración del respaldo de JCL Sport (10 de diciembre) | **Exitosa**: 26 de 26 tablas de la aplicación idénticas fila por fila, más las 39 de `auth`, `storage` y `realtime`. Las secuencias, funciones, disparadores, índices, llaves y RLS están completos y la balanza cuadra. `pg_restore` dio los 3 errores esperados de `supabase_vault` |
 
-Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 01 → 09, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas. La prueba de restauración corrió contra PostgreSQL 17.12, la versión mayor de Supabase.
+Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 01 → 10, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas. La prueba de restauración corrió contra PostgreSQL 17.12, la versión mayor de Supabase.
 
 ## Problemas encontrados y cómo se resolvieron
 
@@ -265,10 +317,29 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
     - **Probado por mí en un iPhone real:** la pantalla ya no se desliza de lado, y la tabla de «Últimas ventas» se desliza dentro de su recuadro.
     - **El pipeline, en verde** en Node 20 y Node 24: 332 pruebas de Jest y 10 de extremo a extremo.
     - **Sin cambios en el servidor ni en la base.**
+- **La prueba real con el bot falló en 4 comprobaciones la primera vez.** Antes de tocar nada se buscó la causa:
+  - era el dato de la prueba, no el código: el cliente ficticio tenía el teléfono «0000-0001»;
+  - la regla quita el «00» internacional y deja 6 dígitos, que no es un celular, así que el bot respondió, bien, «No encontramos este número»;
+  - en Centroamérica ningún número empieza con 0. Con «1000-0001» pasaron las 10 comprobaciones.
+- **Con la base caída, el log mostraba la traza completa.** `pg` lanza un `AggregateError` con el mensaje vacío, y el log volcaba el objeto entero. Ahora `motivo()` (`utils/errores.js`) deja una línea, por ejemplo «ECONNREFUSED».
+- **Una mutación dejó a Jest esperando para siempre.** Con el monitoreo sin límite de tiempo, la prueba de la base colgada falló a los 15 s, como debía, pero la petición quedó abierta y Jest no terminó. Se detuvo a mano y la corrida siguiente usó `--forceExit`.
+- **Cuatro pruebas débiles**, que encontraron las mutaciones. Se reforzaron antes de la corrida final (ver [`pruebas.md`](../pruebas.md#5-cómo-se-sabe-que-las-pruebas-detectan-errores)):
+  - el número escrito solo se probaba con guion;
+  - ninguna prueba llegaba al `catch` exterior del webhook;
+  - ninguna cobraba después de un `/stop`;
+  - ninguna probaba un secreto esperado que no es texto.
 
 ## Uso de inteligencia artificial
 
 **Herramienta.** Claude (Anthropic) como asistente de programación, en una sesión de trabajo sobre una copia local del repositorio. Tuvo la terminal del equipo y, con mi aprobación, descargó los binarios de PostgreSQL para las pruebas. Esta semana también usó mi sesión del GitHub CLI, a pedido mío, para crear los issues #31, #32 y #33 y sus etiquetas. Al cerrar la semana, a pedido mío, publicó la rama, abrió el Pull Request y creó el tag `semana-9`. Después lo movió al último commit de `main`, que trae la documentación final y el arreglo del panel en el celular. Ese arreglo lo subió directo a `main`, con mi autorización, cuando el pipeline de la rama salió en verde. Para verlo consultó el pipeline con el GitHub CLI.
+
+**Para los avisos por Telegram** (sección 10):
+
+- **El token.** Usó el de mi bot de pruebas, solo en la prueba local. Consultó el bot (`getMe` y `getWebhookInfo`, de solo lectura) y le envió a mi chat los 9 mensajes de la prueba.
+- **El bot no se tocó.** No registró el webhook ni cambió su configuración.
+- **Dónde estuvo el token.** En un archivo temporal fuera del repositorio, que borró al terminar. No aparece en ningún commit ni en la evidencia.
+- **La web.** Confirmó dos datos para `operacion.md`: el límite de Vercel Cron en el plan gratuito y que cron-job.org permite cabeceras.
+- **`main` y el tag.** El commit de código lo subió directo a `main`, a pedido mío, cuando el pipeline de su rama salió en verde. Al final movió el tag `semana-9` al último commit.
 
 **Acceso a las bases.** Para la prueba de restauración, a pedido mío, ejecutó un solo `pg_dump` contra la base de JCL Sport, de solo lectura, con las credenciales que yo puse en mi `.env`.
 
@@ -276,6 +347,7 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - No hizo ninguna otra consulta en producción: la verificación fue contra el respaldo, en un PostgreSQL local.
 - Antes había intentado conectarse a la base de desarrollo, que resultó pausada.
 - Consultó rutas públicas de solo lectura de las instancias (`/salud` y `/manifest.json`).
+- En los avisos por Telegram no se conectó a ninguna base real: todo corrió en la base local de pruebas.
 - No tuvo acceso a Vercel ni al panel de Supabase. Los commits llevan solo los mensajes que yo dicté; el uso de IA se declara aquí y no en el historial de git.
 
 **Qué pedí.** Que leyera el proyecto completo antes de programar y me presentara un plan, y que trabajara en tres fases con mi aprobación entre cada una: código, base de datos y documentación. Lo pedido salía de la rúbrica:
@@ -292,6 +364,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - ***Network-first* solo para el HTML público.** Casi todo el HTML del sistema es privado y lleva `no-store` desde la semana 8.
 - ***Cache-first* con la huella del contenido.** Sin ella, el POS quedaría con JavaScript viejo después de cada despliegue.
 - **La política de privacidad actualizada.** El carrito guardado en el navegador nunca se había declarado.
+- **En los avisos por Telegram:**
+  - el botón «Compartir mi número» en lugar del número escrito, para evitar la suplantación;
+  - el secreto del webhook;
+  - un bot por instancia, por el límite de un webhook por bot;
+  - la casilla solo con bot y solo en ventas nuevas;
+  - el párrafo de la política de privacidad;
+  - las pruebas de integración del webhook, del cron y del cobro.
 
 **Lo que corregí en la revisión.**
 
@@ -309,6 +388,9 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Nada se declara real o de prueba sin confirmarlo conmigo.** La bitácora decía que toda la evidencia era inventada, y las capturas del iPhone son de JCL Sport en producción. Queda como regla para las semanas que siguen.
 - **En iOS se instala con Safari, obligatorio**, y en Android con Chrome o el navegador del fabricante. La URL de desarrollo es `andeliza-erp.vercel.app`, no `andeliza-dev`.
 - **La prueba de restauración, con JCL Sport.** La IA se detuvo al encontrar pausada la base de desarrollo. Decidí usar JCL Sport solo para el `pg_dump`, de solo lectura.
+- **Telegram en lugar de WhatsApp**, y el celular como identificador en una tabla aparte. La decisión y su motivo están en la sección 10.
+- **La visión de un solo bot para todos los negocios con *deep linking*** queda documentada en el ADR 004 como evolución, sin programarla ahora.
+- **El token del bot de pruebas** lo revoco con BotFather al terminar, porque pasó por la conversación con la IA.
 
 **Qué se verificó.**
 
@@ -335,6 +417,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 
    Una primera diferencia en 11 tablas resultó ser la zona horaria de la comparación, no del respaldo ([`restauracion-respaldo.txt`](../evidencias/semana-9/restauracion-respaldo.txt)).
 9. El panel de inicio en Chromium a 360, 390, 768, 1024 y 1280 px, antes y después del arreglo del desbordamiento (en «Problemas encontrados»).
+10. Los avisos por Telegram con el bot real, contra el servidor local ([`telegram-prueba-real.txt`](../evidencias/semana-9/telegram-prueba-real.txt)):
+    - el webhook rechaza a quien no trae el secreto;
+    - un número escrito o el contacto de otra persona no vinculan, y el contacto propio sí;
+    - una venta con la casilla avisa, y su reintento no;
+    - `/stop` da de baja;
+    - con la base detenida llega la alerta, y no se repite.
+11. Las 34 mutaciones de las protecciones nuevas, todas detectadas después de reforzar 4 pruebas.
 
 **Lo que reviso yo antes de fusionar.**
 
@@ -365,6 +454,10 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Un respaldo que nunca se restauró no está probado.** La prueba encontró dos cosas que el comando solo no dice: los 3 errores esperables fuera de Supabase, y que las imágenes no viajan en el respaldo de la base.
 - **Una comparación que falla se entiende antes de corregirla.** Las 11 tablas «distintas» eran la misma hora escrita en otra zona. Ajustar la comparación sin buscar la causa habría escondido un problema real, si lo hubiera habido.
 
+- **Una integración se elige por sus reglas, no por su API.** La API de WhatsApp se programa en una tarde. Las plantillas, el permiso de cada cliente y la verificación del negocio decidían si los avisos llegaban.
+- **Un dato que cualquiera puede escribir no identifica a nadie.** El botón de Telegram trae un número verificado: cierra la suplantación sin pedirle nada más al cliente.
+- **Las mutaciones encuentran las pruebas que solo prueban un caso.** El número escrito se probaba solo con guion, y la baja con `/stop`, solo en el bot y no en el cobro.
+
 ## Lo que falta y deuda declarada
 
 - **La verificación de [`operacion.md`](../operacion.md#4-verificar-una-instancia) después de fusionar**, en JCL Sport y Las Flores. El PR #34 ya pasó el pipeline, se fusionó y cerró #31, #32 y #33.
@@ -376,6 +469,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
+- **Activar los avisos en JCL Sport y Las Flores**, si se decide. Hoy el código está publicado pero apagado. Hay que aplicar la migración 10 en su base, configurar las variables, registrar el webhook y dar de alta el monitor externo ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
+- **Revocar el token del bot de pruebas** y crear uno por instancia.
+- **Probar el webhook en una instancia publicada**, con Telegram llamándolo de verdad, y comprobar que `waitUntil` de Vercel no corta el aviso.
+- **Un solo bot para todos los negocios con *deep linking***, la evolución del [ADR 004](../decisiones/004-notificaciones-telegram.md).
+- **Una E2E de la casilla «Notificar por Telegram».** El servidor está probado; lo que hace `pos.js` se revisó a mano.
+- **Los avisos de stock bajo y de facturas vencidas (HU-30)**, que siguen pendientes.
+- **Regenerar `docs/db-export.json`** desde una base con la migración 10. Hoy describe las 26 tablas de antes.
 - **Una E2E del panel en el celular** que compruebe que la página no se desliza de lado. La medición del arreglo se hizo con un script aparte, y los datos de prueba no traen ventas para dibujar la tabla.
 - **Exportar por partes** si algún negocio llegara a pasar de 4 MB en un solo año.
 - **La tasa oficial del Banco Central**, si un negocio la necesita para su contabilidad.
@@ -393,8 +493,10 @@ En [`evidencias/semana-9/`](../evidencias/semana-9/):
 
 | Archivo | Qué contiene |
 |---|---|
-| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 342 pruebas, después de resolver las dos deudas de idempotencia |
-| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro, las 13 de las dos deudas de idempotencia y las pruebas que fallaron con cada una |
+| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 430 pruebas, después de los avisos por Telegram |
+| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro, las 13 de las dos deudas de idempotencia, las 34 de los avisos por Telegram y las pruebas que fallaron con cada una |
+| `telegram-prueba-real.txt` | La prueba con el bot real contra el servidor local y la base de pruebas: qué se simuló, las dos vueltas, la causa de las 4 fallas y los mensajes que recibí. Sin el token ni mi chat |
+| `suscripcion-telegram.png` y `pos-notificar-telegram.png` | La página `/suscripcion` con el QR del bot de pruebas, y la casilla «Notificar por Telegram» del POS, deshabilitada sin cliente, tomadas del servidor local |
 | `verificacion-http.txt` | Lo que muestra cada ruta nueva: manifiesto, `sw.js`, `robots.txt`, `/offline`, favicon, `/salud`, el 404 en HTML y en JSON, los metadatos del acceso, el panel con el tipo de cambio, el CSV (cabeceras y BOM), un año fiscal inválido y el vendedor sin permiso |
 | `ventas-anio-fiscal-2026-ejemplo.csv` | Un CSV exportado de la base de pruebas, con el cliente `=HYPERLINK(…)` neutralizado |
 | `pantalla-sin-conexion.png` y `pantalla-sin-conexion-celular.png` | La pantalla sin conexión, en escritorio y en celular |

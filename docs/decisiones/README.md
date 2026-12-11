@@ -7,6 +7,7 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [001](001-stack-vercel-supabase.md) | Vercel y Supabase como plataforma, con Node.js, Express y EJS | Vigente |
 | [002](002-una-instancia-por-cliente.md) | Una instancia por cliente con el mismo código | Vigente |
 | [003](003-anulacion-por-contrapartida.md) | Una factura se anula con una contrapartida contable, nunca se borra | Vigente |
+| [004](004-notificaciones-telegram.md) | Avisos por Telegram, con el cliente identificado por su número de celular | Vigente |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

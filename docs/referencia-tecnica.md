@@ -56,18 +56,24 @@ models/dashboard.js     Panel de inicio: ventas del día, cobranza, stock, factu
 public/js/iconos.js     Íconos de línea compartidos por el servidor (EJS) y el navegador (Alpine)
 public/js/estadisticas.js, dashboard.js   Filtros y gráficos de Chart.js
 views/                 EJS: layouts, partials y una carpeta por módulo
-db/                    migrations/ (01 a 09), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
+db/                    migrations/ (01 a 10), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
 docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs/decisiones/ guarda los ADR
 ```
 
 **Semana 6.** No hay archivos de código nuevos: el método de pago, la anulación y el diseño del acceso viven en los módulos que ya existían (ver `docs/arquitectura.md`). En la base se agrega `db/migrations/09_migracion_semana6.sql`.
 
-**Archivos nuevos de la semana 9** (sin cambios en la base):
+**Archivos nuevos de la semana 9** (en la base, solo la migración 10, de los avisos):
 
 - **Aplicación instalable:** `controllers/pwa.js` (manifiesto dinámico y `/offline`), `public/manifest.json` (su base), `public/sw.js` (Service Worker), `public/icons/` y `public/favicon.ico`, `views/offline.ejs` y `views/partials/meta.ejs` (lo mínimo de toda página).
 - **Recursos y buscadores:** `utils/assets.js` (`asset()`, versionado por hash) y `public/robots.txt`.
 - **Exportación e integración:** `utils/csv.js` (generador de CSV) y `services/externoService.js` (tipo de cambio).
-- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`) y `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor).
+- **Avisos por Telegram y monitoreo** ([ADR 004](decisiones/004-notificaciones-telegram.md)):
+  - el transporte y los avisos: `services/telegramService.js` y `services/avisosService.js`;
+  - el bot y `/suscripcion`: `controllers/telegram.js`, `routes/telegram.js` y `views/suscripcion.ejs`;
+  - el monitoreo: `controllers/monitoreo.js` y `routes/monitoreo.js`;
+  - la tabla: `models/telegram.js` y `db/migrations/10_migracion_semana9_telegram.sql`;
+  - utilidades: `utils/telefono.js`, `utils/secretos.js` y `utils/segundoPlano.js`.
+- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`), `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor) y `tests/{unit,integration}/telegram.test.js` (avisos y monitoreo).
 
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
@@ -123,7 +129,11 @@ a unos 4.5 MB y el servidor rechaza imágenes de más de 4 MB.
     (`tests/e2e/cobro-sin-duplicados.spec.js`).
 - **Carrito guardado**: sobrevive a recargar la página (12 horas, por usuario), con la clave del cobro en curso. Al recuperarlo se
   ajusta a precios y stock actuales.
-- **Éxito**: indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, con botones Imprimir PDF, Descargar y Nueva venta.
+- **Notificar por Telegram** (semana 9, solo si la instancia tiene bot): una casilla desmarcada en cada venta y deshabilitada sin cliente.
+  - Si la caja la marca y la venta es **nueva**, se le avisa al cliente suscrito. Un cobro `repetida` no vuelve a avisar.
+  - El cobro manda `notificar_telegram` y la respuesta trae `telegram`: `en_camino`, `sin_telefono`, `sin_suscripcion` o `no_disponible`; `null` si no se pidió.
+  - El mensaje sale después de responder. Ver «Avisos por Telegram y monitoreo».
+- **Éxito**: indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, y qué pasó con el aviso por Telegram si se pidió. Botones Imprimir PDF, Descargar y Nueva venta.
 
 ## Facturas (`/facturas`, solo administrador)
 
@@ -349,6 +359,30 @@ Nunca se guarda una respuesta con `Cache-Control` `no-store` o `private` (toda p
 - **Caché.** En memoria, 6 h. Si falla, reintenta a los 10 min y conserva el último dato bueno.
 - **Nunca lanza.** Ante cualquier falla devuelve `null` y el panel sale sin la tarjeta.
 - **Variables.** `TIPO_CAMBIO_URL` cambia el proveedor y `TIPO_CAMBIO_DESACTIVADO=1` lo apaga. Las pruebas lo apagan y simulan el proveedor: nunca salen a internet.
+
+### Avisos por Telegram y monitoreo
+
+[ADR 004](decisiones/004-notificaciones-telegram.md). La activación paso a paso está en [`operacion.md`](operacion.md#12-avisos-por-telegram-y-monitoreo).
+
+| Ruta | Acceso | Qué hace |
+|---|---|---|
+| `GET /suscripcion` | público | El QR y el botón que abren el bot (`https://t.me/<TELEGRAM_BOT_USUARIO>`), con los tres pasos. 404 sin el bot |
+| `POST /api/telegram/webhook` | público, con la cabecera `X-Telegram-Bot-Api-Secret-Token` | Atiende el bot. 404 sin `TELEGRAM_BOT_TOKEN` o sin `TELEGRAM_WEBHOOK_SECRET`; 401 con otro secreto. A Telegram siempre le responde 200 |
+| `GET /api/cron/salud` | público, con `CRON_SECRET` en `Authorization: Bearer` o en `?token=` | 200 `{ ok: true }`; 503 con la base caída o colgada más de 5 s, y la alerta por Telegram. 404 sin `CRON_SECRET` |
+
+**El bot** (`controllers/telegram.js`). Solo atiende chats privados:
+
+- `/start` saluda con el nombre del negocio y muestra el botón **«Compartir mi número»** (`request_contact`).
+- Al tocarlo, el contacto llega con `user_id`. Solo vincula si es el de quien escribe: un número escrito o el contacto de otra persona no vinculan.
+- El número se normaliza (`utils/telefono.js`): solo dígitos, con el código del país si tiene 8. Después se busca entre los clientes **activos**.
+- Si está, se guarda en `telegram_suscriptores`. Un número y un chat aparecen una sola vez: si el número llega desde otra cuenta, pasa a esa.
+- `/stop`, o bloquear el bot, deja la fila inactiva.
+
+**Los mensajes.** Van como texto plano, con 3 s de límite, y nunca lanzan (`services/telegramService.js`). El aviso de una venta (`services/avisosService.js`) lleva el negocio, el comprobante, la fecha, el total y si quedó pendiente; ni productos ni vendedor.
+
+**Después de responder.** El envío corre con `utils/segundoPlano.js`, que lo registra con `waitUntil` de Vercel cuando existe, para que la función no se congele antes de terminar.
+
+**Las alertas.** El monitoreo (`controllers/monitoreo.js`) se registra antes del middleware del negocio. Avisa a `TELEGRAM_CHAT_ID_ALERTAS` como máximo una vez cada 30 minutos por instancia, y nombra la instancia por `URL_PUBLICA` o el dominio.
 
 ## Perfil y menú de usuario
 
