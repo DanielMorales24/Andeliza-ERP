@@ -253,7 +253,7 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | `[pdf]`, `[storage]` | El logo no está o no es válido (el PDF sale sin logo), o no se pudo borrar una imagen vieja | Revisar el logo en *Configuración* y el bucket |
 | `[externo]` | El proveedor del tipo de cambio no respondió o respondió mal | Nada urgente: el panel sigue funcionando. Si dura días, cambiar de proveedor o apagarlo (sección 7) |
 | `[telegram]` | Telegram rechazó un mensaje (por ejemplo, la persona bloqueó el bot), no respondió en 3 s, o la base falló al vincular un número | Nada urgente: la venta ya quedó registrada. Si es «Unauthorized», el token cambió: actualizar `TELEGRAM_BOT_TOKEN` |
-| `[monitoreo]` | `/api/cron/salud` no llegó a la base | Lo mismo que `[salud]`. La alerta por Telegram ya salió (o salió hace menos de 30 minutos) |
+| `[monitoreo]` | `/api/cron/salud` no llegó a la base, o una petición no la alcanzó y la confirmación 2 s después tampoco («detectado en una petición») | Lo mismo que `[salud]`. La alerta por Telegram ya salió (o salió hace menos de 30 minutos) |
 | `[segundo-plano]` | Falló una tarea que corre después de responder (el aviso de una venta) | Leer la causa; la venta no se ve afectada |
 
 ## 10. Problemas frecuentes
@@ -273,6 +273,8 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | No se puede facturar con CAI | El CAI venció o se agotó el rango (el panel lo avisaba) | Registrar el CAI nuevo en *Configuración → Negocio* |
 | El cliente no recibe el aviso por Telegram | La vista de éxito del cobro dice por qué: no se suscribió, su ficha no tiene un celular válido de 8 dígitos, o escribió `/stop` | Que se suscriba en `/suscripcion` con el número de su ficha. Si dice «va en camino» y no llega, ver `[telegram]` en los logs |
 | El bot no responde en Telegram | El webhook no está registrado, o el secreto no coincide | `getWebhookInfo` (sección 12): `url` y `last_error_message` |
+| Un administrador no recibe las alertas de ventas | No vinculó su Telegram, el enlace venció antes de abrirlo, escribió `/stop`, o su cuenta ya no es administradora | *Mi perfil*: si dice «Sin vincular», generar otro enlace (sección 12). Solo el rol administrador recibe las alertas |
+| «Este enlace no es válido o ya venció» en Telegram | El enlace ya se usó, pasaron más de 15 minutos o se generó uno más nuevo | Generar otro en *Mi perfil* y abrirlo enseguida |
 
 ## 11. Tareas periódicas
 
@@ -290,7 +292,7 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 
 ## 12. Avisos por Telegram y monitoreo
 
-Semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md). Las dos cosas son opcionales y se activan por instancia, con variables de entorno. Sin ellas no aparece nada nuevo.
+Semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md) (clientes) y [ADR 005](decisiones/005-alertas-duenos-telegram.md) (administradores). Todo es opcional y se activa por instancia, con variables de entorno. Sin ellas no aparece nada nuevo.
 
 ### Cómo se suscribe un cliente
 
@@ -300,10 +302,22 @@ Semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md). Las dos cosas so
 
 Desde entonces, al cobrar a ese cliente con **«Notificar por Telegram»** marcada, le llega el aviso: el negocio, el comprobante, la fecha y el total. Para darse de baja, escribe `/stop` o bloquea el bot.
 
+### Cómo vincula su Telegram un administrador (alertas de cada venta)
+
+Solo el rol **administrador** ve esta opción y la puede usar: para cualquier otro rol, el servidor responde 403 y lo anota en la auditoría.
+
+1. **Mi perfil.** Con su sesión iniciada, el administrador entra a *Mi perfil* (menú de su nombre, arriba a la derecha). En **Alertas de ventas por Telegram** toca **Generar enlace para vincular**.
+2. **Abrir el enlace.** Toca **Abrir en Telegram** en el celular o la computadora donde tiene Telegram (o **Copiar el enlace** y abrirlo allá) y presiona **Iniciar**.
+   - El enlace sirve **una sola vez** y vence en **15 minutos**. Si vence, se genera otro.
+   - No se comparte: quien lo abra primero recibiría las ventas.
+3. **La confirmación.** El bot responde «¡Listo! Recibirás alertas de ventas aquí.». En *Mi perfil*, **Ya lo vinculé: actualizar** muestra «Vinculado».
+
+Desde entonces, cada venta nueva le llega como «💰 Nueva venta: INT-000123 - L 1,234.50», sin datos del cliente. Para dejar de recibirlas: **Desvincular** en *Mi perfil*, `/stop` en el chat o bloquear el bot. Si deja de ser administrador o se desactiva su cuenta, deja de recibirlas solo.
+
 ### Activar los avisos en una instancia
 
 1. **Crear el bot**, uno por instancia: en Telegram, [@BotFather](https://t.me/BotFather) → `/newbot`. Da el token y el usuario.
-2. **Aplicar la migración 10** en la base de la instancia: `db/migrations/10_migracion_semana9_telegram.sql`, en el SQL Editor de Supabase. Ver [`db/README.md`](../db/README.md).
+2. **Aplicar las migraciones 10 y 11** en la base de la instancia, en ese orden: `db/migrations/10_migracion_semana9_telegram.sql` (clientes) y `db/migrations/11_migracion_semana9_duenos.sql` (administradores), en el SQL Editor de Supabase. Ver [`db/README.md`](../db/README.md).
 3. **El chat de alertas.** El administrador le escribe `/start` a su bot y obtiene el número de su chat **antes** de registrar el webhook. Mientras no haya webhook, Telegram guarda los mensajes y los entrega con `getUpdates`:
 
    ```bash
@@ -321,23 +335,31 @@ Desde entonces, al cobrar a ese cliente con **«Notificar por Telegram»** marca
    curl -s https://api.telegram.org/bot<TOKEN>/getWebhookInfo   # la url, y sin last_error_message
    ```
 
-6. **Comprobar:** abrir `/suscripcion`, suscribirse con el celular de un cliente de prueba y escribir `/stop`. Desde la semana 9 la política de privacidad incluye el párrafo de Telegram en esta instancia.
+6. **Comprobar:** abrir `/suscripcion`, suscribirse con el celular de un cliente de prueba y escribir `/stop`. Vincular el Telegram del administrador desde *Mi perfil*. La política de privacidad incluye el párrafo de Telegram en esta instancia.
 
-**Apagarlo:** quitar `TELEGRAM_BOT_TOKEN` y hacer *Redeploy*, y borrar el webhook con `deleteWebhook`. La tabla queda, sin uso.
+**Apagarlo:** quitar `TELEGRAM_BOT_TOKEN` y hacer *Redeploy*, y borrar el webhook con `deleteWebhook`. La tabla y las columnas quedan, sin uso.
 
-### Monitoreo de la base cada 5 minutos
+### Alerta de base caída
 
-`GET /api/cron/salud` comprueba la base, igual que `/salud`:
+Llega a `TELEGRAM_CHAT_ID_ALERTAS` («⚠️ ALERTA: Andeliza ERP en <instancia> ha perdido conexión con la base de datos…»), como máximo una vez cada 30 minutos. Con la base caída no se puede leer qué administradores están vinculados: por eso ese chat se configura en Vercel. Hay dos caminos, y comparten esa espera.
+
+**1. Sin cron (automático).** No hay que configurar nada más que el bot y `TELEGRAM_CHAT_ID_ALERTAS`.
+
+- **Cuándo.** Cuando una consulta real no alcanza la base: conexión rechazada o cortada, proyecto de Supabase pausado o contraseña rechazada. Un error propio de una consulta (un dato duplicado, por ejemplo) no cuenta.
+- **Cómo confirma.** La aplicación espera 2 s y vuelve a probar. Solo si sigue sin responder, alerta. Una falla de un segundo no molesta a nadie.
+- **Su límite.** Se entera solo si alguien está usando el sistema.
+
+**2. Con cron, cada minuto.** Cubre lo que el primero no ve: la caída de madrugada, cuando nadie está usando el sistema. `GET /api/cron/salud` comprueba la base igual que `/salud`:
 
 - **Si responde:** 200 `{"ok":true}`.
-- **Si falla o tarda más de 5 s:** 503. Además, Telegram le avisa a `TELEGRAM_CHAT_ID_ALERTAS` («⚠️ ALERTA: Andeliza ERP en <instancia> ha perdido conexión con la base de datos…»), como máximo una vez cada 30 minutos.
+- **Si falla o tarda más de 5 s:** 503 y la alerta.
 
 **Para activarlo:**
 
 1. **El secreto.** Definir `CRON_SECRET` en Vercel y hacer *Redeploy*. Sin él, la ruta responde 404.
-2. **El servicio que llama.** Crear un monitor que llame a la ruta cada 5 minutos. Vercel Cron no sirve en el plan gratuito, que permite una ejecución al día. Dos opciones gratuitas:
-   - **[cron-job.org](https://cron-job.org):** *Create cronjob*, URL `https://<instancia>.vercel.app/api/cron/salud`, cada 5 minutos. En la configuración avanzada del trabajo, la cabecera `Authorization: Bearer <CRON_SECRET>`. Que avise si la respuesta no es 200.
-   - **[UptimeRobot](https://uptimerobot.com):** monitor HTTP(s) cada 5 minutos, con la misma URL. Si el plan no permite cabeceras, usar `?token=<CRON_SECRET>`.
+2. **El servicio que llama, cada 1 minuto.** Vercel Cron no sirve en el plan gratuito, que permite una ejecución al día.
+   - **[cron-job.org](https://cron-job.org) (recomendado):** *Create cronjob*, URL `https://<instancia>.vercel.app/api/cron/salud`, cada minuto (*Every 1 minute*). En la configuración avanzada del trabajo, la cabecera `Authorization: Bearer <CRON_SECRET>`. Que avise si la respuesta no es 200.
+   - **[UptimeRobot](https://uptimerobot.com):** monitor HTTP(s) con la misma URL, con el intervalo más corto que permita el plan. Si el plan no permite cabeceras, usar `?token=<CRON_SECRET>`.
 3. **Si el secreto va en la dirección:** queda en los logs de Vercel. Por eso se prefiere la cabecera, y si la dirección se comparte, hay que cambiar el secreto.
 
-**Si Vercel entero cae**, esta ruta tampoco responde y Telegram no avisa. Ese caso lo detecta el propio monitor, que avisa por correo con su cuenta. Las dos alertas se complementan.
+**Si Vercel entero cae**, ninguno de los dos caminos responde y Telegram no avisa. Ese caso lo detecta el propio servicio del cron, que avisa por correo con su cuenta.

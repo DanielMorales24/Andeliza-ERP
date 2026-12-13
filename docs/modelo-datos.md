@@ -11,6 +11,8 @@ Modelo relacional de Andeliza ERP en PostgreSQL (Supabase). Cubre las Fases 1 a 
 > **Semana 6 (migración 09).** Agrega 5 columnas a `ventas` (`metodo_pago` y la constancia de anulación: `anulada`, `anulada_en`, `anulada_por`, `motivo_anulacion`), 1 a `detalle_venta` (`componentes`, lo que consumió un kit) y 1 a `configuracion_negocio` (`metodos_pago_activos`); 4 restricciones `CHECK`, 1 clave foránea (`anulada_por`), 1 índice parcial y el permiso `facturas.anular`. Funciones nuevas: `cuenta_metodo_pago` y `anular_venta`; cambian `crear_venta`, `contabilizar_venta`, `registrar_abono_cliente`, `generar_apertura_contable`, `estadisticas_lineas` y la vista `v_cxc`. Contado sobre una base instalada con 01 a 09: **26 tablas**, **2 vistas**, **259 columnas** y **38 claves foráneas**.
 >
 > **Semana 9 (migración 10).** Agrega la tabla `telegram_suscriptores` (`id`, `telefono` único, de 8 a 15 dígitos y con el código del país; `chat_id` único; `activo`; `creado_en`), con RLS y sin permisos para la Data API. No tiene claves foráneas: la unión con un cliente es por el número, comparado con `clientes.telefono` normalizado ([ADR 004](decisiones/004-notificaciones-telegram.md)). Con ella, la base tiene 27 tablas.
+>
+> **Semana 9 (migración 11).** Agrega 4 columnas a `usuarios`: `telegram_chat_id` (único), `telegram_vinculado_en`, `telegram_codigo_hash` (la huella SHA-256 del código de un solo uso para vincular) y `telegram_codigo_expira`, más un índice único parcial sobre la huella. Son las alertas de ventas a los administradores ([ADR 005](decisiones/005-alertas-duenos-telegram.md)). No agrega tablas.
 
 ## Decisiones de modelado
 

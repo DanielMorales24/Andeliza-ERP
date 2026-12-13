@@ -27,8 +27,9 @@ Andeliza se instala **una vez por cliente** (decisión D-07): el mismo código, 
 | 8 | `migrations/08_migracion_fase6.5_categorias.sql` | Categorías nuevas: las cuentas 6106 (servicios), 6107 (impuestos) y 4206 (comisiones), y `registrar_gasto` y `registrar_ingreso` validando contra el plan de cuentas | Sí |
 | 9 | `migrations/09_migracion_semana6.sql` | Semana 6: método de pago de cada venta (Caja o Bancos), anulación de facturas sin borrar nada (`anular_venta`), consumo de los kits en `detalle_venta`, métodos activos del negocio y el permiso `facturas.anular` | Sí |
 | 10 | `migrations/10_migracion_semana9_telegram.sql` | Semana 9: la tabla `telegram_suscriptores` para los avisos por Telegram ([ADR 004](../docs/decisiones/004-notificaciones-telegram.md)), con RLS y sin permisos para la Data API | Sí |
-| 11 | `functions.sql` | Las 41 funciones y triggers: venta, numeración, partida doble, cobros, pagos, anulación de facturas, login, usuarios, roles y permisos | Sí: todo es `CREATE OR REPLACE` |
-| 12 | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba) | `seed.sql` solo una vez; `seed-produccion.sql` sí (no repite nada) |
+| 11 | `migrations/11_migracion_semana9_duenos.sql` | Semana 9: el chat de Telegram de cada administrador para las alertas de ventas, y el código de un solo uso para vincularlo ([ADR 005](../docs/decisiones/005-alertas-duenos-telegram.md)): cuatro columnas en `usuarios` | Sí |
+| 12 | `functions.sql` | Las 41 funciones y triggers: venta, numeración, partida doble, cobros, pagos, anulación de facturas, login, usuarios, roles y permisos | Sí: todo es `CREATE OR REPLACE` |
+| 13 | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba) | `seed.sql` solo una vez; `seed-produccion.sql` sí (no repite nada) |
 
 Después de la cadena la base tiene **27 tablas y 2 vistas**.
 
@@ -36,7 +37,7 @@ Después de la cadena la base tiene **27 tablas y 2 vistas**.
 
 ## Instalación de una instancia nueva (producción)
 
-1. **Crea un proyecto nuevo de Supabase** para el cliente. En *SQL Editor* ejecuta, uno por uno y en orden, los archivos 1 a 11 de la tabla y al final `seed-produccion.sql` (antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal: si no, la política de contraseñas detiene el seed y no se crea ningún usuario). Cada migración trae su `BEGIN` y su `COMMIT`. El seed también: si algo falla no deja nada a medias.
+1. **Crea un proyecto nuevo de Supabase** para el cliente. En *SQL Editor* ejecuta, uno por uno y en orden, los archivos 1 a 12 de la tabla y al final `seed-produccion.sql` (antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal: si no, la política de contraseñas detiene el seed y no se crea ningún usuario). Cada migración trae su `BEGIN` y su `COMMIT`. El seed también: si algo falla no deja nada a medias.
 2. **El seed comprueba sus requisitos.** Se detiene con un mensaje claro si falta la migración 07 (`Falta la migración 07…`) o `functions.sql` (`Falta functions.sql…`), y avisa sin cambiar nada si la base ya tiene usuarios.
 3. **Qué queda cargado.** El negocio se llama `JCL Sport`, con el logo genérico `/img/logo.png`, zona `America/Tegucigalpa`, 30 días de crédito, la contabilidad sin iniciar, sin CAI y con "unidad" y "par" como unidades de venta. RTN, dirección, teléfono y correo quedan vacíos: los llena el administrador en el asistente. Hay dos usuarios con el rol `admin` de fábrica: `admin` (*Administrador del Sistema*, con el asistente pendiente) y `soporte` (*Administrador de Soporte*, sin él). Los dos con la contraseña temporal que pusiste en lugar del marcador y con el cambio obligatorio. Y nueve categorías: Camisetas, Pantalones, Calzado, Balones, Accesorios, Gorras, Medias, Sudaderas y Conjuntos.
 4. **Seguridad: la contraseña temporal nunca se sube al repositorio.** Se pone solo en la copia local con la que se ejecuta el seed. Entra con `soporte` y con `admin` y cámbialas **antes** de dar a conocer la dirección de la instancia.
@@ -47,7 +48,7 @@ Para otro cliente, copia `seed-produccion.sql`, cambia el nombre del negocio y, 
 
 ## Base de desarrollo nueva
 
-Ejecuta los archivos 1 a 11 y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Ninguna tiene el asistente pendiente, así que entran directo al sistema.
+Ejecuta los archivos 1 a 12 y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Ninguna tiene el asistente pendiente, así que entran directo al sistema.
 
 ## Base que ya está en una fase anterior
 
@@ -105,6 +106,27 @@ La `10_migracion_semana9_telegram.sql` crea la tabla `telegram_suscriptores`. Un
 SELECT rowsecurity FROM pg_tables WHERE tablename = 'telegram_suscriptores';                  -- true
 SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public';                                   -- 27
 SELECT has_table_privilege('anon', 'telegram_suscriptores', 'SELECT');                        -- false (solo en Supabase)
+```
+
+## Alertas de ventas a los administradores: migración 11 (Semana 9, base que ya tiene la 10)
+
+La `11_migracion_semana9_duenos.sql` agrega cuatro columnas a `usuarios`, todas pueden quedar vacías:
+
+- `telegram_chat_id`, único: el chat donde un administrador recibe las alertas de ventas;
+- `telegram_vinculado_en`: desde cuándo;
+- `telegram_codigo_hash` y `telegram_codigo_expira`: la huella del código de un solo uso que vincula el chat (15 minutos). El código mismo nunca se guarda.
+
+`usuarios` ya tiene RLS desde la semana 8, así que las columnas nuevas quedan cubiertas.
+
+1. **Ejecuta solo la 11, después de la 10, en la base de cada instancia que use los avisos por Telegram.** Trae `BEGIN` y `COMMIT` y se puede repetir. **No vuelvas a correr `functions.sql`.**
+2. **El orden con el `git push` no importa.** Sin las variables `TELEGRAM_*`, el código no toca estas columnas. Lo que importa es aplicarla **antes** de configurar las variables ([`operacion.md`](../docs/operacion.md#12-avisos-por-telegram-y-monitoreo)).
+
+**Verificación.**
+
+```sql
+SELECT column_name FROM information_schema.columns
+ WHERE table_name = 'usuarios' AND column_name LIKE 'telegram%' ORDER BY 1;   -- las cuatro columnas
+SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public';                    -- 27 (no agrega tablas)
 ```
 
 ## Puesta en producción de la Fase 6.5 (base que ya está en la Fase 6)
@@ -165,6 +187,8 @@ La migración 05 **no borra a ningún usuario**: cada uno conserva su id, nombre
 - La migración **no crea usuarios**. Si quieres las cuentas `contador` y `supervisor` de demostración, créalas en *Configuración → Usuarios* y desmarca "Pedir que la cambie en su primer inicio de sesión".
 
 ## Cómo se verificó
+
+**Migración 11 (Semana 9).** La cadena `01 → 11 → functions.sql → seguridad.sql` se instaló desde cero en PostgreSQL 15.20 local: las cuatro columnas, el índice único del chat y el del código. La 11 se repitió sin errores. Las pruebas de integración (`tests/integration/duenos.test.js`) recorren la vinculación, las alertas y las bajas sobre esas columnas.
 
 **Migración 10 (Semana 9).** La cadena `01 → 10 → functions.sql → seguridad.sql` se instaló desde cero en PostgreSQL 15.20 local: quedaron 27 tablas, la nueva con RLS. La 10 se repitió sin errores. Una prueba de integración la aplica **sola** sobre la base (sin repetir `seguridad.sql`), le da todos los permisos a un rol `anon` como hace Supabase, la repite y comprueba que `anon` ya no puede leer, insertar, cambiar ni borrar (`tests/integration/telegram.test.js`).
 

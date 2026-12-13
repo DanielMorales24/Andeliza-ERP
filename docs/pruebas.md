@@ -34,7 +34,9 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
   - solo se vincula el número propio;
   - un cobro repetido no avisa dos veces, y una falla de Telegram no toca la venta;
   - las rutas públicas nunca quedan abiertas sin su secreto;
-  - la tabla nueva queda cerrada para la Data API.
+  - la tabla nueva queda cerrada para la Data API;
+  - solo el administrador vincula su Telegram para las alertas de ventas, con un código de un solo uso;
+  - la alerta de base caída sin cron confirma antes de avisar.
 
 | Archivo | Nivel | Foco principal | Pruebas |
 |---|---|---|---|
@@ -47,6 +49,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/unit/externo.test.js` | Unitaria | Mercado (tipo de cambio: caché, fallas, 3 s) | 24 |
 | `tests/unit/pwa.test.js` | Unitaria | Mercado (manifiesto por negocio y `asset()`) | 19 |
 | `tests/unit/sw.test.js` | Unitaria | Mercado y seguridad (qué guarda el Service Worker) | 48 |
+| `tests/unit/alertas.test.js` | Unitaria | Seguridad y disponibilidad (el código de un solo uso; qué es una falla de conexión; la alerta sin cron: confirma, comprueba una vez, espera 30 min, no duplica) | 27 |
 | `tests/unit/telegram.test.js` | Unitaria | Mercado y seguridad (Telegram: 3 s, sin token no envía, el token nunca sale; teléfonos, secretos y trabajo después de responder) | 44 |
 | `tests/integration/dinero-ventas.test.js` | Integración | Dinero | 10 |
 | `tests/integration/anulacion.test.js` | Integración | Dinero y reglas | 14 |
@@ -60,12 +63,13 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/pwa-seo.test.js` | Integración | Mercado (manifiesto, `sw.js`, `/offline`, metadatos, `robots.txt`, 404, `/salud`) | 22 |
 | `tests/integration/exportacion-externo.test.js` | Integración | Mercado (CSV por período y año fiscal, permisos, auditoría, peso; tipo de cambio en el panel) | 26 |
 | `tests/integration/cobro-idempotente.test.js` | Integración | Dinero (`POST /pos/cobrar` con la clave repetida: seguida, con otro método, sin stock y dos cobros a la vez) | 4 |
+| `tests/integration/duenos.test.js` | Integración | Seguridad (solo el administrador vincula y recibe las alertas de ventas; el vendedor rechazado; códigos adivinados, usados o vencidos; las bajas; la alerta sin cron con una consulta real) | 25 |
 | `tests/integration/telegram.test.js` | Integración | Mercado y seguridad (el bot, `/suscripcion`, el cobro con aviso, el monitoreo con la base caída o colgada, y la migración 10 sola) | 44 |
 | `tests/e2e/flujo-venta.spec.js` | Extremo a extremo | Flujo central | 1 |
 | `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar y a cambiar el método, el cliente o el crédito: sin ventas fantasma) | 5 |
 | `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, caché del Service Worker y sin conexión) | 4 |
 
-**En total: 216 unitarias, 204 de integración y 10 de extremo a extremo** (antes de los avisos por Telegram eran 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 420 de Jest corren en unos 70 segundos en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada), y las 10 E2E en unos 34.
+**En total: 243 unitarias, 229 de integración y 10 de extremo a extremo** (antes de las alertas a los administradores eran 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 472 de Jest corren en poco más de un minuto en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 10 E2E en unos 34.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -191,7 +195,7 @@ Las pruebas **borran y vuelven a crear** su base en cada corrida. Correrlas cont
 
 **Cómo se garantiza**, en capas:
 
-1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con las mismas migraciones 01 → 10, `functions.sql` y `seguridad.sql` que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
+1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con las mismas migraciones 01 → 11, `functions.sql` y `seguridad.sql` que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
 2. **Guardas antes de tocar nada** (`tests/soporte/guardas.js`). Las pruebas se detienen si `DATABASE_URL` menciona Supabase, si el servidor no es `localhost` o si el nombre de la base no termina en `_test`. Antes de borrar, la propia base confirma con `current_database()` que es de pruebas. Las guardas tienen sus propias pruebas unitarias.
 3. **El `.env` nunca se lee en pruebas.** Con `NODE_ENV=test`, `app.js` no carga `.env` (donde puede estar la URL de producción). Las variables salen del pipeline, de `.env.test` (que está en `.gitignore`) o de `.env.test.example`. Las credenciales de Supabase Storage se fuerzan a vacío.
 4. **En el pipeline la base es un contenedor desechable** (`postgres:15`) que se crea y se destruye en cada ejecución. El workflow no tiene secretos ni URL de Supabase.
@@ -303,6 +307,16 @@ La primera corrida detectó 30. Las 4 que sobrevivieron mostraron pruebas débil
 
 El detalle está en [`mutaciones.txt`](evidencias/semana-9/mutaciones.txt).
 
+**Alertas a los administradores y base caída sin cron: 24 de 24**, en la primera corrida. Entre ellas:
+
+- el bot vincula a cualquier rol, el código no se gasta o no vence, o el enlace vale con el id del usuario;
+- las rutas de Mi perfil no exigen ser administrador, o la sección aparece para cualquier rol;
+- se guarda el código y no su huella;
+- las alertas van a cualquier rol con chat, un cobro repetido vuelve a alertar o la alerta incluye al cliente;
+- `/stop`, un 403 o «Desvincular» no desvinculan;
+- la alerta sin cron no confirma, comprueba una vez por cada petición que falla, no respeta los 30 minutos o duplica la del cron;
+- cualquier error cuenta como base caída, o `db.js` no avisa.
+
 ## 6. Cómo correrlas en local
 
 **Necesitas:** Node.js 20 o superior, PostgreSQL 15 o superior corriendo en `localhost:5432` y una base vacía llamada `andeliza_test`.
@@ -353,7 +367,7 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 2. `npm ci` con el lockfile, y `npm audit --omit=dev --audit-level=high` (semana 8): falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
 3. Revisa la sintaxis de todos los archivos `.js`.
 4. Comprueba con las guardas que la base es local y de pruebas.
-5. Levanta `postgres:15` como servicio y aplica con `psql` todas las migraciones en orden (hoy 01 → 10), `functions.sql` y `seguridad.sql`, igual que se hace en Supabase.
+5. Levanta `postgres:15` como servicio y aplica con `psql` todas las migraciones en orden (hoy 01 → 11), `functions.sql` y `seguridad.sql`, igual que se hace en Supabase.
 6. `npm test` (unitarias e integración).
 7. Instala Chromium y corre `npm run test:e2e`.
 8. Si algo falla, guarda el reporte de Playwright como artefacto durante 7 días.
@@ -369,5 +383,6 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 - **Dependencia del CDN.** La E2E carga Tailwind y Alpine.js desde un CDN; si el CDN falla, la prueba puede fallar sin que el código esté mal. Por eso tiene un reintento en el pipeline, y compilar los estilos sigue en la deuda.
 - **Versiones de PostgreSQL.** El pipeline usa la 15, en local se probó con la 15 y la 16, y Supabase administra la suya. Si Supabase cambia de versión, conviene alinear la imagen del pipeline.
 - **Telegram de verdad.** Las pruebas simulan la Bot API. El 11 de diciembre se probó contra el bot real, con el servidor local: el webhook recibió actualizaciones simuladas y el bot respondió de verdad al chat del autor ([`telegram-prueba-real.txt`](evidencias/semana-9/telegram-prueba-real.txt)). Falta, en una instancia publicada con el webhook registrado, que Telegram llame al webhook, y comprobar que `waitUntil` de Vercel no corta el aviso.
+- **Las alertas a los administradores con el bot real.** Las pruebas simulan Telegram. La vinculación desde Mi perfil se revisó en Chromium (el enlace y que el vendedor no ve la sección), pero no con el bot de verdad.
 - **La casilla «Notificar por Telegram» en el navegador.** El servidor está probado. Lo que hace `pos.js` (mandar la casilla solo con cliente, desmarcarla después de cobrar y el texto de la vista de éxito) se revisó a mano, sin E2E: el servidor de la E2E corre sin bot, para no salir a internet.
 - **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Dos cobros con la **misma clave** a la vez sí están probados desde la semana 9 (`cobro-idempotente.test.js`).

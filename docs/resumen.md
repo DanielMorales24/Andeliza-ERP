@@ -22,7 +22,7 @@
 - **Finanzas:** cada venta, compra, gasto, cobro y pago genera su partida doble. Cuentas por cobrar y por pagar, libro diario y reportes en PDF.
 - **Estadísticas:** indicadores, gráficos, insights redactados con datos reales, ranking de vendedores y exportación a CSV.
 - **Configuración:** datos del negocio, CAI, catálogo, usuarios, roles con permisos por módulo y acción, y auditoría.
-- **Semana 9:** aplicación instalable, accesibilidad, metadatos para compartir enlaces, avisos de compra por Telegram y monitoreo de la base.
+- **Semana 9:** aplicación instalable, accesibilidad, metadatos para compartir enlaces, avisos de compra por Telegram, alertas de cada venta a los administradores y alerta de base caída.
 
 ## Decisiones clave
 
@@ -33,6 +33,7 @@
 | Las reglas críticas en la base | Stock, numeración fiscal y partida doble se cumplen en una transacción, venga de donde venga la petición |
 | Anular con una contrapartida contable ([ADR 003](decisiones/003-anulacion-por-contrapartida.md)) | Nada se borra: el libro diario conserva la venta y su reversión |
 | Avisos por Telegram, con el número de celular ([ADR 004](decisiones/004-notificaciones-telegram.md)) | Gratis e inmediato. El cliente comparte su propio número con un botón, y así nadie puede suscribirse con el de otro |
+| Alertas de ventas solo para el rol admin, con un enlace de un solo uso ([ADR 005](decisiones/005-alertas-duenos-telegram.md)) | Las ventas de todo el negocio solo salen del sistema hacia el dueño. Un enlace con el id del usuario se habría podido adivinar |
 | Una aplicación instalable que no guarda nada privado | En una computadora compartida, nadie ve ventas ni clientes de otra sesión |
 
 ## Seguridad y calidad
@@ -45,7 +46,7 @@
   - cabeceras de seguridad en todas las respuestas.
 
   Revisión OWASP en [`seguridad.md`](seguridad.md).
-- **Pruebas:** 215 unitarias, 199 de integración y 10 de extremo a extremo.
+- **Pruebas:** 243 unitarias, 229 de integración y 10 de extremo a extremo.
   - Corren contra una base local que se arma desde cero, nunca contra producción.
   - Una prueba de mutaciones comprueba que detectan los errores que dicen cuidar.
   - El pipeline las corre en cada push. Ver [`pruebas.md`](pruebas.md).

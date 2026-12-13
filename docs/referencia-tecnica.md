@@ -56,13 +56,13 @@ models/dashboard.js     Panel de inicio: ventas del día, cobranza, stock, factu
 public/js/iconos.js     Íconos de línea compartidos por el servidor (EJS) y el navegador (Alpine)
 public/js/estadisticas.js, dashboard.js   Filtros y gráficos de Chart.js
 views/                 EJS: layouts, partials y una carpeta por módulo
-db/                    migrations/ (01 a 10), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
+db/                    migrations/ (01 a 11), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
 docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs/decisiones/ guarda los ADR
 ```
 
 **Semana 6.** No hay archivos de código nuevos: el método de pago, la anulación y el diseño del acceso viven en los módulos que ya existían (ver `docs/arquitectura.md`). En la base se agrega `db/migrations/09_migracion_semana6.sql`.
 
-**Archivos nuevos de la semana 9** (en la base, solo la migración 10, de los avisos):
+**Archivos nuevos de la semana 9** (en la base, solo las migraciones 10 y 11, de los avisos):
 
 - **Aplicación instalable:** `controllers/pwa.js` (manifiesto dinámico y `/offline`), `public/manifest.json` (su base), `public/sw.js` (Service Worker), `public/icons/` y `public/favicon.ico`, `views/offline.ejs` y `views/partials/meta.ejs` (lo mínimo de toda página).
 - **Recursos y buscadores:** `utils/assets.js` (`asset()`, versionado por hash) y `public/robots.txt`.
@@ -73,7 +73,8 @@ docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs
   - el monitoreo: `controllers/monitoreo.js` y `routes/monitoreo.js`;
   - la tabla: `models/telegram.js` y `db/migrations/10_migracion_semana9_telegram.sql`;
   - utilidades: `utils/telefono.js`, `utils/secretos.js` y `utils/segundoPlano.js`.
-- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`), `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor) y `tests/{unit,integration}/telegram.test.js` (avisos y monitoreo).
+- **Alertas a los administradores y base caída sin cron** ([ADR 005](decisiones/005-alertas-duenos-telegram.md)): `models/duenos.js`, `services/alertasService.js`, `public/js/perfil.js` y `db/migrations/11_migracion_semana9_duenos.sql`; la sección de Mi perfil en `views/perfil/index.ejs`.
+- **Pruebas:** `tests/unit/{csv,externo,pwa,sw}.test.js`, `tests/integration/{pwa-seo,exportacion-externo}.test.js`, `tests/e2e/accesibilidad.spec.js`, `tests/e2e/cobro-sin-duplicados.spec.js` (la clave del cobro, en `public/js/pos.js`), `tests/integration/cobro-idempotente.test.js` (la misma protección en el servidor), `tests/{unit,integration}/telegram.test.js` (avisos y monitoreo), `tests/unit/alertas.test.js` y `tests/integration/duenos.test.js` (alertas a los administradores y base caída sin cron).
 
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
@@ -369,6 +370,8 @@ Nunca se guarda una respuesta con `Cache-Control` `no-store` o `private` (toda p
 | `GET /suscripcion` | público | El QR y el botón que abren el bot (`https://t.me/<TELEGRAM_BOT_USUARIO>`), con los tres pasos. 404 sin el bot |
 | `POST /api/telegram/webhook` | público, con la cabecera `X-Telegram-Bot-Api-Secret-Token` | Atiende el bot. 404 sin `TELEGRAM_BOT_TOKEN` o sin `TELEGRAM_WEBHOOK_SECRET`; 401 con otro secreto. A Telegram siempre le responde 200 |
 | `GET /api/cron/salud` | público, con `CRON_SECRET` en `Authorization: Bearer` o en `?token=` | 200 `{ ok: true }`; 503 con la base caída o colgada más de 5 s, y la alerta por Telegram. 404 sin `CRON_SECRET` |
+| `POST /perfil/telegram/enlace` | **solo el rol administrador** (`requireAdmin`; otro rol: 403 y auditoría) | Genera el enlace `https://t.me/<bot>?start=dueno_<código>`: un código aleatorio de un solo uso que vence en 15 minutos. En la base va su huella. `no-store` |
+| `POST /perfil/telegram/desvincular` | solo el rol administrador | Deja de recibir las alertas de ventas, con su auditoría |
 
 **El bot** (`controllers/telegram.js`). Solo atiende chats privados:
 
@@ -382,7 +385,17 @@ Nunca se guarda una respuesta con `Cache-Control` `no-store` o `private` (toda p
 
 **Después de responder.** El envío corre con `utils/segundoPlano.js`, que lo registra con `waitUntil` de Vercel cuando existe, para que la función no se congele antes de terminar.
 
-**Las alertas.** El monitoreo (`controllers/monitoreo.js`) se registra antes del middleware del negocio. Avisa a `TELEGRAM_CHAT_ID_ALERTAS` como máximo una vez cada 30 minutos por instancia, y nombra la instancia por `URL_PUBLICA` o el dominio.
+**Las alertas de ventas a los administradores** ([ADR 005](decisiones/005-alertas-duenos-telegram.md)):
+
+- **Vincular.** `/start dueno_<código>` busca la huella del código vigente, lo gasta y, si la cuenta sigue siendo administradora y activa, guarda el chat en `usuarios.telegram_chat_id`. Responde «¡Listo! Recibirás alertas de ventas aquí.» o «No tienes permisos para recibir alertas de ventas.». Un código inválido, vencido o usado recibe «Este enlace no es válido o ya venció».
+- **Cada venta nueva**, después de responder: «💰 Nueva venta: <comprobante> - <total>» a los administradores vigentes con chat (`models/duenos.js` vuelve a comprobar el rol). Un 403 de Telegram los desvincula.
+- **Las bajas.** `/stop` y bloquear el bot dan de baja al chat como cliente y como administrador.
+
+**La alerta de base caída** (`services/alertasService.js`):
+
+- **Hacia dónde.** Va a `TELEGRAM_CHAT_ID_ALERTAS`, como máximo una vez cada 30 minutos por instancia. Nombra la instancia por `URL_PUBLICA`, el dominio de la petición o el de producción de Vercel.
+- **Sin cron.** `db.js` avisa cuando una consulta no alcanza la base (`esFallaDeConexion` en `utils/errores.js`). La alerta se confirma con otra consulta 2 s después.
+- **Con cron.** `controllers/monitoreo.js` se registra antes del middleware del negocio.
 
 ## Perfil y menú de usuario
 

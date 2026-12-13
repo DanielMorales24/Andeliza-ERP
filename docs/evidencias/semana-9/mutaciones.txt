@@ -256,3 +256,57 @@ Con el código nuevo, el mismo escenario: la misma clave, 1 venta (en efectivo) 
 
 Primera corrida: 30 de 34 detectadas. Las 4 vivas mostraron pruebas débiles (número escrito solo con guion, ninguna falla que
 llegara al catch exterior del webhook, ningún cobro después de /stop, un secreto esperado que no es texto). Reforzadas: 34 de 34.
+
+# Mutaciones de las alertas de ventas a los administradores y de la alerta de base caída sin cron (2026-12-12):
+# el mismo script, con --forceExit; cada archivo se restaura al terminar.
+
+[83] DETECTADA  El bot vincula a cualquier rol con un código válido
+        falla: × VENDEDOR RECHAZADO: aunque tenga un código válido, el bot responde que no tiene permisos y no vincula nada
+[84] DETECTADA  El código no se gasta al usarlo
+        falla: × ADMINISTRADOR ACEPTADO: con su código, el chat queda vinculado, el código se gasta y el bot lo confirma
+[85] DETECTADA  El código no vence
+        falla: × un código vencido no sirve, y uno nuevo reemplaza al anterior
+[86] DETECTADA  El enlace vale con el id del usuario
+        falla: × el id del usuario no sirve de código: «/start dueno_<id>» (adivinable) no vincula a nadie
+[87] DETECTADA  Un chat queda en dos cuentas (no se suelta la anterior)
+        falla: × si el mismo chat se vincula a otra cuenta de administrador, la primera lo suelta (un chat, una cuenta)
+[88] DETECTADA  La vinculación no queda en la auditoría
+        falla: × ADMINISTRADOR ACEPTADO: con su código, el chat queda vinculado, el código se gasta y el bot lo confirma
+[89] DETECTADA  La ruta del enlace no exige ser administrador
+        falla: × un vendedor o un supervisor que llama directo a la ruta recibe 403, queda en la auditoría y no se guarda ningún código
+[90] DETECTADA  La ruta de desvincular no exige ser administrador
+        falla: × un vendedor o un supervisor que llama directo a la ruta recibe 403, queda en la auditoría y no se guarda ningún código
+[91] DETECTADA  La sección de Mi perfil aparece para cualquier rol
+        falla: × el administrador ve la sección; el vendedor, el supervisor y el contador no
+[92] DETECTADA  Se guarda el código y no su huella
+        falla: × el administrador recibe un enlace de un solo uso: el código no se guarda, solo su huella, y vence en 15 minutos
+[93] DETECTADA  El código vence en un día
+        falla: × el administrador recibe un enlace de un solo uso: el código no se guarda, solo su huella, y vence en 15 minutos
+[94] DETECTADA  Las alertas de venta van a cualquier rol con chat
+        falla: × NUNCA a un vendedor, aunque tenga un chat guardado; ni a quien dejó de ser administrador o está inactivo
+[95] DETECTADA  Un cobro repetido vuelve a alertar a los dueños
+        falla: × una venta a crédito también avisa; el mismo cobro reintentado no avisa otra vez
+[96] DETECTADA  La alerta de venta incluye al cliente
+        falla: × una venta nueva avisa al administrador vinculado: «💰 Nueva venta: <comprobante> - <total>», sin el cliente
+[97] DETECTADA  Un 403 no desvincula al dueño
+        falla: × si Telegram responde 403 (el dueño bloqueó el bot), se desvincula; si falla de otra forma, la venta queda igual
+[98] DETECTADA  /stop no desvincula al dueño
+        falla: × /stop desde el chat del dueño lo desvincula
+[99] DETECTADA  «Desvincular» no borra el chat
+        falla: × «Desvincular» en Mi perfil lo desvincula, queda en la auditoría y la venta siguiente ya no avisa
+[100] DETECTADA  La alerta sin cron no confirma (alerta con la primera falla)
+        falla: × confirma 2 s después: si la base sigue sin responder, alerta con la instancia (y deja una línea en el log)
+[101] DETECTADA  La alerta sin cron comprueba una vez por cada petición que falla
+        falla: × con muchas peticiones fallando a la vez, se comprueba una sola vez y llega una sola alerta
+[102] DETECTADA  La alerta sin cron no respeta la espera de 30 minutos
+        falla: × después de una alerta, durante 30 minutos ni siquiera vuelve a comprobar
+[103] DETECTADA  El cron y el otro camino mandan la misma alerta dos veces
+        falla: × si el cron detecta la misma caída mientras su alerta sale, el otro camino no manda una segunda
+[104] DETECTADA  Cualquier error cuenta como base caída
+        falla: × no: un duplicado (restricción única)
+[105] DETECTADA  db.js no avisa cuando la base no se alcanza
+        falla: × una petición real que no alcanza la base: se confirma a los 2 s y llega UNA alerta al chat de alertas
+[106] DETECTADA  El 08 de PostgreSQL no cuenta como conexión
+        falla: × sí: clase 08 de PostgreSQL
+
+24 de 24 detectadas en la primera corrida.

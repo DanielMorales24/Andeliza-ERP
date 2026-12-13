@@ -45,7 +45,7 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 | 6 | Estadísticas de ventas: indicadores, seis gráficos, insights automáticos, ranking de vendedores y reporte en PDF. Incluye el panel de inicio rediseñado y el menú de perfil | Hecha (se construyó después de la 7 para poder medir por vendedor y por rol) |
 | 6.5 | Preparación para producción: una instancia por cliente, catálogo del negocio configurable, asistente de configuración inicial, paletas de colores validadas y contraseñas con retroalimentación en vivo | Hecha |
 | 7 | Configuración, usuarios y roles con permisos granulares, contraseñas con bcrypt, bloqueo por intentos y auditoría | Hecha (se construyó antes que la 6, falta CSRF) |
-| 8 | Avisos automáticos y asistente virtual con IA | En parte: los avisos de compra por Telegram y la alerta de base caída se hicieron en la semana 9 ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)). Faltan los avisos de stock bajo y de facturas vencidas, y el asistente. El método de pago, que estaba aquí, se adelantó a la semana 6 |
+| 8 | Avisos automáticos y asistente virtual con IA | En parte: los avisos de compra por Telegram, las alertas de ventas a los administradores y la alerta de base caída se hicieron en la semana 9 ([ADR 004](docs/decisiones/004-notificaciones-telegram.md) y [ADR 005](docs/decisiones/005-alertas-duenos-telegram.md)). Faltan los avisos de stock bajo y de facturas vencidas, y el asistente. El método de pago, que estaba aquí, se adelantó a la semana 6 |
 
 **Semana 9: listo para el mercado.**
 
@@ -54,7 +54,7 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 - **Metadatos** para buscadores y para compartir enlaces, y una página 404 propia.
 - **Exportación de ventas a CSV** por período o por año fiscal.
 - **El dólar de referencia** en el panel de inicio.
-- **Avisos de compra por Telegram:** el cliente se suscribe con un QR y comparte su número con un botón; la caja decide cada aviso. Y una **alerta al administrador** si la base deja de responder ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)).
+- **Avisos de compra por Telegram:** el cliente se suscribe con un QR y comparte su número con un botón; la caja decide cada aviso. Una **alerta de cada venta a los administradores**, que solo el rol admin puede vincular ([ADR 005](docs/decisiones/005-alertas-duenos-telegram.md)). Y una **alerta** si la base deja de responder, aunque no haya un cron ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)).
 
 El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referencia-tecnica.md](docs/referencia-tecnica.md). Cómo se opera cada instancia en producción está en [docs/operacion.md](docs/operacion.md).
 
@@ -102,7 +102,7 @@ Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 2. **Crear la base de datos.** En un proyecto nuevo de Supabase abre *SQL Editor* y ejecuta en este orden:
 
-   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/10_migracion_semana9_telegram.sql` (diez archivos, en orden)
+   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/11_migracion_semana9_duenos.sql` (once archivos, en orden)
    2. `db/functions.sql`
    3. `db/seguridad.sql`, que cierra la Data API de Supabase (semana 8)
    4. Un solo seed, según el camino:
@@ -186,7 +186,7 @@ andeliza-erp/
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/
-│   ├── migrations/            01 a 10: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
+│   ├── migrations/            01 a 11: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
 │   ├── functions.sql          Funciones y triggers (se puede repetir)
 │   ├── seguridad.sql          Cierra la Data API de Supabase (después de functions.sql)
 │   ├── exportar-esquema.js    Escribe docs/db-export.json (solo estructura)

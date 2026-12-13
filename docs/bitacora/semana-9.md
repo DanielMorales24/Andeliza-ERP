@@ -17,6 +17,7 @@
 - Una prueba de restauración de un respaldo: `pg_dump` de JCL Sport y `pg_restore` en un PostgreSQL local, verificada fila por fila.
 - Avisos de compra por Telegram, con el cliente identificado por su celular, y una alerta al administrador si la base deja de responder ([ADR 004](../decisiones/004-notificaciones-telegram.md)).
 - El resumen del proyecto en una página, [`docs/resumen.md`](../resumen.md).
+- Alertas de cada venta a los administradores por Telegram, que solo el rol admin puede vincular, con un enlace de un solo uso. Y la alerta de base caída sin necesitar un cron ([ADR 005](../decisiones/005-alertas-duenos-telegram.md)).
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
 
@@ -223,6 +224,45 @@ Se resolvió en el commit `feat: notificaciones por telegram con vinculacion por
   - **El pipeline**, en verde en Node 20 y 24 antes de subir a `main`.
   - **Sin dependencias nuevas.**
 
+### 11. Alertas de ventas a los administradores: decisión del autor e instrucción a la IA
+
+Se resolvió en el commit `feat: notificacion de ventas a administradores via telegram y restriccion de seguridad`. La decisión está en el [ADR 005](../decisiones/005-alertas-duenos-telegram.md).
+
+- **Contexto:** Los dueños quieren un mensaje en Telegram por cada venta. Ese mensaje saca del sistema datos de todo el negocio: un vendedor no debe poder recibirlo.
+- **Decisión del Autor:**
+  - las alertas van en la tabla `usuarios`, no en la de clientes, para no mezclar personal con clientes;
+  - solo el rol `admin` puede vincular su Telegram, en la pantalla y en el servidor;
+  - el mensaje es «💰 Nueva venta: [comprobante] - [total]» y sale sin hacer esperar a la caja;
+  - el monitoreo con cron-job.org va **cada minuto**. Pedí además la forma más sencilla de vigilar la base que no necesitara mi intervención.
+- **Instrucción a la IA:**
+  - la migración 11 con `usuarios.telegram_chat_id` único;
+  - el webhook con `/start dueno_<id_usuario>`, que acepte solo al rol admin;
+  - una sección solo para el administrador, con un botón o un QR;
+  - la alerta en el POS en segundo plano;
+  - pruebas de que el vendedor es rechazado y el administrador aceptado.
+- **Análisis de la IA (un cambio al pedido):** el id del usuario es un número consecutivo y el bot es público. Con `/start dueno_1` cualquiera habría recibido las ventas, y revisar el rol no lo impide, porque el atacante elige justo el id del administrador. El enlace lleva entonces:
+  - un **código aleatorio de un solo uso** que vence en 15 minutos;
+  - en la base, solo su **huella SHA-256**;
+  - **el rol revisado al vincular y en cada envío**: quien deja de ser administrador o se desactiva deja de recibirlas;
+  - **un botón, no un QR**: el QR lo dibuja un servicio externo, que recibiría el código.
+
+  Para el monitoreo propuso la **alerta sin cron**: `db.js` avisa cuando una consulta no alcanza la base, y la alerta sale si una segunda consulta, 2 s después, también falla. No necesita nada más que el bot.
+- **Resultado:**
+  - **Mi perfil**, solo para el administrador: generar el enlace, *Abrir en Telegram*, copiarlo y *Desvincular*. `requireAdmin` responde 403 a cualquier otro rol y lo anota en la auditoría.
+  - **El bot**, con `/start dueno_<código>`:
+    - acepta al administrador («¡Listo! Recibirás alertas de ventas aquí.»);
+    - rechaza a cualquier otro rol («No tienes permisos para recibir alertas de ventas.»);
+    - no acepta un id adivinado, un código usado ni uno vencido.
+  - **Las bajas.** `/stop` y bloquear el bot dan de baja al chat como cliente y como administrador.
+  - **El cobro.** Cada venta nueva avisa a los administradores vigentes; un cobro repetido no avisa dos veces, y un 403 de Telegram desvincula.
+  - **La auditoría** registra generar el enlace, vincular, el intento rechazado y desvincular.
+  - **La alerta sin cron** comparte con `/api/cron/salud` la espera de 30 minutos y no duplica la alerta cuando los dos caminos detectan la misma caída.
+  - **Pruebas nuevas:** 52, de ellas 27 unitarias y 25 de integración.
+  - **Mutaciones:** **24 de 24 detectadas** en la primera corrida.
+  - **El pipeline**, en verde en Node 20 y 24 antes de subir a `main`.
+  - **Sin dependencias nuevas.**
+  - **La política de privacidad** declara las alertas a los administradores, en la instancia que usa el bot.
+
 ## Decisiones técnicas
 
 | Decisión | Alternativas | Por qué |
@@ -255,27 +295,33 @@ Se resolvió en el commit `feat: notificaciones por telegram con vinculacion por
 | Buscar la suscripción antes de responder y enviar después, con `waitUntil` de Vercel | Esperar el envío; enviar sin `waitUntil`; agregar `@vercel/functions` | La caja no espera a Telegram, pero sabe si el aviso sale. Sin `waitUntil`, Vercel puede congelar la función con el envío a medias. Se lee del mismo contexto que usa el paquete, sin agregarlo |
 | `/api/cron/salud` llamado por un servicio externo cada 5 minutos | Vercel Cron | En el plan gratuito, Vercel Cron corre una vez al día. Además, el servicio externo detecta también una caída de Vercel, que la ruta no puede avisar |
 | 30 minutos entre alertas, en la memoria de la instancia | Guardarlo en la base; una alerta por llamada | La base es justo lo que está caído. Una alerta cada 5 minutos se vuelve ruido. Si Vercel cambia de instancia puede llegar una de más, y se acepta |
+| Las alertas de ventas en `usuarios`, solo para el rol admin | En `telegram_suscriptores`; un permiso que cualquier rol pueda tener | Decisión del autor (sección 11). Las ventas de todo el negocio solo salen hacia el dueño |
+| Un código de un solo uso, 15 minutos, con su huella en la base | El id del usuario en el enlace | El id se adivina y el bot es público: `/start dueno_1` habría bastado. Un código usado, vencido o robado de una copia de la base no sirve |
+| El rol revisado al vincular y en cada envío | Revisarlo solo al vincular | Quien deja de ser administrador o se desactiva deja de recibir las ventas sin que nadie tenga que acordarse de desvincularlo |
+| Un botón y «Copiar el enlace», sin QR | El QR de api.qrserver.com, como en `/suscripcion` | El QR lo dibuja un servicio externo: recibiría el código |
+| La alerta de base caída desde `db.js`, confirmada a los 2 s | Solo el cron | No necesita configurar nada más que el bot. La confirmación evita alertar por un corte de un segundo. El cron, cada minuto, sigue cubriendo las horas sin uso |
 
 ## Resultados de las pruebas
 
 | Prueba | Resultado |
 |---|---|
-| Unitarias | **216 de 216**: 63 de antes y 153 nuevas (CSV 18, tipo de cambio 24, manifiesto y `asset()` 19, Service Worker 48, Telegram 44) |
-| Integración | **204 de 204**: 108 de antes y 96 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26; cobro con la clave repetida 4; Telegram y monitoreo 44) |
+| Unitarias | **243 de 243**: 63 de antes y 180 nuevas (CSV 18, tipo de cambio 24, manifiesto y `asset()` 19, Service Worker 48, Telegram 44, alertas 27) |
+| Integración | **229 de 229**: 108 de antes y 121 nuevas (PWA, SEO y errores 22; CSV y tipo de cambio 26; cobro con la clave repetida 4; Telegram y monitoreo 44; alertas a los administradores 25) |
 | Extremo a extremo (Chromium) | **10 de 10**: el flujo de venta y 9 nuevas (etiquetas en tres pantallas; caché sin nada privado y pantalla sin conexión con la red cortada; 5 del cobro sin duplicados) |
 | Prueba de mutaciones: 29 protecciones rotas a propósito | **29 de 29 detectadas** |
 | Mutaciones del arreglo de la clave del cobro | **5 de 5 detectadas**, más 1 equivalente: quitar la renovación después de un cobro exitoso no se puede observar, porque para volver a cobrar hay que cambiar el carrito y eso ya la renueva |
 | Mutaciones de las dos deudas de idempotencia | **13 de 13 detectadas**: 8 en el navegador y 5 en el servidor |
 | Mutaciones de los avisos por Telegram y el monitoreo | **34 de 34 detectadas**: 30 en la primera corrida; las otras 4 mostraron pruebas débiles, que se reforzaron |
+| Mutaciones de las alertas a los administradores y la alerta sin cron | **24 de 24 detectadas** en la primera corrida |
 | Prueba real con el bot de Telegram (11 de diciembre) | Primera vuelta: 16 de 20, por un teléfono ficticio inválido en los datos de la prueba. Segunda vuelta: **10 de 10** |
 | Las pruebas nuevas del cobro, contra el código **sin** arreglar | Las 3 de la recarga fallaron: sin las comprobaciones del almacenamiento, el reintento después de recargar enviaba otra clave, y el servidor habría registrado una segunda venta. Las 2 del método y el cliente también fallaron: con el código anterior, cambiar a Tarjeta y reintentar registró dos ventas |
 | `npm audit --omit=dev` | 0 vulnerabilidades |
-| Sintaxis de los 137 archivos JS y compilación de las 42 plantillas EJS | Sin errores |
+| Sintaxis de los 142 archivos JS y compilación de las 42 plantillas EJS | Sin errores |
 | Dependencias nuevas | 0 |
-| Base de datos | Una migración nueva, la 10: 27 tablas. Solo agrega `telegram_suscriptores`, con su RLS |
+| Base de datos | Dos migraciones nuevas: la 10 agrega `telegram_suscriptores`, con su RLS (27 tablas); la 11, cuatro columnas en `usuarios` |
 | Prueba de restauración del respaldo de JCL Sport (10 de diciembre) | **Exitosa**: 26 de 26 tablas de la aplicación idénticas fila por fila, más las 39 de `auth`, `storage` y `realtime`. Las secuencias, funciones, disparadores, índices, llaves y RLS están completos y la balanza cuadra. `pg_restore` dio los 3 errores esperados de `supabase_vault` |
 
-Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 01 → 10, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas. La prueba de restauración corrió contra PostgreSQL 17.12, la versión mayor de Supabase.
+Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 01 → 11, `functions.sql`, `seguridad.sql` y los datos inventados de las pruebas. La prueba de restauración corrió contra PostgreSQL 17.12, la versión mayor de Supabase.
 
 ## Problemas encontrados y cómo se resolvieron
 
@@ -328,6 +374,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
   - ninguna prueba llegaba al `catch` exterior del webhook;
   - ninguna cobraba después de un `/stop`;
   - ninguna probaba un secreto esperado que no es texto.
+- **Cinco pruebas nuevas fallaron por una sesión cerrada.** Una prueba desactivaba al administrador y después cobraba con su sesión. El servidor la cerró, que es lo correcto, y las pruebas siguientes heredaron la sesión muerta. Peor: esa parte de la prueba pasaba **sin haber cobrado nada**. Ahora esos cobros los hace el vendedor, cada venta se comprueba (201) y cada prueba abre su propia sesión.
+- **Mi perfil se deslizaba de lado en el celular**, 188 px a 390 de ancho. Apareció al revisar en Chromium la sección nueva, pero ya estaba antes: el vendedor, que no la ve, tenía el mismo desborde. Tenía dos causas:
+  - **la grilla**, como en el panel: sin columnas en el celular, la tabla de permisos (520 px como mínimo) ensanchaba la columna. Se corrigió con `min-w-0` en sus dos hijos;
+  - **los textos para el lector de pantalla** («Sí», «No») de las celdas. Tienen `position: absolute`, y como el recuadro con scroll no tenía posición, escapaban de su recorte. Se corrigió con `relative` en el recuadro.
+
+  Ahora no hay desborde a 360, 390, 768 ni 1280 px, y la tabla se desliza dentro de su recuadro.
+- **El resumen del proyecto tenía cifras viejas.** `docs/resumen.md` decía 215 unitarias y 199 de integración, cuando eran 216 y 204: se escribió antes de la corrida final. Ya está al día.
 
 ## Uso de inteligencia artificial
 
@@ -340,6 +393,8 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Dónde estuvo el token.** En un archivo temporal fuera del repositorio, que borró al terminar. No aparece en ningún commit ni en la evidencia.
 - **La web.** Confirmó dos datos para `operacion.md`: el límite de Vercel Cron en el plan gratuito y que cron-job.org permite cabeceras.
 - **`main` y el tag.** El commit de código lo subió directo a `main`, a pedido mío, cuando el pipeline de su rama salió en verde. Al final movió el tag `semana-9` al último commit.
+
+**Para las alertas a los administradores** (sección 11) no usó el bot real ni ninguna base real: todo corrió contra la base local de pruebas, con Telegram simulado. Siguió el mismo camino: la rama, el pipeline en verde, `main` y el tag.
 
 **Acceso a las bases.** Para la prueba de restauración, a pedido mío, ejecutó un solo `pg_dump` contra la base de JCL Sport, de solo lectura, con las credenciales que yo puse en mi `.env`.
 
@@ -424,6 +479,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
     - `/stop` da de baja;
     - con la base detenida llega la alerta, y no se repite.
 11. Las 34 mutaciones de las protecciones nuevas, todas detectadas después de reforzar 4 pruebas.
+12. Las alertas a los administradores, con la aplicación real y Telegram simulado (`duenos.test.js`):
+    - el vendedor y el supervisor reciben 403;
+    - un código válido de un vendedor es rechazado;
+    - un id adivinado, un código usado y uno vencido no vinculan;
+    - las ventas avisan solo a los administradores vigentes.
+
+    Mutaciones: 24 de 24.
 
 **Lo que reviso yo antes de fusionar.**
 
@@ -458,6 +520,9 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Un dato que cualquiera puede escribir no identifica a nadie.** El botón de Telegram trae un número verificado: cierra la suplantación sin pedirle nada más al cliente.
 - **Las mutaciones encuentran las pruebas que solo prueban un caso.** El número escrito se probaba solo con guion, y la baja con `/stop`, solo en el bot y no en el cobro.
 
+- **Revisar el rol no basta si el identificador se adivina.** El bot comprobaba que la cuenta fuera administradora, pero el atacante elige justo esa cuenta. Lo que protege es que el enlace no se pueda adivinar ni reusar.
+- **Una prueba tiene que comprobar que la acción ocurrió.** Una prueba pasó sin cobrar nada porque su sesión estaba cerrada. Exigir el 201 de cada venta la habría delatado desde el principio.
+
 ## Lo que falta y deuda declarada
 
 - **La verificación de [`operacion.md`](../operacion.md#4-verificar-una-instancia) después de fusionar**, en JCL Sport y Las Flores. El PR #34 ya pasó el pipeline, se fusionó y cerró #31, #32 y #33.
@@ -475,7 +540,9 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Un solo bot para todos los negocios con *deep linking***, la evolución del [ADR 004](../decisiones/004-notificaciones-telegram.md).
 - **Una E2E de la casilla «Notificar por Telegram».** El servidor está probado; lo que hace `pos.js` se revisó a mano.
 - **Los avisos de stock bajo y de facturas vencidas (HU-30)**, que siguen pendientes.
-- **Regenerar `docs/db-export.json`** desde una base con la migración 10. Hoy describe las 26 tablas de antes.
+- **Regenerar `docs/db-export.json`** desde una base con las migraciones 10 y 11. Hoy describe las 26 tablas de antes.
+- **Aplicar la migración 11** con la 10 antes de activar Telegram en una instancia, y dar de alta en cron-job.org la llamada de cada minuto ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
+- **Probar con el bot real** la vinculación de un administrador y la alerta de una venta, en una instancia publicada. Hoy está probado con Telegram simulado.
 - **Una E2E del panel en el celular** que compruebe que la página no se desliza de lado. La medición del arreglo se hizo con un script aparte, y los datos de prueba no traen ventas para dibujar la tabla.
 - **Exportar por partes** si algún negocio llegara a pasar de 4 MB en un solo año.
 - **La tasa oficial del Banco Central**, si un negocio la necesita para su contabilidad.
@@ -493,8 +560,9 @@ En [`evidencias/semana-9/`](../evidencias/semana-9/):
 
 | Archivo | Qué contiene |
 |---|---|
-| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 430 pruebas, después de los avisos por Telegram |
-| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro, las 13 de las dos deudas de idempotencia, las 34 de los avisos por Telegram y las pruebas que fallaron con cada una |
+| `resultado-pruebas.txt` | La salida completa de `npm test -- --verbose` y `npm run test:e2e`, con el nombre de cada una de las 482 pruebas, después de las alertas a los administradores |
+| `mutaciones.txt` | Las 29 protecciones rotas a propósito, las 6 mutaciones del arreglo del cobro, las 13 de las dos deudas de idempotencia, las 34 de los avisos por Telegram, las 24 de las alertas a los administradores y la alerta sin cron, y las pruebas que fallaron con cada una |
+| `perfil-alertas-telegram.png` | La sección «Alertas de ventas por Telegram» de Mi perfil en el celular, con el enlace de un solo uso generado. Es del servidor local, con un bot ficticio |
 | `telegram-prueba-real.txt` | La prueba con el bot real contra el servidor local y la base de pruebas: qué se simuló, las dos vueltas, la causa de las 4 fallas y los mensajes que recibí. Sin el token ni mi chat |
 | `suscripcion-telegram.png` y `pos-notificar-telegram.png` | La página `/suscripcion` con el QR del bot de pruebas, y la casilla «Notificar por Telegram» del POS, deshabilitada sin cliente, tomadas del servidor local |
 | `verificacion-http.txt` | Lo que muestra cada ruta nueva: manifiesto, `sw.js`, `robots.txt`, `/offline`, favicon, `/salud`, el 404 en HTML y en JSON, los metadatos del acceso, el panel con el tipo de cambio, el CSV (cabeceras y BOM), un año fiscal inválido y el vendedor sin permiso |
