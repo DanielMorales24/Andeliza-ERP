@@ -246,7 +246,9 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
   - **el rol revisado al vincular y en cada envío**: quien deja de ser administrador o se desactiva deja de recibirlas;
   - **un botón, no un QR**: el QR lo dibuja un servicio externo, que recibiría el código.
 
-  Para el monitoreo propuso la **alerta sin cron**: `db.js` avisa cuando una consulta no alcanza la base, y la alerta sale si una segunda consulta, 2 s después, también falla. No necesita nada más que el bot.
+  **Aprobé el cambio**: el código de un solo uso en lugar del id, y el enlace con su botón de copiar en lugar del QR.
+
+  Para el monitoreo propuso la **alerta sin cron**: `db.js` avisa cuando una consulta no alcanza la base, y la alerta sale si una segunda consulta, 2 s después, también falla. No necesita nada más que el bot. **La acepté** para detectar caídas mientras haya uso. Para las horas sin uso, el cron de cada minuto en cron-job.org.
 - **Resultado:**
   - **Mi perfil**, solo para el administrador: generar el enlace, *Abrir en Telegram*, copiarlo y *Desvincular*. `requireAdmin` responde 403 a cualquier otro rol y lo anota en la auditoría.
   - **El bot**, con `/start dueno_<código>`:
@@ -262,6 +264,7 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
   - **El pipeline**, en verde en Node 20 y 24 antes de subir a `main`.
   - **Sin dependencias nuevas.**
   - **La política de privacidad** declara las alertas a los administradores, en la instancia que usa el bot.
+  - **Producción.** Apliqué la migración 11 en las bases de JCL Sport y Las Flores (12 de diciembre). Cada una tiene su propio bot: `@AlertasJCLSportBot` y `@AlertasLasFloresBot`.
 
 ## Decisiones técnicas
 
@@ -426,6 +429,10 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
   - la casilla solo con bot y solo en ventas nuevas;
   - el párrafo de la política de privacidad;
   - las pruebas de integración del webhook, del cron y del cobro.
+- **En las alertas a los administradores** (sección 11):
+  - el código de un solo uso en lugar del id del usuario;
+  - el enlace con su botón de copiar, sin QR;
+  - la alerta de base caída sin cron.
 
 **Lo que corregí en la revisión.**
 
@@ -534,15 +541,20 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
-- **Activar los avisos en JCL Sport y Las Flores**, si se decide. Hoy el código está publicado pero apagado. Hay que aplicar la migración 10 en su base, configurar las variables, registrar el webhook y dar de alta el monitor externo ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
-- **Revocar el token del bot de pruebas** y crear uno por instancia.
-- **Probar el webhook en una instancia publicada**, con Telegram llamándolo de verdad, y comprobar que `waitUntil` de Vercel no corta el aviso.
+- **Terminar de activar Telegram en JCL Sport y Las Flores.** Ya tienen su bot, el secreto del webhook (la ruta responde 401 sin él) y las migraciones 10 y 11. Falta:
+  - comprobar con `getWebhookInfo` que el webhook de cada bot esté registrado;
+  - definir `CRON_SECRET` y dar de alta en cron-job.org la llamada de cada minuto ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)). Hoy `/api/cron/salud` responde 404 en las dos.
+- **Revocar el token del bot de pruebas** (`@AlertasAndelizaERP_bot`), que pasó por la conversación con la IA. Cada instancia ya tiene el suyo.
+- **La prueba final en producción, con los bots reales y sin ventas de prueba**, porque en Las Flores una venta de prueba gasta un número del CAI:
+  - un administrador vincula su Telegram desde Mi perfil y recibe la alerta de la siguiente venta real;
+  - un cliente que acepta se suscribe con `/suscripcion`, y en su compra la caja marca «Notificar por Telegram»;
+  - `/stop` da de baja.
+
+  Así se comprueba también que Telegram llama al webhook de verdad y que `waitUntil` de Vercel no corta los avisos.
 - **Un solo bot para todos los negocios con *deep linking***, la evolución del [ADR 004](../decisiones/004-notificaciones-telegram.md).
 - **Una E2E de la casilla «Notificar por Telegram».** El servidor está probado; lo que hace `pos.js` se revisó a mano.
 - **Los avisos de stock bajo y de facturas vencidas (HU-30)**, que siguen pendientes.
 - **Regenerar `docs/db-export.json`** desde una base con las migraciones 10 y 11. Hoy describe las 26 tablas de antes.
-- **Aplicar la migración 11** con la 10 antes de activar Telegram en una instancia, y dar de alta en cron-job.org la llamada de cada minuto ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
-- **Probar con el bot real** la vinculación de un administrador y la alerta de una venta, en una instancia publicada. Hoy está probado con Telegram simulado.
 - **Una E2E del panel en el celular** que compruebe que la página no se desliza de lado. La medición del arreglo se hizo con un script aparte, y los datos de prueba no traen ventas para dibujar la tabla.
 - **Exportar por partes** si algún negocio llegara a pasar de 4 MB en un solo año.
 - **La tasa oficial del Banco Central**, si un negocio la necesita para su contabilidad.
