@@ -289,6 +289,19 @@ Se resolvió en el commit `feat: cron de salud en GitHub Actions y limpieza de d
   - **La documentación** explica el workflow, el secreto en los dos lugares, qué significa cada ejecución en rojo y los límites de GitHub ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
   - **Sin cambios en el código de la aplicación**, salvo comentarios.
 
+**Validación final.**
+
+- **Contexto:** Para que el workflow comprobara de verdad, faltaba el secreto en los dos lugares.
+- **Decisión del Autor:**
+  - configuré `CRON_SECRET` con el mismo valor en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub;
+  - ejecuté el workflow a mano;
+  - antes había probado los webhooks de los dos bots, y responden.
+- **Instrucción a la IA:** dejar en la documentación el estado real, sin nada pendiente del cron, y cerrar la semana.
+- **Verificación de la IA:** sin tocar ninguna base, solo con lo público y con el GitHub CLI:
+  - la ejecución manual del 13 de diciembre a las 06:56 UTC, en verde. JCL Sport respondió `200 {"ok":true}` y Las Flores `200 {"ok":true}`;
+  - en las dos instancias, `/api/cron/salud` sin el secreto responde ahora 401 en lugar de 404, la señal de que `CRON_SECRET` existe en Vercel.
+- **Resultado: verificado y activo.** Ejecución manual exitosa, respondiendo 200 en ambas instancias.
+
 ## Decisiones técnicas
 
 | Decisión | Alternativas | Por qué |
@@ -567,16 +580,13 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Compilar el CSS de Tailwind**, que estaba en el plan de esta semana, y con eso una CSP con `script-src`.
 - **Íconos por negocio.** Hoy se instalan con la «A» de Andeliza; el nombre y el color sí son del negocio.
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
-- **Terminar de activar Telegram en JCL Sport y Las Flores.** Ya tienen su bot, el secreto del webhook (la ruta responde 401 sin él) y las migraciones 10 y 11. Falta:
-  - comprobar con `getWebhookInfo` que el webhook de cada bot esté registrado;
-  - definir `CRON_SECRET`, con el mismo valor, en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub. Así el workflow de salud empieza a comprobar ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)). Hoy `/api/cron/salud` responde 404 en las dos.
 - **Revocar el token del bot de pruebas** (`@AlertasAndelizaERP_bot`), que pasó por la conversación con la IA. Cada instancia ya tiene el suyo.
 - **La prueba final en producción, con los bots reales y sin ventas de prueba**, porque en Las Flores una venta de prueba gasta un número del CAI:
   - un administrador vincula su Telegram desde Mi perfil y recibe la alerta de la siguiente venta real;
   - un cliente que acepta se suscribe con `/suscripcion`, y en su compra la caja marca «Notificar por Telegram»;
   - `/stop` da de baja.
 
-  Así se comprueba también que Telegram llama al webhook de verdad y que `waitUntil` de Vercel no corta los avisos.
+  Así se comprueba también que `waitUntil` de Vercel no corta los avisos que salen después de responder.
 - **Un solo bot para todos los negocios con *deep linking***, la evolución del [ADR 004](../decisiones/004-notificaciones-telegram.md).
 - **Una E2E de la casilla «Notificar por Telegram».** El servidor está probado; lo que hace `pos.js` se revisó a mano.
 - **Los avisos de stock bajo y de facturas vencidas (HU-30)**, que siguen pendientes.

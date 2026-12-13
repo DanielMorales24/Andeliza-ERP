@@ -363,9 +363,11 @@ El workflow [`.github/workflows/cron-salud.yml`](../.github/workflows/cron-salud
 1. **En Vercel**, la variable `CRON_SECRET` de cada instancia (JCL Sport y Las Flores), y después *Redeploy*. Sin ella, la ruta responde 404.
 2. **En GitHub**, el secret `CRON_SECRET` del repositorio (*Settings → Secrets and variables → Actions*), o con la CLI: `gh secret set CRON_SECRET`, que pide el valor sin mostrarlo.
 
-El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la dirección, y GitHub lo oculta en los registros. **Mientras el secret no exista en GitHub, el workflow no comprueba nada**: deja un aviso y queda en verde, para no ponerse en rojo cada 5 minutos antes de configurarlo.
+El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la dirección, y GitHub lo oculta en los registros. **Si el secret llegara a faltar en GitHub, el workflow no comprueba nada**: deja un aviso y queda en verde, en lugar de ponerse en rojo cada 5 minutos.
 
 **Probarlo a mano:** `gh workflow run cron-salud.yml` y después `gh run watch`. En el resumen de la ejecución aparece el estado de cada instancia.
+
+**Estado (13 de diciembre de 2026): verificado y activo.** Ejecución manual exitosa, respondiendo 200 en ambas instancias. `CRON_SECRET` está configurado en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub.
 
 **Qué significa una ejecución en rojo:**
 
