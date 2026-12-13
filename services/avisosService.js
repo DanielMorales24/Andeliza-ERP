@@ -12,6 +12,7 @@
 // Ni los productos ni el vendedor.
 const Telegram = require('./telegramService');
 const Suscriptores = require('../models/telegram');
+const Duenos = require('../models/duenos');
 const { normalizarTelefono } = require('../utils/telefono');
 const { dinero, fecha, fechaHora } = require('../utils/formato');
 const { motivo } = require('../utils/errores');
@@ -59,4 +60,22 @@ async function prepararAvisoDeVenta(venta, nombreNegocio) {
   }
 }
 
-module.exports = { prepararAvisoDeVenta, textoDeVenta };
+// Alerta de una venta NUEVA a los administradores que vincularon su Telegram (Semana 9, ADR-005). Corre después de
+// responder a la caja (utils/segundoPlano.js). Lleva lo mínimo: el comprobante y el total, sin el cliente.
+// Devuelve cuántos mensajes aceptó Telegram. Un 403 (la persona bloqueó el bot) desvincula ese chat.
+const textoParaDuenos = (venta) => `💰 Nueva venta: ${venta.numero_factura} - ${dinero(venta.total)}`;
+
+async function avisarVentaADuenos(venta) {
+  if (!Telegram.configurado()) return 0;
+  const chats = await Duenos.chatsDeAdministradores();
+  if (!chats.length) return 0;
+  const texto = textoParaDuenos(venta);
+  const enviados = await Promise.all(chats.map(async (chat) => {
+    const r = await Telegram.enviarMensaje(chat, texto, { detalle: true });
+    if (!r.ok && r.codigo === 403) await Duenos.desvincularChat(chat);
+    return r.ok;
+  }));
+  return enviados.filter(Boolean).length;
+}
+
+module.exports = { prepararAvisoDeVenta, textoDeVenta, avisarVentaADuenos, textoParaDuenos };

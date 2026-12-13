@@ -1,5 +1,5 @@
 -- =====================================================================
--- functions.sql  |  Las RPCs críticas (correr DESPUÉS de las migraciones 01 a 10)
+-- functions.sql  |  Las RPCs críticas (correr DESPUÉS de las migraciones 01 a 11)
 -- Todo es CREATE OR REPLACE: se puede volver a correr completo sin problema.
 --
 -- Facturación en dos modos:

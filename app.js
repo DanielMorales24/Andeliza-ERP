@@ -127,6 +127,12 @@ app.get('/salud', async (req, res) => {
   }
 });
 
+// Alerta de base caída SIN cron (Semana 9): cuando una consulta real no alcanza la base, se confirma a los 2 s y se
+// avisa por Telegram a TELEGRAM_CHAT_ID_ALERTAS (services/alertasService.js). Sin el bot configurado, no hace nada.
+const Alertas = require('./services/alertasService');
+const { enSegundoPlano } = require('./utils/segundoPlano');
+db.alFallarConexion(() => { if (Alertas.configurada()) enSegundoPlano(() => Alertas.vigilarFalla()); });
+
 // Monitoreo proactivo (Semana 9): GET /api/cron/salud, con CRON_SECRET. Antes del middleware del negocio:
 // con la base caída no se consulta nada más y la alerta sale por Telegram (controllers/monitoreo.js).
 app.use('/api/cron', require('./routes/monitoreo'));

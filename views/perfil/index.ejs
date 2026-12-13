@@ -3,10 +3,12 @@
   const iconoModulo = { dashboard: 'chart', pos: 'cart', inventario: 'box', categorias: 'box', clientes: 'users', proveedores: 'users', facturas: 'receipt', finanzas: 'cash', estadisticas: 'chart-bar', configuracion: 'cog' };
   const tarjeta = 'rounded-lg border border-borde bg-white p-5';
 %>
+<%# min-w-0 en los dos hijos de la grilla: en el celular la grilla tiene una sola columna sin ancho fijo, y sin él la
+    tabla de permisos (520 px como mínimo) la ensancha y toda la página se desliza de lado (el mismo arreglo del panel). %>
 <div class="grid gap-6 lg:grid-cols-3">
 
   <!-- Datos de la persona -->
-  <section class="<%= tarjeta %> lg:col-span-1" aria-labelledby="t-datos">
+  <section class="<%= tarjeta %> min-w-0 lg:col-span-1" aria-labelledby="t-datos">
     <div class="flex items-center gap-4">
       <span class="relative inline-flex h-16 w-16 flex-none items-center justify-center rounded-full bg-primario font-titulo text-3xl font-semibold leading-none text-white">
         <span aria-hidden="true"><%= (String(perfil.nombre).trim().charAt(0) || '?').toUpperCase() %></span>
@@ -36,7 +38,7 @@
     </div>
   </section>
 
-  <div class="space-y-6 lg:col-span-2">
+  <div class="min-w-0 space-y-6 lg:col-span-2">
 
     <!-- Permisos de su rol, leídos de roles_permisos -->
     <section class="<%= tarjeta %>" aria-labelledby="t-permisos">
@@ -44,7 +46,8 @@
         <h2 id="t-permisos" class="font-titulo text-xl font-semibold">Tus permisos</h2>
         <p class="text-sm text-gray-500"><span class="font-medium text-tinta"><%= permisosActivos %></span> de <%= permisosTotales %> permisos activos en el rol <span class="font-medium text-tinta"><%= perfil.rol %></span></p>
       </div>
-      <div class="mt-3 overflow-x-auto">
+      <%# relative: los textos .sr-only de las celdas (position: absolute) quedan dentro del recuadro y no ensanchan la página %>
+      <div class="relative mt-3 overflow-x-auto">
         <table class="w-full min-w-[520px] text-left text-sm" id="matriz-perfil">
           <thead class="bg-fondo text-xs uppercase tracking-wide text-gray-500">
             <tr>
@@ -90,5 +93,43 @@
         <p class="mt-3 text-sm text-gray-500">Tu rol todavía no tiene módulos asignados. Habla con el administrador.</p>
       <% } %>
     </section>
+
+    <%# Alertas de ventas por Telegram (Semana 9, ADR-005). Solo existe para el administrador y si la instancia tiene
+        bot: el controlador manda «telegram» en null para cualquier otro rol, y las rutas exigen el rol en el servidor. %>
+    <% if (telegram) { %>
+      <section class="<%= tarjeta %>" aria-labelledby="t-telegram" id="alertas-telegram" x-data="alertasTelegram">
+        <script type="application/json" id="datos-telegram"><%- JSON.stringify({ vinculado: Boolean(telegram.vinculado), desde: telegram.desde ? fechaHora(telegram.desde) : '' }).replace(/</g, '\\u003c') %></script>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="t-telegram" class="font-titulo text-xl font-semibold">Alertas de ventas por Telegram</h2>
+          <% if (!telegram.error) { %>
+            <span class="insignia" :class="vinculado ? 'ins-ok' : 'ins-neutra'" x-text="vinculado ? 'Vinculado' : 'Sin vincular'" data-estado-telegram></span>
+          <% } %>
+        </div>
+        <p class="mt-1 text-sm text-gray-600">Solo para administradores. Recibe en tu Telegram un aviso de cada venta: el número del comprobante y el total, sin datos del cliente.</p>
+
+        <% if (telegram.error) { %>
+          <p class="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">No se pudo leer el estado de las alertas en este momento. Inténtalo más tarde.</p>
+        <% } else { %>
+          <p class="mt-3 text-sm" x-show="vinculado" x-cloak>Recibes las alertas en Telegram<span x-show="desde" x-text="' desde el ' + desde"></span>.</p>
+
+          <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+            <button type="button" class="btn btn-primario h-11 justify-center" @click="generar()" :disabled="trabajando" x-text="vinculado ? 'Vincular otro Telegram' : 'Generar enlace para vincular'"></button>
+            <button type="button" class="btn btn-secundario h-11 justify-center" x-show="vinculado" x-cloak @click="desvincular()" :disabled="trabajando">Desvincular</button>
+          </div>
+
+          <div class="mt-4 rounded-md bg-fondo px-4 py-3" x-show="enlace" x-cloak>
+            <p class="text-sm">Abre este enlace en el celular o la computadora donde tienes Telegram y presiona <strong>Iniciar</strong>. Sirve <strong>una sola vez</strong> y vence en <span x-text="minutos"></span> minutos.</p>
+            <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+              <a :href="enlace" target="_blank" rel="noopener" class="btn btn-primario h-11 justify-center">Abrir en Telegram</a>
+              <button type="button" class="btn btn-secundario h-11 justify-center" @click="copiar()">Copiar el enlace</button>
+              <button type="button" class="btn btn-secundario h-11 justify-center" @click="window.location.reload()">Ya lo vinculé: actualizar</button>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">No compartas este enlace: quien lo abra primero recibirá las ventas del negocio. Si se vence, genera otro.</p>
+          </div>
+          <p class="sr-only" role="status" aria-live="polite" x-text="aviso"></p>
+        <% } %>
+      </section>
+      <script src="<%= asset('/js/perfil.js') %>"></script>
+    <% } %>
   </div>
 </div>

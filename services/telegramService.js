@@ -19,6 +19,13 @@ const LARGO_MAXIMO = 4096;   // límite de Telegram para el texto de un mensaje
 const token = () => String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const configurado = () => token() !== '';
 
+// Usuario público del bot (sin @), para los enlaces https://t.me/<usuario>: el QR de /suscripcion y el enlace del
+// dueño en Mi perfil. Formato de Telegram: 5 a 32 letras, números o guion bajo. Cualquier otra cosa se ignora.
+function usuarioBot() {
+  const u = String(process.env.TELEGRAM_BOT_USUARIO || '').trim().replace(/^@/, '');
+  return /^[A-Za-z0-9_]{5,32}$/.test(u) ? u : null;
+}
+
 // Por qué falló una llamada, sin la dirección (lleva el token)
 function motivoDe(err) {
   if (err && err.name === 'AbortError') return `no respondió en ${TIEMPO_LIMITE_MS / 1000} s`;
@@ -79,4 +86,4 @@ async function enviarMensaje(chatId, mensaje, opciones = {}) {
   }
 }
 
-module.exports = { enviarMensaje, llamar, configurado, TIEMPO_LIMITE_MS };
+module.exports = { enviarMensaje, llamar, configurado, usuarioBot, TIEMPO_LIMITE_MS };

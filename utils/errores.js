@@ -85,4 +85,20 @@ function motivo(err) {
   return String(err);
 }
 
-module.exports = { pideJSON, noEncontrada, traducirErrorDB, manejarErrores, motivo };
+// ¿El error dice que la base NO SE PUDO ALCANZAR (y no que una consulta estuvo mal)? (Semana 9, alerta de base caída)
+//   - de red: rechazada, cortada, sin respuesta o sin DNS (también dentro de un AggregateError de pg);
+//   - de PostgreSQL: la clase 08 (conexión), el servidor apagándose (57P01 a 57P03), sin conexiones libres (53300)
+//     o la contraseña rechazada (28P01, 28000: cambió DATABASE_URL);
+//   - de pg o del pooler de Supabase: «Connection terminated», «timeout exceeded when trying to connect» o
+//     «Tenant or user not found» (proyecto pausado o eliminado).
+// Una restricción violada, una columna que no existe o un dato inválido NO son una caída.
+const CODIGOS_DE_RED = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE']);
+const CODIGOS_DE_POSTGRES = new Set(['57P01', '57P02', '57P03', '53300', '28P01', '28000']);
+function esFallaDeConexion(err) {
+  if (!err || typeof err !== 'object') return false;
+  const codigos = [err.code].concat(Array.isArray(err.errors) ? err.errors.map((e) => e && e.code) : []).map((c) => String(c || ''));
+  if (codigos.some((c) => CODIGOS_DE_RED.has(c) || CODIGOS_DE_POSTGRES.has(c) || /^08[0-9A-Z]{3}$/.test(c))) return true;
+  return /connection terminated|timeout exceeded when trying to connect|tenant or user not found/i.test(String(err.message || ''));
+}
+
+module.exports = { pideJSON, noEncontrada, traducirErrorDB, manejarErrores, motivo, esFallaDeConexion };

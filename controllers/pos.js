@@ -148,6 +148,9 @@ async function cobrar(req, res, next) {
       telegram = aviso.estado;
       if (aviso.enviar) enSegundoPlano(aviso.enviar);
     }
+    // Alerta a los administradores que vincularon su Telegram (ADR-005): toda venta NUEVA, marque o no la caja la
+    // casilla del cliente. Todo después de responder: ni la consulta ni el envío hacen esperar a la caja.
+    if (!r.repetida && Telegram.configurado()) enSegundoPlano(() => Avisos.avisarVentaADuenos(r.venta));
     res.status(r.repetida ? 200 : 201).json({ ok: true, repetida: r.repetida, venta: resumenVenta(r.venta), telegram });
   } catch (err) {
     next(err);

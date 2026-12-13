@@ -84,6 +84,12 @@ function requireAlgunPermiso(...pares) {
   return (req, res, next) => (req.user.tieneAlguno(pares) ? next() : denegar(req, res, pares));
 }
 
+// Solo el administrador (el rol de fábrica «admin»), no un permiso que se pueda dar a otro rol. Para lo que expone
+// datos de todo el negocio fuera del sistema, como las alertas de ventas por Telegram (Semana 9, ADR-005).
+function requireAdmin(req, res, next) {
+  return req.user && req.user.esAdmin ? next() : denegar(req, res, [['rol', 'admin']]);
+}
+
 // Si la funcionalidad está apagada en client.config.js, la ruta no existe (404)
 function requireFuncionalidad(clave) {
   return (req, res, next) => {
@@ -102,5 +108,5 @@ function requireAlgunaFuncionalidad(...claves) {
 
 // requireAuth sigue existiendo con su nombre de siempre: hoy es lo mismo que cargarPermisos
 module.exports = {
-  cargarPermisos, requireAuth: cargarPermisos, requirePermiso, requireAlgunPermiso, requireFuncionalidad, requireAlgunaFuncionalidad,
+  cargarPermisos, requireAuth: cargarPermisos, requirePermiso, requireAlgunPermiso, requireAdmin, requireFuncionalidad, requireAlgunaFuncionalidad,
 };

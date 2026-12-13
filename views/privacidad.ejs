@@ -2,7 +2,7 @@
   // Política de privacidad (Semana 8). Pública: se ve con sesión o sin ella.
   // El responsable es el negocio de esta instancia; sus datos de contacto salen de Configuración → Negocio.
   const n = negocioActual;
-  const ACTUALIZADA = '11 de diciembre de 2026';
+  const ACTUALIZADA = '12 de diciembre de 2026';
   const contacto = [
     n.correo ? { etiqueta: 'Correo', valor: n.correo, enlace: 'mailto:' + n.correo } : null,
     n.telefono ? { etiqueta: 'Teléfono', valor: n.telefono } : null,
@@ -95,7 +95,9 @@
             comparte su número de celular. El sistema guarda ese número junto con el identificador de su chat, solo para
             reconocerlo como cliente. Cuando la caja lo marca al cobrar, el sistema le envía el aviso de su compra (el
             nombre del negocio, el número del comprobante, la fecha y el total), y ese mensaje pasa por los servidores de
-            Telegram. La persona deja de recibirlos cuando quiera escribiendo /stop en el chat. El código QR de la página de
+            Telegram. La persona deja de recibirlos cuando quiera escribiendo /stop en el chat. Los administradores del
+            negocio pueden vincular su propio Telegram para recibir un aviso de cada venta (el número del comprobante y el
+            total, sin datos del cliente); para eso se guarda el identificador de su chat en su cuenta de usuario. El código QR de la página de
             suscripción lo dibuja el servicio público api.qrserver.com a partir del enlace del asistente; ese servicio no
             recibe ningún dato registrado en el sistema.
           </p>
