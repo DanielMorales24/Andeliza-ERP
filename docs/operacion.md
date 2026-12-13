@@ -40,7 +40,7 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 | `TELEGRAM_BOT_USUARIO` | No (semana 9) | Usuario del bot sin `@`, por ejemplo `AlertasAndelizaERP_bot`. Arma el enlace y el QR de `/suscripcion` |
 | `TELEGRAM_WEBHOOK_SECRET` | No (semana 9) | Texto aleatorio (letras, números, `_` y `-`). Telegram lo manda en cada llamada al webhook; sin él, el webhook responde 404 |
 | `TELEGRAM_CHAT_ID_ALERTAS` | No (semana 9) | Chat del administrador que recibe las alertas de base caída. Sección 12 |
-| `CRON_SECRET` | No (semana 9) | Texto largo y aleatorio que protege `/api/cron/salud`. Sin él, esa ruta responde 404 |
+| `CRON_SECRET` | No (semana 9) | Texto largo y aleatorio que protege `/api/cron/salud`. Sin él, esa ruta responde 404. El mismo valor va en el secret `CRON_SECRET` de GitHub, para el workflow de salud (sección 12) |
 | `CODIGO_PAIS_TELEFONO` | No (semana 9) | Código del país para los celulares de 8 dígitos. Por defecto `504` (Honduras) |
 
 **Cambiar `SESSION_SECRET` cierra todas las sesiones** de esa instancia: todas las personas vuelven a iniciar sesión. Se hace si el secreto pudo filtrarse.
@@ -287,7 +287,7 @@ Los errores se escriben en los logs de Vercel (*Deployments → el despliegue �
 | Mes | `npm audit --omit=dev` (el pipeline ya lo exige en cada push) |
 | Antes de una migración | Copia de seguridad de cada base (sección 8) |
 | Trimestre | Una prueba de restauración (sección 8). Un respaldo que nunca se restauró no está probado |
-| Mes | El servicio de monitoreo (sección 12) sigue activo y su última llamada a `/api/cron/salud` respondió 200 |
+| Mes | En *Actions → Salud de producción*: el workflow sigue activo (GitHub lo apaga tras 60 días sin actividad en el repositorio) y sus últimas ejecuciones están en verde (sección 12) |
 | Si se sospecha una filtración | Cambiar `SESSION_SECRET` y la `SUPABASE_KEY` del proyecto afectado. Si es el token del bot, revocarlo con BotFather (`/revoke`), poner el nuevo en Vercel y volver a registrar el webhook |
 
 ## 12. Avisos por Telegram y monitoreo
@@ -349,17 +349,37 @@ Llega a `TELEGRAM_CHAT_ID_ALERTAS` («⚠️ ALERTA: Andeliza ERP en <instancia>
 - **Cómo confirma.** La aplicación espera 2 s y vuelve a probar. Solo si sigue sin responder, alerta. Una falla de un segundo no molesta a nadie.
 - **Su límite.** Se entera solo si alguien está usando el sistema.
 
-**2. Con cron, cada minuto.** Cubre lo que el primero no ve: la caída de madrugada, cuando nadie está usando el sistema. `GET /api/cron/salud` comprueba la base igual que `/salud`:
+**2. Con el cron de GitHub Actions, cada 5 minutos.** Cubre lo que el primero no ve: la caída de madrugada, cuando nadie está usando el sistema.
 
-- **Si responde:** 200 `{"ok":true}`.
-- **Si falla o tarda más de 5 s:** 503 y la alerta.
+El workflow [`.github/workflows/cron-salud.yml`](../.github/workflows/cron-salud.yml) corre en GitHub y llama a `GET /api/cron/salud` de JCL Sport y de Las Flores. Esa ruta comprueba la base igual que `/salud`:
 
-**Para activarlo:**
+- **Si responde:** 200 `{"ok":true}`, y la ejecución queda en verde en la pestaña *Actions* del repositorio.
+- **Si falla o tarda más de 5 s:** 503. La instancia manda la alerta por Telegram y la ejecución queda en rojo.
+- **El otro paso corre igual.** Si una instancia falla, la otra se comprueba de todos modos.
+- **Ante un corte breve, reintenta.** Cada llamada se repite hasta dos veces, cada 10 s, antes de dar por caída la instancia. Así un corte de red o un arranque en frío no deja la ejecución en rojo.
 
-1. **El secreto.** Definir `CRON_SECRET` en Vercel y hacer *Redeploy*. Sin él, la ruta responde 404.
-2. **El servicio que llama, cada 1 minuto.** Vercel Cron no sirve en el plan gratuito, que permite una ejecución al día.
-   - **[cron-job.org](https://cron-job.org) (recomendado):** *Create cronjob*, URL `https://<instancia>.vercel.app/api/cron/salud`, cada minuto (*Every 1 minute*). En la configuración avanzada del trabajo, la cabecera `Authorization: Bearer <CRON_SECRET>`. Que avise si la respuesta no es 200.
-   - **[UptimeRobot](https://uptimerobot.com):** monitor HTTP(s) con la misma URL, con el intervalo más corto que permita el plan. Si el plan no permite cabeceras, usar `?token=<CRON_SECRET>`.
-3. **Si el secreto va en la dirección:** queda en los logs de Vercel. Por eso se prefiere la cabecera, y si la dirección se comparte, hay que cambiar el secreto.
+**El secreto, en dos lugares y con el mismo valor:**
 
-**Si Vercel entero cae**, ninguno de los dos caminos responde y Telegram no avisa. Ese caso lo detecta el propio servicio del cron, que avisa por correo con su cuenta.
+1. **En Vercel**, la variable `CRON_SECRET` de cada instancia (JCL Sport y Las Flores), y después *Redeploy*. Sin ella, la ruta responde 404.
+2. **En GitHub**, el secret `CRON_SECRET` del repositorio (*Settings → Secrets and variables → Actions*), o con la CLI: `gh secret set CRON_SECRET`, que pide el valor sin mostrarlo.
+
+El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la dirección, y GitHub lo oculta en los registros. **Mientras el secret no exista en GitHub, el workflow no comprueba nada**: deja un aviso y queda en verde, para no ponerse en rojo cada 5 minutos antes de configurarlo.
+
+**Probarlo a mano:** `gh workflow run cron-salud.yml` y después `gh run watch`. En el resumen de la ejecución aparece el estado de cada instancia.
+
+**Qué significa una ejecución en rojo:**
+
+| Estado | Causa |
+|---|---|
+| 503 | La base no responde. La alerta por Telegram ya salió (o salió hace menos de 30 minutos) |
+| 401 | El secret de GitHub y el `CRON_SECRET` de Vercel no coinciden |
+| 404 | Falta `CRON_SECRET` en Vercel, o no se hizo *Redeploy* |
+| «sin respuesta» | La instancia entera no responde (Vercel caído o la dirección cambió) |
+
+**Límites de GitHub:**
+
+- 5 minutos es el intervalo más corto.
+- En horas de mucha carga, sobre todo al comienzo de cada hora, una ejecución puede retrasarse o saltarse.
+- En un repositorio público, GitHub **apaga el workflow programado si el repositorio pasa 60 días sin actividad**. Se vuelve a encender desde *Actions → Salud de producción → Enable workflow*, o con un push.
+
+**Si Vercel entero cae**, ninguna instancia responde y Telegram no puede avisar. En ese caso, la ejecución del workflow queda en rojo con «sin respuesta».

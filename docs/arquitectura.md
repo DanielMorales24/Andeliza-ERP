@@ -42,7 +42,7 @@ flowchart LR
     andeliza -.->|el servidor consulta el dólar<br/>cada 6 h, sin datos del negocio| fx
     cliente(["Cliente del negocio<br/>se suscribe a los avisos<br/>de sus compras"])
     tg["Telegram<br/>Bot API (semana 9, opcional)"]
-    monitor["Monitor externo<br/>cron-job.org o UptimeRobot"]
+    monitor["GitHub Actions<br/>cron-salud.yml"]
     cliente -->|comparte su número<br/>con el bot| tg
     tg -.->|webhook| andeliza
     andeliza -.->|aviso de una compra;<br/>alerta de base caída| tg
@@ -58,7 +58,7 @@ flowchart LR
 
 ## 2. Vista de contenedores
 
-Una instancia son cuatro contenedores: navegador, aplicación, PostgreSQL y Storage. Desde la semana 9, el navegador aloja además un Service Worker, y la aplicación consulta un servicio externo de solo lectura. Si la instancia los activa, la aplicación también habla con la Bot API de Telegram y un monitor externo la llama cada 5 minutos. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
+Una instancia son cuatro contenedores: navegador, aplicación, PostgreSQL y Storage. Desde la semana 9, el navegador aloja además un Service Worker, y la aplicación consulta un servicio externo de solo lectura. Si la instancia los activa, la aplicación también habla con la Bot API de Telegram, y GitHub Actions la llama cada 5 minutos para comprobar la base. Todas las instancias corren **el mismo código** del mismo repositorio; lo que cambia entre ellas son las variables de entorno de Vercel y los datos de su base ([ADR 002](decisiones/002-una-instancia-por-cliente.md)).
 
 ```mermaid
 flowchart TB
@@ -69,7 +69,7 @@ flowchart TB
 
     fx["ExchangeRate-API<br/>(tipo de cambio)"]
     tg["Telegram Bot API<br/>(avisos, opcional)"]
-    monitor["Monitor externo<br/>(cada 5 min)"]
+    monitor["GitHub Actions<br/>(cada 5 min)"]
 
     subgraph vercel["Vercel (un proyecto por cliente)"]
         app["<b>Aplicación Node.js 24 + Express</b><br/>api/index.js como función serverless<br/>rutas, permisos, validación, PDF con pdfkit<br/>sesión en cookie firmada"]
@@ -99,7 +99,7 @@ flowchart TB
 | Service Worker (semana 9) | `public/sw.js` | Hacer la aplicación instalable, servir de la caché los estilos, scripts e íconos versionados, y mostrar `/offline` sin red | Guardar una página o un dato privado: las rutas de los módulos y toda respuesta `no-store` van siempre al servidor |
 | Servicio externo (semana 9) | ExchangeRate-API, consultado por `services/externoService.js` | Dar el dólar de referencia del panel de inicio | Recibir datos del negocio o bloquear una página: con 3 s sin respuesta, el panel sale sin la tarjeta |
 | Telegram (semana 9, opcional) | Bot API, por `services/telegramService.js`; webhook en `controllers/telegram.js` | Avisar al cliente de su compra, a los administradores de cada venta y de una base caída; vincular el número que el cliente comparte y el chat de un administrador | Frenar o deshacer un cobro: el aviso sale después de responder, con 3 s de límite. Tampoco recibe productos ni vendedores |
-| Monitor externo (semana 9, opcional) | cron-job.org o UptimeRobot | Llamar a `/api/cron/salud` cada 5 minutos y avisar por su cuenta si Vercel no responde | Entrar sin `CRON_SECRET` |
+| Monitoreo programado (semana 9) | GitHub Actions, `.github/workflows/cron-salud.yml` | Llamar cada 5 minutos a `/api/cron/salud` de cada instancia de producción. Si no responde 200, la ejecución queda en rojo en GitHub | Entrar sin `CRON_SECRET` |
 | Aplicación | Node.js 24, Express 4, EJS, pdfkit, `pg`, `cookie-session` | Autenticar, autorizar cada ruta, validar entradas, llamar a la base, generar PDF | Guardar estado en memoria (cada petición puede caer en otra instancia de la función). La única excepción es de mejor esfuerzo: la espera de 30 minutos entre alertas de base caída (con cron o sin él), que en otra instancia puede repetir una alerta |
 | PostgreSQL | Supabase | Hacer cumplir las reglas que no pueden fallar, de forma atómica | Confiar en lo que mande el navegador (recalcula precios, valida stock y saldos) |
 | Storage | Supabase | Guardar imágenes con nombre aleatorio | Exponer la llave: solo el servidor sube y borra |
@@ -205,7 +205,7 @@ andeliza-erp/
 ├── db/                   migrations/ 01 a 10, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
-├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request
+├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request; cron-salud.yml: la salud de producción cada 5 min
 └── vercel.json           Empaqueta views/, public/, client.config.js y las fuentes de pdfkit
 ```
 
@@ -221,7 +221,7 @@ andeliza-erp/
 | `api/` y `vercel.json` | Lo único propio de Vercel. Si el despliegue cambiara de plataforma, `app.js` sigue igual. |
 | `docs/` | Lo que un evaluador o un desarrollador nuevo necesita para entender el sistema sin leer el código. |
 | `tests/` | Una carpeta por nivel de prueba. Las de integración llaman a la app con Supertest (por eso `app.js` solo abre el puerto cuando se ejecuta directamente) y usan una base local que se arma desde `db/` igual que una instancia nueva. `soporte/guardas.js` impide que corran contra una base que no sea local y `_test` ([estrategia](pruebas.md)). |
-| `.github/workflows/` | El pipeline: las mismas pruebas en cada `push` y Pull Request, con un PostgreSQL 15 desechable y sin ningún secreto. |
+| `.github/workflows/` | El pipeline: las mismas pruebas en cada `push` y Pull Request, con un PostgreSQL 15 desechable y sin ningún secreto.. Además, `cron-salud.yml` vigila la base de producción cada 5 minutos (ver [`operacion.md`](operacion.md#12-avisos-por-telegram-y-monitoreo)) |
 
 **Dónde se toca cada cosa en la semana 6.** El método de pago y la anulación no necesitaron archivos nuevos: entraron en los módulos que ya existían (`pos`, `facturas`, `ventas`, `documentos`, `finanzas`) y en la migración `db/migrations/09_migracion_semana6.sql`. Que un flujo nuevo quepa en la estructura sin forzarla es la señal de que la organización por módulos y capas funciona.
 

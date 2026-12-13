@@ -18,6 +18,7 @@
 - Avisos de compra por Telegram, con el cliente identificado por su celular, y una alerta al administrador si la base deja de responder ([ADR 004](../decisiones/004-notificaciones-telegram.md)).
 - El resumen del proyecto en una página, [`docs/resumen.md`](../resumen.md).
 - Alertas de cada venta a los administradores por Telegram, que solo el rol admin puede vincular, con un enlace de un solo uso. Y la alerta de base caída sin necesitar un cron ([ADR 005](../decisiones/005-alertas-duenos-telegram.md)).
+- El monitoreo programado de producción con GitHub Actions, cada 5 minutos.
 
 **Meta de la semana:** que Andeliza se pueda entregar a un negocio nuevo como un producto y no como un prototipo: que lo use quien navega con lector de pantalla, que se instale como una aplicación, que se vea bien al compartir el enlace, que el dueño lleve sus ventas a Excel y que quien lo mantiene sepa operarlo.
 
@@ -233,7 +234,7 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
   - las alertas van en la tabla `usuarios`, no en la de clientes, para no mezclar personal con clientes;
   - solo el rol `admin` puede vincular su Telegram, en la pantalla y en el servidor;
   - el mensaje es «💰 Nueva venta: [comprobante] - [total]» y sale sin hacer esperar a la caja;
-  - el monitoreo con cron-job.org va **cada minuto**. Pedí además la forma más sencilla de vigilar la base que no necesitara mi intervención.
+  - pedí además la forma más sencilla de vigilar la base que no necesitara mi intervención.
 - **Instrucción a la IA:**
   - la migración 11 con `usuarios.telegram_chat_id` único;
   - el webhook con `/start dueno_<id_usuario>`, que acepte solo al rol admin;
@@ -248,7 +249,7 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
 
   **Aprobé el cambio**: el código de un solo uso en lugar del id, y el enlace con su botón de copiar en lugar del QR.
 
-  Para el monitoreo propuso la **alerta sin cron**: `db.js` avisa cuando una consulta no alcanza la base, y la alerta sale si una segunda consulta, 2 s después, también falla. No necesita nada más que el bot. **La acepté** para detectar caídas mientras haya uso. Para las horas sin uso, el cron de cada minuto en cron-job.org.
+  Para el monitoreo propuso la **alerta sin cron**: `db.js` avisa cuando una consulta no alcanza la base, y la alerta sale si una segunda consulta, 2 s después, también falla. No necesita nada más que el bot. **La acepté** para detectar caídas mientras haya uso. Para las horas sin uso, el cron de GitHub Actions cada 5 minutos (sección 12).
 - **Resultado:**
   - **Mi perfil**, solo para el administrador: generar el enlace, *Abrir en Telegram*, copiarlo y *Desvincular*. `requireAdmin` responde 403 a cualquier otro rol y lo anota en la auditoría.
   - **El bot**, con `/start dueno_<código>`:
@@ -265,6 +266,28 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
   - **Sin dependencias nuevas.**
   - **La política de privacidad** declara las alertas a los administradores, en la instancia que usa el bot.
   - **Producción.** Apliqué la migración 11 en las bases de JCL Sport y Las Flores (12 de diciembre). Cada una tiene su propio bot: `@AlertasJCLSportBot` y `@AlertasLasFloresBot`.
+
+### 12. Monitoreo programado con GitHub Actions: decisión del autor e instrucción a la IA
+
+Se resolvió en el commit `feat: cron de salud en GitHub Actions y limpieza de documentacion`.
+
+- **Contexto:** La alerta sin cron solo se entera si alguien usa el sistema. Faltaba algo que llamara a `/api/cron/salud` en las horas sin uso.
+- **Decisión del Autor:** usar GitHub Actions como cron, cada 5 minutos, desde el mismo repositorio. Es gratuito y no necesita otra cuenta.
+- **Instrucción a la IA:**
+  - el workflow `.github/workflows/cron-salud.yml`, con un paso para JCL Sport y otro para Las Flores;
+  - cada paso hace un `curl` a `/api/cron/salud` con `Authorization: Bearer ${{ secrets.CRON_SECRET }}`;
+  - si la respuesta no es 200, el workflow falla y se ve en GitHub;
+  - limpiar la documentación de los servicios descartados.
+- **Análisis de la IA:**
+  - **El secreto va en dos lugares.** `/api/cron/salud` compara contra la variable `CRON_SECRET` de Vercel, que todavía no existía en ninguna instancia. Hace falta el mismo valor en Vercel y en GitHub, y Vercel lo configuro yo.
+  - **Sin el secret, el workflow no hace nada.** Deja un aviso y queda en verde, para no ponerse en rojo cada 5 minutos antes de configurarlo.
+  - **El otro paso corre igual.** Si JCL Sport falla, Las Flores se comprueba de todos modos.
+  - **Ante un corte breve, reintenta** hasta dos veces antes de dar por caída la instancia.
+- **Resultado:**
+  - **El workflow**, con ejecución manual (`gh workflow run cron-salud.yml`) y un resumen con el estado de cada instancia.
+  - **El script de cada paso, probado en local** contra un servidor que imitaba la ruta: 200, 503, 401 y sin conexión. La prueba encontró dos defectos, corregidos antes del commit (ver «Problemas encontrados»).
+  - **La documentación** explica el workflow, el secreto en los dos lugares, qué significa cada ejecución en rojo y los límites de GitHub ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)).
+  - **Sin cambios en el código de la aplicación**, salvo comentarios.
 
 ## Decisiones técnicas
 
@@ -296,13 +319,13 @@ Se resolvió en el commit `feat: notificacion de ventas a administradores via te
 | Una tabla aparte, unida por el número | Una columna en `clientes` | Decisión del autor. La ficha del cliente no cambia, y un número compartido por varios clientes se vincula una sola vez |
 | Un bot por instancia | Un bot común para todos con *deep linking* | Telegram entrega las actualizaciones de un bot a una sola dirección. El bot común necesita un punto de entrada que reparta entre instancias: queda como evolución en el ADR 004 |
 | Buscar la suscripción antes de responder y enviar después, con `waitUntil` de Vercel | Esperar el envío; enviar sin `waitUntil`; agregar `@vercel/functions` | La caja no espera a Telegram, pero sabe si el aviso sale. Sin `waitUntil`, Vercel puede congelar la función con el envío a medias. Se lee del mismo contexto que usa el paquete, sin agregarlo |
-| `/api/cron/salud` llamado por un servicio externo cada 5 minutos | Vercel Cron | En el plan gratuito, Vercel Cron corre una vez al día. Además, el servicio externo detecta también una caída de Vercel, que la ruta no puede avisar |
+| `/api/cron/salud` llamado por GitHub Actions cada 5 minutos | Solo la alerta sin cron | Decisión del autor (sección 12). La alerta sin cron no ve las horas sin uso. El workflow vive en el mismo repositorio y es gratuito en un repositorio público. También deja en rojo una caída de Vercel, que la ruta no puede avisar |
 | 30 minutos entre alertas, en la memoria de la instancia | Guardarlo en la base; una alerta por llamada | La base es justo lo que está caído. Una alerta cada 5 minutos se vuelve ruido. Si Vercel cambia de instancia puede llegar una de más, y se acepta |
 | Las alertas de ventas en `usuarios`, solo para el rol admin | En `telegram_suscriptores`; un permiso que cualquier rol pueda tener | Decisión del autor (sección 11). Las ventas de todo el negocio solo salen hacia el dueño |
 | Un código de un solo uso, 15 minutos, con su huella en la base | El id del usuario en el enlace | El id se adivina y el bot es público: `/start dueno_1` habría bastado. Un código usado, vencido o robado de una copia de la base no sirve |
 | El rol revisado al vincular y en cada envío | Revisarlo solo al vincular | Quien deja de ser administrador o se desactiva deja de recibir las ventas sin que nadie tenga que acordarse de desvincularlo |
 | Un botón y «Copiar el enlace», sin QR | El QR de api.qrserver.com, como en `/suscripcion` | El QR lo dibuja un servicio externo: recibiría el código |
-| La alerta de base caída desde `db.js`, confirmada a los 2 s | Solo el cron | No necesita configurar nada más que el bot. La confirmación evita alertar por un corte de un segundo. El cron, cada minuto, sigue cubriendo las horas sin uso |
+| La alerta de base caída desde `db.js`, confirmada a los 2 s | Solo el cron | No necesita configurar nada más que el bot. La confirmación evita alertar por un corte de un segundo. El cron de GitHub Actions, cada 5 minutos, sigue cubriendo las horas sin uso |
 
 ## Resultados de las pruebas
 
@@ -383,6 +406,9 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
   - **los textos para el lector de pantalla** («Sí», «No») de las celdas. Tienen `position: absolute`, y como el recuadro con scroll no tenía posición, escapaban de su recorte. Se corrigió con `relative` en el recuadro.
 
   Ahora no hay desborde a 360, 390, 768 ni 1280 px, y la tabla se desliza dentro de su recuadro.
+- **El script del workflow tenía dos defectos**, encontrados al probarlo en local antes del commit:
+  - **la respuesta de otra llamada:** guardaba el cuerpo en un archivo fijo, así que el paso de Las Flores podía mostrar la respuesta de JCL Sport. Ahora cada paso usa su propio archivo temporal;
+  - **una falla que parecía otra cosa:** con `--retry`, curl puede terminar sin error aunque no haya conectado, y el estado salía como «000». Ahora el script no depende del código de salida de curl: un estado vacío o «000» se informa como «sin respuesta».
 - **El resumen del proyecto tenía cifras viejas.** `docs/resumen.md` decía 215 unitarias y 199 de integración, cuando eran 216 y 204: se escribió antes de la corrida final. Ya está al día.
 
 ## Uso de inteligencia artificial
@@ -394,7 +420,7 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **El token.** Usó el de mi bot de pruebas, solo en la prueba local. Consultó el bot (`getMe` y `getWebhookInfo`, de solo lectura) y le envió a mi chat los 9 mensajes de la prueba.
 - **El bot no se tocó.** No registró el webhook ni cambió su configuración.
 - **Dónde estuvo el token.** En un archivo temporal fuera del repositorio, que borró al terminar. No aparece en ningún commit ni en la evidencia.
-- **La web.** Confirmó dos datos para `operacion.md`: el límite de Vercel Cron en el plan gratuito y que cron-job.org permite cabeceras.
+- **La web.** Consultó documentación pública para `operacion.md`. La última vez, sobre los workflows programados de GitHub Actions: cada cuánto pueden correr, sus retrasos y cuándo GitHub los apaga.
 - **`main` y el tag.** El commit de código lo subió directo a `main`, a pedido mío, cuando el pipeline de su rama salió en verde. Al final movió el tag `semana-9` al último commit.
 
 **Para las alertas a los administradores** (sección 11) no usó el bot real ni ninguna base real: todo corrió contra la base local de pruebas, con Telegram simulado. Siguió el mismo camino: la rama, el pipeline en verde, `main` y el tag.
@@ -543,7 +569,7 @@ Las pruebas corrieron contra PostgreSQL 15.20 local, armado con las migraciones 
 - **Una E2E del botón «Exportar CSV»** en el navegador. Hoy se prueba por HTTP.
 - **Terminar de activar Telegram en JCL Sport y Las Flores.** Ya tienen su bot, el secreto del webhook (la ruta responde 401 sin él) y las migraciones 10 y 11. Falta:
   - comprobar con `getWebhookInfo` que el webhook de cada bot esté registrado;
-  - definir `CRON_SECRET` y dar de alta en cron-job.org la llamada de cada minuto ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)). Hoy `/api/cron/salud` responde 404 en las dos.
+  - definir `CRON_SECRET`, con el mismo valor, en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub. Así el workflow de salud empieza a comprobar ([`operacion.md`](../operacion.md#12-avisos-por-telegram-y-monitoreo)). Hoy `/api/cron/salud` responde 404 en las dos.
 - **Revocar el token del bot de pruebas** (`@AlertasAndelizaERP_bot`), que pasó por la conversación con la IA. Cada instancia ya tiene el suyo.
 - **La prueba final en producción, con los bots reales y sin ventas de prueba**, porque en Las Flores una venta de prueba gasta un número del CAI:
   - un administrador vincula su Telegram desde Mi perfil y recibe la alerta de la siguiente venta real;

@@ -54,4 +54,4 @@ El autor pidió también la forma más sencilla de vigilar la base que no necesi
 - **Cuándo.** Una consulta real que no alcanza la base: conexión rechazada o cortada, proyecto pausado, contraseña rechazada.
 - **Cómo confirma.** Espera 2 s, vuelve a probar y solo alerta si sigue caída. Comparte con el cron la espera de 30 minutos entre alertas.
 - **Qué necesita.** Nada más que el bot y `TELEGRAM_CHAT_ID_ALERTAS`.
-- **Su límite.** Solo se entera si alguien está usando el sistema. El cron de cada minuto cubre el resto.
+- **Su límite.** Solo se entera si alguien está usando el sistema. El cron de GitHub Actions, cada 5 minutos, cubre el resto.

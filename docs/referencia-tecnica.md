@@ -395,7 +395,7 @@ Nunca se guarda una respuesta con `Cache-Control` `no-store` o `private` (toda p
 
 - **Hacia dónde.** Va a `TELEGRAM_CHAT_ID_ALERTAS`, como máximo una vez cada 30 minutos por instancia. Nombra la instancia por `URL_PUBLICA`, el dominio de la petición o el de producción de Vercel.
 - **Sin cron.** `db.js` avisa cuando una consulta no alcanza la base (`esFallaDeConexion` en `utils/errores.js`). La alerta se confirma con otra consulta 2 s después.
-- **Con cron.** `controllers/monitoreo.js` se registra antes del middleware del negocio.
+- **Con cron.** `controllers/monitoreo.js` se registra antes del middleware del negocio. Lo llama `.github/workflows/cron-salud.yml` cada 5 minutos, con el secret `CRON_SECRET` del repositorio.
 
 ## Perfil y menú de usuario
 

@@ -200,6 +200,7 @@ andeliza-erp/
 │   ├── fixtures/              Datos inventados de la base de pruebas
 │   └── soporte/               Guardas, reconstrucción de la base y sesión HTTP
 ├── .github/workflows/ci.yml   Pruebas en cada push y Pull Request
+├── .github/workflows/cron-salud.yml   Salud de producción cada 5 minutos (docs/operacion.md, sección 12)
 ├── jest.config.js  playwright.config.js  .env.test.example
 ├── github-issues/
 │   └── issues_mvp.md          Historias con criterios de aceptación

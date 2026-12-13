@@ -5,8 +5,8 @@
 //      por una falla pasajera (un corte de un segundo), espera 2 s y vuelve a probar la base; solo si sigue sin
 //      responder, alerta. Si llegan muchas fallas a la vez (todas las peticiones fallan), se comprueba una sola vez.
 //      Límite: solo se entera si alguien está usando el sistema. Si nadie lo usa, la caída no afecta a nadie todavía.
-//   2. Con cron (controllers/monitoreo.js, GET /api/cron/salud): un servicio externo la llama cada minuto y se
-//      entera aunque nadie esté usando el sistema.
+//   2. Con cron (controllers/monitoreo.js, GET /api/cron/salud): GitHub Actions la llama cada 5 minutos
+//      (.github/workflows/cron-salud.yml) y se entera aunque nadie esté usando el sistema.
 //
 // La alerta va a TELEGRAM_CHAT_ID_ALERTAS. Con la base caída no se puede leer a quién más avisar, así que ese chat
 // se configura en Vercel. Entre una alerta y la siguiente pasan al menos 30 minutos (en la memoria de la instancia:

@@ -1,0 +1,78 @@
+# Monitoreo de producción (Semana 9): cada 5 minutos, GitHub Actions llama a /api/cron/salud de cada instancia.
+#
+# Qué comprueba: que la instancia responda y que su base de datos conteste (controllers/monitoreo.js). Si la base no
+# responde, la propia instancia manda la alerta por Telegram a TELEGRAM_CHAT_ID_ALERTAS (una cada 30 minutos como
+# máximo) y responde 503. Si la instancia no responde 200, el paso falla y la ejecución queda en rojo en la pestaña
+# Actions del repositorio.
+#
+# El secreto: el secret CRON_SECRET de este repositorio tiene que ser IGUAL a la variable CRON_SECRET de Vercel en
+# cada instancia (docs/operacion.md, sección 12). Va en la cabecera «Authorization: Bearer», nunca en la dirección, y
+# GitHub lo oculta en los registros. Mientras el secret no exista, el workflow avisa y no comprueba nada (así no
+# queda en rojo cada 5 minutos antes de configurarlo).
+#
+# Límites de GitHub: 5 minutos es el intervalo mínimo; en horas de mucha carga una ejecución puede retrasarse o
+# saltarse. En un repositorio público, GitHub apaga el workflow programado tras 60 días sin actividad.
+name: Salud de producción
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:   # para probarlo a mano: gh workflow run cron-salud.yml
+
+permissions: {}   # no lee ni escribe nada del repositorio
+
+concurrency:
+  group: cron-salud
+  cancel-in-progress: false
+
+jobs:
+  salud:
+    name: Instancias de producción
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Sin el secret CRON_SECRET no se comprueba nada
+        if: env.CRON_SECRET == ''
+        run: echo "::warning title=Falta CRON_SECRET::Agrega el secret CRON_SECRET del repositorio (igual al CRON_SECRET de Vercel). Hasta entonces, este workflow no comprueba nada."
+
+      - name: JCL Sport
+        if: env.CRON_SECRET != ''
+        env:
+          INSTANCIA: JCL Sport
+          URL: https://andeliza-jcl-sport.vercel.app/api/cron/salud
+        run: |
+          # --retry: un corte de red de un segundo o un arranque en frío no deja el workflow en rojo.
+          # Con --retry, curl puede terminar en 0 aunque no haya conectado: lo que cuenta es el estado HTTP.
+          respuesta=$(mktemp)
+          codigo=$(curl --silent --show-error --max-time 30 --retry 2 --retry-delay 10 \
+                        --header "Authorization: Bearer $CRON_SECRET" \
+                        --output "$respuesta" --write-out '%{http_code}' "$URL") || true
+          if [ -z "$codigo" ] || [ "$codigo" = "000" ]; then codigo='sin respuesta'; fi
+          echo "$INSTANCIA: $codigo $(cat "$respuesta")"
+          echo "- $INSTANCIA: $codigo" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$codigo" != "200" ]; then
+            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
+            exit 1
+          fi
+
+      - name: Las Flores
+        if: ${{ !cancelled() && env.CRON_SECRET != '' }}   # se comprueba aunque JCL Sport haya fallado
+        env:
+          INSTANCIA: Las Flores
+          URL: https://andeliza-las-flores.vercel.app/api/cron/salud
+        run: |
+          # --retry: un corte de red de un segundo o un arranque en frío no deja el workflow en rojo.
+          # Con --retry, curl puede terminar en 0 aunque no haya conectado: lo que cuenta es el estado HTTP.
+          respuesta=$(mktemp)
+          codigo=$(curl --silent --show-error --max-time 30 --retry 2 --retry-delay 10 \
+                        --header "Authorization: Bearer $CRON_SECRET" \
+                        --output "$respuesta" --write-out '%{http_code}' "$URL") || true
+          if [ -z "$codigo" ] || [ "$codigo" = "000" ]; then codigo='sin respuesta'; fi
+          echo "$INSTANCIA: $codigo $(cat "$respuesta")"
+          echo "- $INSTANCIA: $codigo" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$codigo" != "200" ]; then
+            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
+            exit 1
+          fi

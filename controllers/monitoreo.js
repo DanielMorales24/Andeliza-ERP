@@ -1,14 +1,14 @@
 // Monitoreo proactivo (Semana 9): GET /api/cron/salud.
 //
-// Un servicio externo (cron-job.org, docs/operacion.md) la llama cada minuto. Comprueba la base igual que /salud
+// El workflow .github/workflows/cron-salud.yml de GitHub Actions la llama cada 5 minutos en cada instancia de
+// producción (docs/operacion.md, sección 12). Comprueba la base igual que /salud
 // (SELECT 1) y, si no responde, avisa al administrador por Telegram (services/alertasService.js, la misma alerta
 // y la misma espera de 30 minutos que el camino sin cron).
-//   - Protegida por CRON_SECRET: en la cabecera «Authorization: Bearer <secreto>» (la recomendada; es la misma
-//     que manda Vercel Cron) o en ?token=<secreto> para los servicios que no permiten cabeceras. La dirección
-//     con ?token= queda en los logs de Vercel: por eso se recomienda la cabecera.
+//   - Protegida por CRON_SECRET: en la cabecera «Authorization: Bearer <secreto>» (la que usa el workflow) o en
+//     ?token=<secreto> si no se puede mandar una cabecera. La dirección con ?token= queda en los logs de Vercel:
+//     por eso se usa la cabecera.
 //   - Sin CRON_SECRET configurado, la ruta no existe (404): nunca queda abierta por olvido.
-//   - Base bien: 200 { ok: true }. Base caída o colgada más de 5 s: 503, para que el servicio externo también la
-//     marque caída.
+//   - Base bien: 200 { ok: true }. Base caída o colgada más de 5 s: 503, y el workflow queda en rojo en GitHub.
 //   - Se registra ANTES del middleware del negocio (app.js): con la base caída no se consulta nada más.
 const Alertas = require('../services/alertasService');
 const { coincide } = require('../utils/secretos');
