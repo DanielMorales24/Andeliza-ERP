@@ -5,108 +5,7 @@
             "pk": [
                 "id"
             ],
-            "filas": 0,
-            "nombre": "detalle_compra",
-            "indices": [
-                "detalle_compra_pkey",
-                "idx_detalle_compra_compra"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "compra_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "variante_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "cantidad"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "precio_unitario"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "subtotal"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "compra_id",
-                    "tabla_destino": "compras"
-                },
-                {
-                    "columna": "producto_id",
-                    "tabla_destino": "productos"
-                },
-                {
-                    "columna": "variante_id",
-                    "tabla_destino": "variantes_producto"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "codigos_temporales",
-            "indices": [
-                "codigos_temporales_pkey",
-                "idx_codigos_codigo"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "codigo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "expira_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "usado"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 17,
+            "filas": 39,
             "nombre": "partidas",
             "indices": [
                 "partidas_pkey",
@@ -175,7 +74,7 @@
             "pk": [
                 "id"
             ],
-            "filas": 34,
+            "filas": 102,
             "nombre": "partida_lineas",
             "indices": [
                 "partida_lineas_pkey",
@@ -290,963 +189,6 @@
                 "id"
             ],
             "filas": 18,
-            "nombre": "ventas",
-            "indices": [
-                "ventas_pkey",
-                "ventas_numero_factura_key",
-                "idx_ventas_creado_en",
-                "idx_ventas_cliente",
-                "idx_ventas_estado",
-                "uq_ventas_clave_cliente",
-                "idx_ventas_tipo",
-                "idx_ventas_vencimiento",
-                "idx_ventas_usuario",
-                "idx_ventas_anuladas"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "cliente_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "usuario_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "subtotal"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "impuesto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "total"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "estado"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "numero_factura"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "tipo_documento"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "clave_cliente"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha_vencimiento"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "metodo_pago"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "anulada"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "anulada_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "anulada_por"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "motivo_anulacion"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "anulada_por",
-                    "tabla_destino": "usuarios"
-                },
-                {
-                    "columna": "cliente_id",
-                    "tabla_destino": "clientes"
-                },
-                {
-                    "columna": "usuario_id",
-                    "tabla_destino": "usuarios"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "ingresos",
-            "indices": [
-                "ingresos_pkey",
-                "idx_ingresos_fecha",
-                "idx_ingresos_estado"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "tipo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "descripcion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "monto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "notas"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "estado_cobro"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha_vencimiento"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "cliente_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "cuenta_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "anulado"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "partida_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "usuario_id"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "cliente_id",
-                    "tabla_destino": "clientes"
-                },
-                {
-                    "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas"
-                },
-                {
-                    "columna": "partida_id",
-                    "tabla_destino": "partidas"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 9,
-            "nombre": "categorias",
-            "indices": [
-                "categorias_pkey",
-                "categorias_nombre_key"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "descripcion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 15,
-            "nombre": "productos",
-            "indices": [
-                "productos_pkey",
-                "productos_sku_key",
-                "idx_productos_nombre",
-                "idx_productos_categoria",
-                "idx_productos_proveedor"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "sku"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "categoria_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "proveedor_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "precio_compra"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "precio_venta"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "unidad"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "stock"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "stock_minimo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "descripcion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "imagen_url"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "es_compuesto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "categoria_id",
-                    "tabla_destino": "categorias"
-                },
-                {
-                    "columna": "proveedor_id",
-                    "tabla_destino": "proveedores"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "proveedores",
-            "indices": [
-                "proveedores_pkey",
-                "idx_proveedores_nombre",
-                "idx_proveedores_rtn",
-                "idx_proveedores_correo"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "tipo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "rtn"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "contacto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "telefono"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "correo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "direccion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "notas"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 74,
-            "nombre": "variantes_producto",
-            "indices": [
-                "variantes_producto_pkey",
-                "variantes_producto_sku_key",
-                "variantes_producto_producto_id_nombre_variante_key",
-                "idx_variantes_producto"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "sku"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre_variante"
-                },
-                {
-                    "pk": false,
-                    "tipo": "jsonb",
-                    "nombre": "atributos"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "stock"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "stock_minimo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "producto_id",
-                    "tabla_destino": "productos"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 22,
-            "nombre": "clientes",
-            "indices": [
-                "clientes_pkey",
-                "idx_clientes_nombre",
-                "idx_clientes_telefono",
-                "idx_clientes_rtn",
-                "idx_clientes_correo"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "tipo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "rtn"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "telefono"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "correo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "direccion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "notas"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "componentes_producto",
-            "indices": [
-                "componentes_producto_pkey",
-                "componentes_producto_producto_padre_id_producto_hijo_id_key",
-                "idx_componentes_padre"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_padre_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_padre_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_hijo_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_hijo_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "cantidad"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "producto_hijo_id",
-                    "tabla_destino": "productos"
-                },
-                {
-                    "columna": "producto_padre_id",
-                    "tabla_destino": "productos"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "configuracion_fiscal",
-            "indices": [
-                "configuracion_fiscal_pkey",
-                "uq_configuracion_fiscal_activo"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "cai"
-                },
-                {
-                    "pk": false,
-                    "tipo": "integer",
-                    "nombre": "rango_inicio"
-                },
-                {
-                    "pk": false,
-                    "tipo": "integer",
-                    "nombre": "rango_fin"
-                },
-                {
-                    "pk": false,
-                    "tipo": "integer",
-                    "nombre": "numero_actual"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha_limite"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "tasa_impuesto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "moneda"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "pie_legal"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 22,
-            "nombre": "detalle_venta",
-            "indices": [
-                "detalle_venta_pkey",
-                "idx_detalle_venta_venta",
-                "idx_detalle_venta_prod"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "venta_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "producto_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "variante_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "cantidad"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "precio_unitario"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "costo_unitario"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "subtotal"
-                },
-                {
-                    "pk": false,
-                    "tipo": "jsonb",
-                    "nombre": "componentes"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "producto_id",
-                    "tabla_destino": "productos"
-                },
-                {
-                    "columna": "variante_id",
-                    "tabla_destino": "variantes_producto"
-                },
-                {
-                    "columna": "venta_id",
-                    "tabla_destino": "ventas"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "abonos_clientes",
-            "indices": [
-                "abonos_clientes_pkey",
-                "idx_abonos_venta",
-                "idx_abonos_ingreso",
-                "idx_abonos_fecha"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "venta_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "ingreso_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "monto"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "cuenta_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "notas"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "usuario_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "partida_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "anulado"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "anulado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "motivo_anulacion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas"
-                },
-                {
-                    "columna": "ingreso_id",
-                    "tabla_destino": "ingresos"
-                },
-                {
-                    "columna": "partida_id",
-                    "tabla_destino": "partidas"
-                },
-                {
-                    "columna": "venta_id",
-                    "tabla_destino": "ventas"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
-            "nombre": "compras",
-            "indices": [
-                "compras_pkey",
-                "idx_compras_fecha",
-                "idx_compras_estado"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "proveedor_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "numeric",
-                    "nombre": "total"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "notas"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "estado_pago"
-                },
-                {
-                    "pk": false,
-                    "tipo": "date",
-                    "nombre": "fecha_vencimiento"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "cuenta_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "partida_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "usuario_id"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "cuenta_id",
-                    "tabla_destino": "plan_cuentas"
-                },
-                {
-                    "columna": "partida_id",
-                    "tabla_destino": "partidas"
-                },
-                {
-                    "columna": "proveedor_id",
-                    "tabla_destino": "proveedores"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 0,
             "nombre": "gastos",
             "indices": [
                 "gastos_pkey",
@@ -1337,6 +279,191 @@
                 {
                     "columna": "proveedor_id",
                     "tabla_destino": "proveedores"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 3,
+            "nombre": "compras",
+            "indices": [
+                "compras_pkey",
+                "idx_compras_fecha",
+                "idx_compras_estado"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "proveedor_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "total"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "estado_pago"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas"
+                },
+                {
+                    "columna": "proveedor_id",
+                    "tabla_destino": "proveedores"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 1,
+            "nombre": "abonos_clientes",
+            "indices": [
+                "abonos_clientes_pkey",
+                "idx_abonos_venta",
+                "idx_abonos_ingreso",
+                "idx_abonos_fecha"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "venta_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "ingreso_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "anulado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "motivo_anulacion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas"
+                },
+                {
+                    "columna": "ingreso_id",
+                    "tabla_destino": "ingresos"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas"
+                },
+                {
+                    "columna": "venta_id",
+                    "tabla_destino": "ventas"
                 }
             ],
             "politicas_rls": [
@@ -1446,104 +573,6 @@
             "pk": [
                 "id"
             ],
-            "filas": 28,
-            "nombre": "permisos",
-            "indices": [
-                "permisos_pkey",
-                "uq_permisos"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "modulo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "accion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "descripcion"
-                }
-            ],
-            "relaciones": [
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 1,
-            "nombre": "recuperacion_contrasena",
-            "indices": [
-                "recuperacion_contrasena_pkey",
-                "idx_recuperacion_usuario"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "usuario_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "codigo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "expiracion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "usado"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "creado_por"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "usado_en"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "usuario_id",
-                    "tabla_destino": "usuarios"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
             "filas": 4,
             "nombre": "roles",
             "indices": [
@@ -1580,6 +609,43 @@
                     "pk": false,
                     "tipo": "timestamp with time zone",
                     "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 28,
+            "nombre": "permisos",
+            "indices": [
+                "permisos_pkey",
+                "uq_permisos"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "modulo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "accion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
                 }
             ],
             "relaciones": [
@@ -1637,104 +703,11 @@
             "pk": [
                 "id"
             ],
-            "filas": 4,
-            "nombre": "usuarios",
+            "filas": 2,
+            "nombre": "recuperacion_contrasena",
             "indices": [
-                "usuarios_pkey",
-                "usuarios_usuario_key",
-                "idx_usuarios_rol",
-                "uq_usuarios_usuario_minuscula"
-            ],
-            "columnas": [
-                {
-                    "pk": true,
-                    "tipo": "bigint",
-                    "nombre": "id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "usuario"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "contrasena"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "activo"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "creado_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "bigint",
-                    "nombre": "rol_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "debe_cambiar_contrasena"
-                },
-                {
-                    "pk": false,
-                    "tipo": "integer",
-                    "nombre": "intentos_fallidos"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "bloqueado_hasta"
-                },
-                {
-                    "pk": false,
-                    "tipo": "integer",
-                    "nombre": "sesion_version"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "ultimo_acceso"
-                },
-                {
-                    "pk": false,
-                    "tipo": "timestamp with time zone",
-                    "nombre": "contrasena_cambiada_en"
-                },
-                {
-                    "pk": false,
-                    "tipo": "boolean",
-                    "nombre": "onboarding_pendiente"
-                }
-            ],
-            "relaciones": [
-                {
-                    "columna": "rol_id",
-                    "tabla_destino": "roles"
-                }
-            ],
-            "politicas_rls": [
-            ]
-        },
-        {
-            "pk": [
-                "id"
-            ],
-            "filas": 136,
-            "nombre": "auditoria",
-            "indices": [
-                "auditoria_pkey",
-                "idx_auditoria_fecha"
+                "recuperacion_contrasena_pkey",
+                "idx_recuperacion_usuario"
             ],
             "columnas": [
                 {
@@ -1750,22 +723,22 @@
                 {
                     "pk": false,
                     "tipo": "character varying",
-                    "nombre": "accion"
+                    "nombre": "codigo"
                 },
                 {
                     "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "entidad"
+                    "tipo": "timestamp with time zone",
+                    "nombre": "expiracion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "usado"
                 },
                 {
                     "pk": false,
                     "tipo": "bigint",
-                    "nombre": "entidad_id"
-                },
-                {
-                    "pk": false,
-                    "tipo": "jsonb",
-                    "nombre": "detalles"
+                    "nombre": "creado_por"
                 },
                 {
                     "pk": false,
@@ -1774,21 +747,15 @@
                 },
                 {
                     "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "usuario_nombre"
-                },
-                {
-                    "pk": false,
-                    "tipo": "text",
-                    "nombre": "descripcion"
-                },
-                {
-                    "pk": false,
-                    "tipo": "character varying",
-                    "nombre": "ip"
+                    "tipo": "timestamp with time zone",
+                    "nombre": "usado_en"
                 }
             ],
             "relaciones": [
+                {
+                    "columna": "usuario_id",
+                    "tabla_destino": "usuarios"
+                }
             ],
             "politicas_rls": [
             ]
@@ -1948,9 +915,1107 @@
             ],
             "politicas_rls": [
             ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 3,
+            "nombre": "proveedores",
+            "indices": [
+                "proveedores_pkey",
+                "idx_proveedores_nombre",
+                "idx_proveedores_rtn",
+                "idx_proveedores_correo"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "rtn"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "contacto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "correo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "direccion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 0,
+            "nombre": "telegram_suscriptores",
+            "indices": [
+                "telegram_suscriptores_pkey",
+                "telegram_suscriptores_telefono_key",
+                "telegram_suscriptores_chat_id_key"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "chat_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 21,
+            "nombre": "productos",
+            "indices": [
+                "productos_pkey",
+                "productos_sku_key",
+                "idx_productos_nombre",
+                "idx_productos_categoria",
+                "idx_productos_proveedor"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "sku"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "categoria_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "proveedor_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "precio_compra"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "precio_venta"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "unidad"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "stock"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "stock_minimo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "imagen_url"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "es_compuesto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "categoria_id",
+                    "tabla_destino": "categorias"
+                },
+                {
+                    "columna": "proveedor_id",
+                    "tabla_destino": "proveedores"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 9,
+            "nombre": "categorias",
+            "indices": [
+                "categorias_pkey",
+                "categorias_nombre_key"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 37,
+            "nombre": "variantes_producto",
+            "indices": [
+                "variantes_producto_pkey",
+                "variantes_producto_sku_key",
+                "variantes_producto_producto_id_nombre_variante_key",
+                "idx_variantes_producto"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "sku"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre_variante"
+                },
+                {
+                    "pk": false,
+                    "tipo": "jsonb",
+                    "nombre": "atributos"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "stock"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "stock_minimo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 3,
+            "nombre": "componentes_producto",
+            "indices": [
+                "componentes_producto_pkey",
+                "componentes_producto_producto_padre_id_producto_hijo_id_key",
+                "idx_componentes_padre"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_padre_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_padre_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_hijo_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_hijo_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_hijo_id",
+                    "tabla_destino": "productos"
+                },
+                {
+                    "columna": "producto_padre_id",
+                    "tabla_destino": "productos"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 8,
+            "nombre": "ventas",
+            "indices": [
+                "ventas_pkey",
+                "ventas_numero_factura_key",
+                "idx_ventas_creado_en",
+                "idx_ventas_cliente",
+                "idx_ventas_estado",
+                "uq_ventas_clave_cliente",
+                "idx_ventas_tipo",
+                "idx_ventas_vencimiento",
+                "idx_ventas_usuario",
+                "idx_ventas_anuladas"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "cliente_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "impuesto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "total"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "estado"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "numero_factura"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "tipo_documento"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "clave_cliente"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "metodo_pago"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "anulada"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "anulada_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "anulada_por"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "motivo_anulacion"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "anulada_por",
+                    "tabla_destino": "usuarios"
+                },
+                {
+                    "columna": "cliente_id",
+                    "tabla_destino": "clientes"
+                },
+                {
+                    "columna": "usuario_id",
+                    "tabla_destino": "usuarios"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 4,
+            "nombre": "clientes",
+            "indices": [
+                "clientes_pkey",
+                "idx_clientes_nombre",
+                "idx_clientes_telefono",
+                "idx_clientes_rtn",
+                "idx_clientes_correo"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "rtn"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "telefono"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "correo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "direccion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 4,
+            "nombre": "usuarios",
+            "indices": [
+                "usuarios_pkey",
+                "usuarios_usuario_key",
+                "idx_usuarios_rol",
+                "uq_usuarios_usuario_minuscula",
+                "usuarios_telegram_chat_id_key",
+                "idx_usuarios_telegram_codigo"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "usuario"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "contrasena"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "rol_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "debe_cambiar_contrasena"
+                },
+                {
+                    "pk": false,
+                    "tipo": "integer",
+                    "nombre": "intentos_fallidos"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "bloqueado_hasta"
+                },
+                {
+                    "pk": false,
+                    "tipo": "integer",
+                    "nombre": "sesion_version"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "ultimo_acceso"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "contrasena_cambiada_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "onboarding_pendiente"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "telegram_chat_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "telegram_vinculado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character",
+                    "nombre": "telegram_codigo_hash"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "telegram_codigo_expira"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "rol_id",
+                    "tabla_destino": "roles"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 11,
+            "nombre": "detalle_venta",
+            "indices": [
+                "detalle_venta_pkey",
+                "idx_detalle_venta_venta",
+                "idx_detalle_venta_prod"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "venta_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "variante_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "precio_unitario"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "costo_unitario"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                },
+                {
+                    "pk": false,
+                    "tipo": "jsonb",
+                    "nombre": "componentes"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos"
+                },
+                {
+                    "columna": "variante_id",
+                    "tabla_destino": "variantes_producto"
+                },
+                {
+                    "columna": "venta_id",
+                    "tabla_destino": "ventas"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 1,
+            "nombre": "configuracion_fiscal",
+            "indices": [
+                "configuracion_fiscal_pkey",
+                "uq_configuracion_fiscal_activo"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "cai"
+                },
+                {
+                    "pk": false,
+                    "tipo": "integer",
+                    "nombre": "rango_inicio"
+                },
+                {
+                    "pk": false,
+                    "tipo": "integer",
+                    "nombre": "rango_fin"
+                },
+                {
+                    "pk": false,
+                    "tipo": "integer",
+                    "nombre": "numero_actual"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha_limite"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "tasa_impuesto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "moneda"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "pie_legal"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "activo"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 11,
+            "nombre": "ingresos",
+            "indices": [
+                "ingresos_pkey",
+                "idx_ingresos_fecha",
+                "idx_ingresos_estado"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "tipo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "descripcion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "monto"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "notas"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "estado_cobro"
+                },
+                {
+                    "pk": false,
+                    "tipo": "date",
+                    "nombre": "fecha_vencimiento"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "cliente_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "cuenta_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "anulado"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "partida_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "cliente_id",
+                    "tabla_destino": "clientes"
+                },
+                {
+                    "columna": "cuenta_id",
+                    "tabla_destino": "plan_cuentas"
+                },
+                {
+                    "columna": "partida_id",
+                    "tabla_destino": "partidas"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 4,
+            "nombre": "detalle_compra",
+            "indices": [
+                "detalle_compra_pkey",
+                "idx_detalle_compra_compra"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "compra_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "producto_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "variante_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "cantidad"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "precio_unitario"
+                },
+                {
+                    "pk": false,
+                    "tipo": "numeric",
+                    "nombre": "subtotal"
+                }
+            ],
+            "relaciones": [
+                {
+                    "columna": "compra_id",
+                    "tabla_destino": "compras"
+                },
+                {
+                    "columna": "producto_id",
+                    "tabla_destino": "productos"
+                },
+                {
+                    "columna": "variante_id",
+                    "tabla_destino": "variantes_producto"
+                }
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 0,
+            "nombre": "codigos_temporales",
+            "indices": [
+                "codigos_temporales_pkey",
+                "idx_codigos_codigo"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "codigo"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "expira_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "boolean",
+                    "nombre": "usado"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
+        },
+        {
+            "pk": [
+                "id"
+            ],
+            "filas": 91,
+            "nombre": "auditoria",
+            "indices": [
+                "auditoria_pkey",
+                "idx_auditoria_fecha"
+            ],
+            "columnas": [
+                {
+                    "pk": true,
+                    "tipo": "bigint",
+                    "nombre": "id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "usuario_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "accion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "entidad"
+                },
+                {
+                    "pk": false,
+                    "tipo": "bigint",
+                    "nombre": "entidad_id"
+                },
+                {
+                    "pk": false,
+                    "tipo": "jsonb",
+                    "nombre": "detalles"
+                },
+                {
+                    "pk": false,
+                    "tipo": "timestamp with time zone",
+                    "nombre": "creado_en"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "usuario_nombre"
+                },
+                {
+                    "pk": false,
+                    "tipo": "text",
+                    "nombre": "descripcion"
+                },
+                {
+                    "pk": false,
+                    "tipo": "character varying",
+                    "nombre": "ip"
+                }
+            ],
+            "relaciones": [
+            ],
+            "politicas_rls": [
+            ]
         }
     ],
-    "generado_at": "2026-12-05T15:19:10.243Z",
+    "generado_at": "2026-12-17T21:03:22.002Z",
     "control_acceso": "servidor",
     "verificacion_path": "middlewares/auth.js"
 }

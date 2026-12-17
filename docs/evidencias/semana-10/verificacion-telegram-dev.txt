@@ -1,0 +1,142 @@
+VERIFICACIÓN DE LOS AVISOS POR TELEGRAM EN DESARROLLO (SEMANA 10)
+====================================================================
+Fecha: 17 de diciembre de 2026, entre las 20:40 y las 21:00 UTC (14:40 a 15:00, hora de Honduras).
+Instancia: ANDELIZA DEMO, la de desarrollo (andeliza-erp.vercel.app). Sus datos son ficticios.
+Bot: @AlertasAndelizaERP_bot, el de desarrollo.
+
+Cómo se hizo:
+  - La aplicación local (node app.js en el puerto 3200) contra la base de desarrollo de Supabase.
+  - Antes de usar el .env se comprobó a qué base apunta, sin mostrar la clave: el proyecto de desarrollo y el
+    negocio «ANDELIZA DEMO». Ninguna consulta tocó producción.
+  - Un «espía» de fetch, cargado con node --require y fuera del repositorio, anotó cada llamada a la Bot API:
+    el método, si Telegram la aceptó y la primera línea del texto. Nunca la dirección (lleva el token) ni el chat.
+  - Este archivo no trae el token, el secreto del webhook, ningún chat ID ni ningún número de teléfono.
+
+
+1. LA BASE DE DESARROLLO (consultas de solo lectura, BEGIN READ ONLY)
+---------------------------------------------------------------------
+negocio: ANDELIZA DEMO
+tablas en public: 27, incluida telegram_suscriptores (migración 10)
+columnas de la migración 11 en usuarios: telegram_chat_id, telegram_vinculado_en, telegram_codigo_hash,
+                                         telegram_codigo_expira
+
+usuario     rol         sistema  activo  Telegram vinculado  desde
+admin       admin       sí       sí      sí                  2026-12-17 20:08:08 UTC
+vendedor    vendedor    sí       sí      no                  -
+contador    contador    sí       sí      no                  -
+supervisor  supervisor  sí       sí      no                  -
+
+telegram_suscriptores (clientes): 0 filas, 0 activas.
+  No quedó ninguna suscripción de cliente en esta base. Ver la sección 5 para el flujo del cliente.
+
+Auditoría del 16 y el 17 de diciembre (acción, usuario, hora UTC; sin IP ni detalles):
+  16-dic 15:58  admin  login
+  16-dic 21:03  admin  generar_enlace_telegram
+  16-dic 21:04  admin  generar_enlace_telegram
+  17-dic 15:12  admin  login
+  17-dic 15:12  admin  generar_enlace_telegram
+  17-dic 15:13  admin  generar_enlace_telegram
+  17-dic 17:14  admin  generar_enlace_telegram
+  17-dic 20:07  admin  actualizar_negocio
+  17-dic 20:08  admin  generar_enlace_telegram
+  17-dic 20:08  admin  vincular_telegram            <- 5 segundos después del último enlace
+  17-dic 20:09  admin  crear_venta (INT-000003, L 172.50)
+La vinculación del dueño que el autor probó a mano quedó registrada: enlace generado, vinculación con ese
+código y la venta cuya alerta recibió («💰 Nueva venta: INT-000003 - L 172.50»).
+
+
+2. EL WEBHOOK DEL BOT DE DESARROLLO (getWebhookInfo y getMe, de solo lectura)
+-----------------------------------------------------------------------------
+getMe:                ok, @AlertasAndelizaERP_bot
+url:                  https://andeliza-erp.vercel.app/api/telegram/webhook
+pending_update_count: 0
+last_error_date:      ninguno
+last_error_message:   ninguno
+
+
+3. EL DUEÑO EN EL NAVEGADOR (Playwright, Chromium)
+--------------------------------------------------
+Menú y pantalla de inicio de cada rol:
+  admin       entra a /          Inicio, Punto de venta, Inventario, Categorías, Clientes, Proveedores, Facturas,
+                                 Finanzas, Estadísticas, Configuración
+  vendedor    entra a /pos       Punto de venta, Inventario, Categorías, Clientes, Facturas
+                                 (Inventario y Categorías los habilitó el administrador en esta instancia)
+  contador    entra a /finanzas  Facturas, Finanzas
+  supervisor  entra a /          todo menos Configuración
+
+admin, Mi Perfil:
+  sección «Alertas de ventas por Telegram»: visible, insignia «Vinculado»
+  botón: «Vincular otro Telegram» (sin vincular dice «Generar enlace para vincular»)
+  POST /perfil/telegram/enlace -> 200, vence en 15 minutos
+  enlace: https://t.me/AlertasAndelizaERP_bot?start=dueno_<código de 32 caracteres, oculto>
+  Generar el enlace no desvincula el chat actual: solo guarda la huella del código nuevo.
+  El código de esta prueba no se usó y venció a las 21:05 UTC.
+
+vendedor:
+  Mi Perfil: la sección de Telegram no existe (0 elementos)
+  POST /perfil/telegram/enlace -> 403 {"error":"No tienes permiso para hacer esto."}
+
+La venta, como vendedor y a Consumidor Final:
+  producto: Balón de fútbol N° 5, L 750.00 (el primero con existencias), Efectivo
+  POST /pos/cobrar -> 201  numero INT-000004, total 862.50, repetida false, telegram null
+                           (telegram null: la casilla del cliente no se marcó; no cambia la alerta al dueño)
+  pantalla: «Venta registrada · Comprobante interno · Pagada · No. INT-000004 · L 862.50 · Cliente: Consumidor
+            Final · Pagó con Efectivo»
+
+Lo que anotó el espía en el servidor:
+  20:51:21 UTC  sendMessage -> ok=true | texto: "💰 Nueva venta: INT-000004 - L 862.50"
+Telegram aceptó un solo mensaje: el del único administrador vinculado. La venta la hizo el vendedor y la alerta
+le llegó al administrador.
+
+
+4. QUÉ FILTRA EL CÓDIGO (lectura de models/duenos.js y models/telegram.js)
+---------------------------------------------------------------------------
+Dueño:   usuarios.telegram_chat_id. «Administrador» = u.activo AND r.activo AND r.es_sistema AND r.nombre = 'admin'.
+         Se comprueba al vincular (vincularConCodigo) y otra vez en cada envío (chatsDeAdministradores).
+Cliente: telegram_suscriptores (telefono, chat_id, activo). Se une con clientes por el teléfono normalizado
+         (solo dígitos, con 504 delante si tiene 8). Al cobrar se busca el chat activo de ese número (chatDe).
+
+
+5. EL WEBHOOK DEL CLIENTE Y LOS FILTROS DE ROL (simulación contra el servidor local)
+------------------------------------------------------------------------------------
+Se mandaron a POST /api/telegram/webhook las mismas actualizaciones que manda Telegram, desde un chat inventado.
+Las respuestas del bot a ese chat las rechaza Telegram («chat not found»), así que nadie recibió nada.
+
+OK    sin el secreto: 401
+OK    con un secreto equivocado: 401
+OK    /start: 200 y responde con el botón «Compartir mi número»
+OK    número escrito a mano: no se guarda nada
+OK    contacto de OTRA persona (user_id distinto): no se guarda
+OK    número propio que no es de ningún cliente: no se guarda («No encontramos este número»)
+OK    número propio de un cliente: se guarda en telegram_suscriptores, activo | teléfono normalizado de 11 dígitos, empieza con 504
+OK    venta a ese cliente con la casilla marcada: «en_camino»
+OK    venta a Consumidor Final: «sin_telefono»
+OK    /stop: la fila queda inactiva (no se borra)
+OK    después de /stop la caja ya no lo encuentra: «sin_suscripcion»
+OK    códigos falsos o vencidos: el chat del administrador no cambia
+OK    código de un vendedor: «No tienes permisos», no se vincula y el código se consume
+OK    queda en la auditoría como vincular_telegram_rechazado
+OK    con un vendedor que tiene chat guardado, el envío solo va a los administradores | usuarios con chat: 2, destinatarios: 1
+
+15 de 15 comprobaciones correctas
+
+El código del vendedor se escribió directo en la base (la pantalla no se lo da): es lo que pasaría si a un
+administrador le quitan el rol después de generar su enlace.
+
+Lo que el bot intentó responder, según el espía (todo al chat inventado, rechazado por Telegram):
+  "¡Hola! Soy el asistente de avisos de ANDELIZA DEMO."
+  "Para recibir los avisos de ANDELIZA DEMO, toca el botón «Compartir mi número» de abajo: as…"
+  "Por seguridad, solo se puede vincular el número de tu propia cuenta de Telegram. Toca el b…"
+  "No encontramos este número entre los clientes de ANDELIZA DEMO. Pide en la caja que lo reg…"
+  "¡Listo! Desde ahora, cuando compres en ANDELIZA DEMO, la caja podrá enviarte aquí el aviso…"
+  "Listo, ya no recibirás avisos de ANDELIZA DEMO. Si cambias de opinión, escribe /start."
+  "Este enlace no es válido o ya venció. Genera uno nuevo en Mi perfil, dentro del sistema: s…" (2 veces)
+  "No tienes permisos para recibir alertas de ventas."
+
+
+6. LIMPIEZA
+-----------
+Se borró la suscripción del chat inventado y se dejó al vendedor sin chat ni código.
+Después: telegram_suscriptores 0 filas, 1 usuario con chat (el administrador), igual que antes de la prueba.
+Quedan en la base de desarrollo, a propósito: la venta INT-000004, los registros de auditoría de la prueba
+(enlace generado, acceso denegado del vendedor, vinculación rechazada). El servidor local se detuvo al terminar.

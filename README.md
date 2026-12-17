@@ -4,7 +4,11 @@ Sistema de gestión administrativo para pymes hondureñas. Ventas, inventario, c
 
 **URL de la aplicación:** https://andeliza-erp.vercel.app/
 
+**Presentación del proyecto:** https://andeliza-erp.vercel.app/presentacion.html ([`public/presentacion.html`](public/presentacion.html))
+
 **Token de acceso:** `LEARN-CAP-0F81B0C6`
+
+**Para empezar:** el [manual de usuario](docs/manual.md) (por rol, con preguntas frecuentes), el [recorrido guiado](docs/recorrido-guiado.md) de la sustentación y el [proyecto en una página](docs/resumen.md).
 
 ---
 
@@ -56,13 +60,20 @@ Una pyme hondureña puede tener un sistema contable y de ventas profesional sin 
 - **El dólar de referencia** en el panel de inicio.
 - **Avisos de compra por Telegram:** el cliente se suscribe con un QR y comparte su número con un botón; la caja decide cada aviso. Una **alerta de cada venta a los administradores**, que solo el rol admin puede vincular ([ADR 005](docs/decisiones/005-alertas-duenos-telegram.md)). Y una **alerta** si la base deja de responder, aunque no haya un cron ([ADR 004](docs/decisiones/004-notificaciones-telegram.md)).
 
+**Semana 10: lanzamiento.**
+
+- **[Manual de usuario](docs/manual.md)** por rol (administrador, vendedor, supervisor y contador), con capturas y preguntas frecuentes.
+- **[Presentación](https://andeliza-erp.vercel.app/presentacion.html)** del proyecto en una sola página, sin dependencias externas.
+- **[Recorrido guiado](docs/recorrido-guiado.md)** para la sustentación, en la instancia de demostración.
+- **Verificación de Telegram en desarrollo:** la vinculación del dueño y del cliente, y los filtros de rol, probados contra la base real de desarrollo ([bitácora 10](docs/bitacora/semana-10.md)).
+
 El detalle de cada pantalla, endpoint y regla de negocio está en [docs/referencia-tecnica.md](docs/referencia-tecnica.md). Cómo se opera cada instancia en producción está en [docs/operacion.md](docs/operacion.md).
 
 ## Stack técnico y por qué se eligió
 
 | Capa | Tecnología | Por qué |
 |---|---|---|
-| Servidor | Node.js 20 y Express 4 | Un solo lenguaje en todo el proyecto. Express corre como función serverless, así no hay servidor propio que mantener. |
+| Servidor | Node.js 24 y Express 4 (el pipeline prueba también con Node 20) | Un solo lenguaje en todo el proyecto. Express corre como función serverless, así no hay servidor propio que mantener. |
 | Vistas | EJS (render en servidor) | Páginas rápidas, sin paso de compilación y fáciles de mantener por otro desarrollador. |
 | Interactividad | Alpine.js | Filtros en vivo, modales y carrito sin cargar un framework pesado. |
 | Estilos y gráficos | Tailwind CSS y Chart.js | Diseño consistente y gráficos de finanzas sin escribir CSS ni canvas a mano. |
@@ -88,9 +99,9 @@ flowchart LR
 
 ## Instalación
 
-Necesitas Node.js 20, Git y una cuenta gratuita de Supabase. Para publicarlo, una cuenta de Vercel.
+Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, una cuenta de Vercel.
 
-**Una instancia por cliente.** El mismo repositorio se despliega una vez por negocio: cada cliente tiene su propio proyecto de Vercel y su propia base de Supabase (decisión D-07). Hoy hay dos: `andeliza-erp.vercel.app`, para desarrollo y pruebas, y `andeliza-jcl-sport.vercel.app`, la producción de JCL Sport. Lo que cambia entre ellas son las variables de entorno, el contenido de `configuracion_negocio` y el seed con que se instaló. Los pasos de abajo sirven para los dos caminos; la diferencia está en el paso 2.
+**Una instancia por cliente.** El mismo repositorio se despliega una vez por negocio: cada cliente tiene su propio proyecto de Vercel y su propia base de Supabase (decisión D-07). Hoy hay tres: `andeliza-erp.vercel.app` (ANDELIZA DEMO), para desarrollo, pruebas y demostración; `andeliza-jcl-sport.vercel.app`, la producción de JCL Sport; y `andeliza-las-flores.vercel.app`, la producción de Las Flores ([docs/operacion.md](docs/operacion.md#1-las-instancias)). Lo que cambia entre ellas son las variables de entorno, el contenido de `configuracion_negocio` y el seed con que se instaló. Los pasos de abajo sirven para los dos caminos; la diferencia está en el paso 2.
 
 1. **Clonar e instalar**
 
@@ -169,6 +180,8 @@ En GitHub, el workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) co
 andeliza-erp/
 ├── README.md                  Este archivo
 ├── docs/
+│   ├── manual.md              Manual de usuario por rol y preguntas frecuentes
+│   ├── recorrido-guiado.md    Guion de la demostración para la sustentación
 │   ├── vision.md              Visión, Lean Canvas, hipótesis y alcance
 │   ├── mapa-historias.md      Mapa de historias y cortes
 │   ├── plan.md                Plan de 10 semanas y metodología
@@ -182,14 +195,15 @@ andeliza-erp/
 │   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
 │   ├── operacion.md           Publicar, verificar, vigilar y resolver incidentes en producción
 │   ├── resumen.md             El proyecto en una página
-│   ├── db-export.json         Esquema de la base en JSON (sin datos)
+│   ├── db-export.json         Esquema de la base en JSON: 27 tablas, sin datos (db/exportar-esquema-universidad.sql)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/
 │   ├── migrations/            01 a 11: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
 │   ├── functions.sql          Funciones y triggers (se puede repetir)
 │   ├── seguridad.sql          Cierra la Data API de Supabase (después de functions.sql)
-│   ├── exportar-esquema.js    Escribe docs/db-export.json (solo estructura)
+│   ├── exportar-esquema-universidad.sql   Genera docs/db-export.json en el formato de la entrega
+│   ├── exportar-esquema.js    Exporta la estructura completa (llaves, índices, funciones) a JSON
 │   ├── seed.sql               Datos de prueba (desarrollo)
 │   ├── seed-produccion.sql    Datos mínimos de una instancia nueva (producción)
 │   └── README.md              Orden de ejecución
@@ -209,7 +223,7 @@ andeliza-erp/
 ├── client.config.js           Catálogo maestro: todas las opciones que existen
 ├── controllers/  models/  routes/  services/  middlewares/  utils/
 ├── views/                     Plantillas EJS (una carpeta por módulo, incluidas estadisticas/ y perfil/)
-├── public/                    CSS, JavaScript, íconos, sw.js, manifest.json y robots.txt
+├── public/                    CSS, JavaScript, íconos, sw.js, manifest.json, robots.txt y presentacion.html
 └── vercel.json
 ```
 
@@ -217,6 +231,10 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 
 ## Documentación
 
+- [Presentación del proyecto](https://andeliza-erp.vercel.app/presentacion.html)
+- [Manual de usuario](docs/manual.md)
+- [Recorrido guiado para la sustentación](docs/recorrido-guiado.md)
+- [El proyecto en una página](docs/resumen.md)
 - [Visión del proyecto](docs/vision.md)
 - [Mapa de historias](docs/mapa-historias.md)
 - [Plan de trabajo y metodología](docs/plan.md)
@@ -228,8 +246,10 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Estrategia de pruebas automatizadas](docs/pruebas.md)
 - [Seguridad: revisión OWASP y los 5 flujos completos](docs/seguridad.md)
 - [Operación en producción](docs/operacion.md)
+- [Esquema de la base en JSON](docs/db-export.json) y [orden de instalación de la base](db/README.md)
+- [Evidencias](docs/evidencias/): capturas, resultados de pruebas y respaldos de cada semana
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
-- [Bitácoras semanales](docs/bitacora/)
+- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 10](docs/bitacora/semana-10.md)
 
 ## Seguridad y límites conocidos
 
@@ -247,10 +267,10 @@ Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avan
 - **Contraseña temporal del seed de producción.** El repositorio solo trae un marcador; la contraseña se pone en una copia local al instalar y el sistema obliga a cambiarla. Hay que hacerlo antes de dar a conocer la dirección de la instancia.
 - **Facturación fiscal.** El sistema controla la numeración, el rango y la fecha límite del CAI e imprime los datos requeridos, pero no está certificado ni envía facturas al SAR. El formato debe validarse con un contador.
 - **Anulación de facturas.** Es total (no hay devoluciones parciales) y no emite una nota de crédito: el número de una factura con CAI anulada queda usado y, si ya se entregó al cliente, el contador decide cómo regularizarla.
-- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 342: unitarias, de integración y de extremo a extremo. Cubren:
+- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 482: 243 unitarias, 229 de integración y 10 de extremo a extremo. Cubren:
   - el dinero, las reglas de anulación, los permisos y el flujo de gastos;
   - el cobro en el punto de venta de punta a punta, y que un cobro cortado por la red no se duplique al recargar la página ni al cambiar el método de pago, tampoco con dos cobros a la vez;
-  - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV y el tipo de cambio.
+  - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV, el tipo de cambio, los avisos por Telegram y el monitoreo.
 
   Las demás pantallas y el contenido de los PDF todavía se revisan a mano ([docs/pruebas.md](docs/pruebas.md)).
 - **Pendientes de producto.** Devoluciones y notas de crédito, y crédito fiscal sobre las compras.
