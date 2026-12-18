@@ -4,11 +4,14 @@
 //   2. Contado: ¿con qué paga? (Efectivo entra a Caja; Tarjeta, Transferencia o Cheque, a Bancos)
 //      Crédito: ¿cuándo vence? (opcional)
 //   3. ¿Avisar al cliente por Telegram? (solo si la instancia tiene bot y la venta tiene cliente)
-// Los cuatro caminos del pedido, cada uno comprobado en la base, más el teclado, la clave del cobro y el celular.
-// El servidor E2E tiene un bot ficticio (tests/e2e/servidor.js): ningún aviso sale a Telegram.
+// Los cuatro caminos del pedido, cada uno comprobado en la base, el cliente que ya está suscrito, el teclado, la clave
+// del cobro y el celular. El servidor E2E tiene un bot ficticio y Telegram simulado (tests/e2e/servidor.js y
+// telegram-simulado.js): ningún aviso sale a internet, pero se puede ver cuál habría salido y a qué chat.
 const { test, expect } = require('@playwright/test');
 const B = require('../soporte/base');
 const A = require('./asistente');
+const Telegram = require('./telegram-simulado');
+const { normalizarTelefono } = require('../../utils/telefono');
 
 test.use({ serviceWorkers: 'block' });
 
@@ -166,6 +169,44 @@ test('Crédito sin fecha → no avisar: la venta queda pendiente con el plazo no
   const venta = await ultimaVenta();
   expect(venta).toMatchObject({ estado: 'P', metodo_pago: null, clave_cliente: cuerpo.clave });
   expect(await cuentasDeDinero(venta.id)).toEqual([]);
+});
+
+test('cliente ya suscrito → sí avisar: el aviso sale a su chat con lo mínimo y el comprobante dice que va en camino, sin ofrecer el QR', async ({ page }) => {
+  // Preparar: un cliente con celular que ya se suscribió al bot (como si hubiera compartido su número en Telegram)
+  const nombre = 'Cliente ya suscrito a los avisos';
+  const chat = '700000001';   // ficticio: Telegram está simulado en el servidor E2E
+  await B.consulta(
+    "INSERT INTO clientes (nombre, tipo, telefono) SELECT $1::text, 'natural', '9911-2233' WHERE NOT EXISTS (SELECT 1 FROM clientes WHERE nombre = $1::text)",
+    [nombre]
+  );
+  await B.consulta('INSERT INTO telegram_suscriptores (telefono, chat_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [normalizarTelefono('9911-2233'), chat]);
+  const negocio = await B.valor('SELECT nombre FROM configuracion_negocio LIMIT 1');
+  await A.entrar(page);
+  await page.goto('/pos');
+  await A.agregar(page, 'Medias de prueba');
+  await A.elegirCliente(page, nombre);
+
+  // Actuar
+  const cuerpo = await A.cobrar(page, { metodo: 'Efectivo', aviso: true });
+
+  // Comprobar: el comprobante, igual que antes del asistente (solo cambia que se ve en el modal)
+  expect(cuerpo).toMatchObject({ pendiente: false, metodo_pago: 'efectivo', notificar_telegram: true });
+  const comprobante = A.comprobante(page);
+  await expect(comprobante).toBeVisible();
+  await expect(comprobante.locator('[data-exito-telegram]')).toHaveText('El aviso por Telegram va en camino al cliente.');
+  await expect(comprobante.getByRole('link', { name: 'Mostrar el QR para suscribirse' })).toBeHidden();
+  const venta = await ultimaVenta();
+  expect(venta).toMatchObject({ estado: 'C', metodo_pago: 'efectivo', clave_cliente: cuerpo.clave });
+
+  // Comprobar: le llegó UN aviso a su chat, con el negocio, el comprobante y el total (sale después de responder)
+  const numero = await B.valor('SELECT numero_factura FROM ventas WHERE id = $1', [venta.id]);
+  const alCliente = () => Telegram.enviados().filter((m) => m.metodo === 'sendMessage' && m.chat_id === chat);
+  await expect.poll(() => alCliente().length).toBe(1);
+  const [aviso] = alCliente();
+  expect(aviso.text).toContain(`${negocio}: registramos tu compra.`);
+  expect(aviso.text).toContain(`Comprobante: ${numero}`);
+  expect(aviso.text).toContain('Total: ');
+  expect(aviso.text).not.toContain('Medias de prueba');   // sin los productos
 });
 
 test('con el teclado: diálogo con nombre, las flechas eligen sin avanzar, el foco no sale del modal y Escape devuelve el foco a Cobrar', async ({ page }) => {
