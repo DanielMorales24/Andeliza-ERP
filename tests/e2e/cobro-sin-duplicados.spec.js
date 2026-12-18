@@ -11,8 +11,11 @@
 //      el servidor devuelve la venta que ya existía (en efectivo, con el aviso), sin registrar otra.
 //   5. El cobro no llegó y la persona cambia el cliente, el crédito y el vencimiento: la clave se conserva y la
 //      venta se registra una sola vez, con esos datos nuevos.
+// Desde la Semana 10 el cobro pasa por el asistente (tests/e2e/asistente.js): abrirlo, cerrarlo o volver atrás
+// tampoco cambia la clave.
 const { test, expect } = require('@playwright/test');
 const B = require('../soporte/base');
+const A = require('./asistente');
 
 // Sin Service Worker: no toca los cobros (POST, ruta privada), y así page.route ve cada petición sin intermediario
 test.use({ serviceWorkers: 'block' });
@@ -20,14 +23,6 @@ test.use({ serviceWorkers: 'block' });
 test.afterAll(async () => { await B.cerrar(); });
 
 const FORMATO_CLAVE = /^[A-Za-z0-9_-]{8,64}$/;   // el mismo que exige el servidor (controllers/pos.js)
-
-async function entrar(page) {
-  await page.goto('/login');
-  await page.getByLabel('Usuario').fill('admin');
-  await page.getByLabel('Contraseña', { exact: true }).fill('Pruebas.2026');
-  await page.getByRole('button', { name: 'Acceder' }).click();
-  await expect(page).not.toHaveURL(/\/login/);
-}
 
 // El carrito guardado en el navegador (o null si no hay)
 const llaveCarrito = async () => 'pos:carrito:' + await B.idUsuario('admin');
@@ -57,30 +52,25 @@ async function sinConexion(page) {
   return claves;
 }
 
-// Toca Cobrar y devuelve la clave que se envió
-async function cobrar(page) {
-  const [peticion] = await Promise.all([
-    page.waitForRequest((r) => r.url().endsWith('/pos/cobrar') && r.method() === 'POST'),
-    page.getByRole('button', { name: /^Cobrar L/ }).click(),
-  ]);
-  return peticion.postDataJSON().clave;
-}
+// Cobra (abre y recorre el asistente si hace falta) y devuelve la clave que se envió
+const cobrar = async (page, opciones) => (await A.cobrar(page, opciones)).clave;
 
-const avisoSinConfirmar = (page) => page.getByRole('alert').filter({ hasText: 'No se pudo confirmar la venta por la conexión' });
+const avisoSinConfirmar = (page) => A.asistente(page).getByRole('alert').filter({ hasText: 'No se pudo confirmar la venta por la conexión' });
 
 test('la clave sobrevive a recargar: la venta que sí llegó no se cobra dos veces y la siguiente lleva clave nueva', async ({ page }) => {
   // Preparar
   const llave = await llaveCarrito();
   const stockAntes = await B.stockProducto('E2E-001');
   const ventasAntes = await contarVentas();
-  await entrar(page);
+  await A.entrar(page);
   await page.goto('/pos');
-  await page.getByRole('button', { name: /^Agregar Producto para la prueba de punta a punta/ }).click();
-  await page.getByRole('radio', { name: 'Efectivo' }).click();
+  await A.agregar(page, 'Producto para la prueba de punta a punta');
+  await A.abrirCobro(page);
+  await A.completarCobro(page, { metodo: 'Efectivo' });
 
   // Actuar: cobrar; la venta se registra pero la respuesta se pierde
   const enviadas = await perderRespuesta(page);
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await A.botonCobrarFinal(page).click();
   await expect(avisoSinConfirmar(page)).toBeVisible();
   const clave = enviadas[0];
 
@@ -98,39 +88,42 @@ test('la clave sobrevive a recargar: la venta que sí llegó no se cobra dos vec
 
   // Comprobar: misma clave, el servidor devolvió la venta que ya existía; una sola venta y el stock bajó una vez
   expect(reintento).toBe(clave);
-  await expect(page.getByRole('status').filter({ hasText: 'Venta registrada' })).toBeVisible();
+  await expect(A.comprobante(page)).toBeVisible();
   expect(await ventasConClave(clave)).toBe(1);
   expect(await contarVentas()).toBe(ventasAntes + 1);
   expect(await B.stockProducto('E2E-001')).toBe(stockAntes - 1);
   expect(await carritoGuardado(page, llave)).toBeNull();   // el cobro terminó: no queda nada guardado
 
   // Actuar: la venta siguiente
-  await page.getByRole('button', { name: /^Agregar Producto para la prueba de punta a punta/ }).click();
+  await A.comprobante(page).getByRole('button', { name: 'Nueva venta' }).click();
+  await A.agregar(page, 'Producto para la prueba de punta a punta');
   const siguiente = await cobrar(page);
 
   // Comprobar: otra clave, otra venta
-  await expect(page.getByRole('status').filter({ hasText: 'Venta registrada' })).toBeVisible();
+  await expect(A.comprobante(page)).toBeVisible();
   expect(siguiente).toMatch(FORMATO_CLAVE);
   expect(siguiente).not.toBe(clave);
   expect(await contarVentas()).toBe(ventasAntes + 2);
 });
 
 test('si al recargar el stock ya no alcanza (bajó por esa misma venta), se conserva la clave y no se cobra lo que quedó', async ({ page }) => {
-  // Preparar: 30 gorras de 40 en el carrito
+  // Preparar: 30 gorras en el carrito (de las 40 de los datos de prueba, menos las que ya vendieron otras pruebas)
   const llave = await llaveCarrito();
   const stockAntes = await B.stockProducto('PRU-GOR');
+  const quedan = stockAntes - 30;
+  expect(quedan).toBeGreaterThan(0);
   const ventasAntes = await contarVentas();
-  await entrar(page);
+  await A.entrar(page);
   await page.goto('/pos');
-  await page.getByRole('button', { name: /^Agregar Gorra de prueba/ }).click();
+  await A.agregar(page, 'Gorra de prueba');
   const cantidadGorras = page.getByLabel('Cantidad de Gorra de prueba');
   await cantidadGorras.fill('30');
   await cantidadGorras.press('Enter');
   await expect(cantidadGorras).toHaveValue('30');
 
-  // Actuar: la venta de 30 se registra (quedan 10) pero la respuesta se pierde; se recarga
+  // Actuar: la venta de 30 se registra pero la respuesta se pierde; se recarga
   const enviadas = await perderRespuesta(page);
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await cobrar(page);
   await expect(avisoSinConfirmar(page)).toBeVisible();
   const clave = enviadas[0];
   expect(await B.stockProducto('PRU-GOR')).toBe(stockAntes - 30);
@@ -138,8 +131,8 @@ test('si al recargar el stock ya no alcanza (bajó por esa misma venta), se cons
   await page.reload();
 
   // Comprobar: el carrito se ajustó a lo que hay, pero la clave sigue siendo la del cobro que ya llegó
-  await expect(page.getByText(/Recuperé la venta que tenías en curso\..*solo quedan 10/)).toBeVisible();
-  await expect(cantidadGorras).toHaveValue('10');
+  await expect(page.getByText(new RegExp(`Recuperé la venta que tenías en curso\\..*solo quedan ${quedan}`))).toBeVisible();
+  await expect(cantidadGorras).toHaveValue(String(quedan));
   expect((await carritoGuardado(page, llave)).clave).toBe(clave);
 
   // Actuar: volver a cobrar
@@ -147,7 +140,7 @@ test('si al recargar el stock ya no alcanza (bajó por esa misma venta), se cons
 
   // Comprobar: el servidor devolvió la venta de 30 que ya existía; no se cobraron otras 10
   expect(reintento).toBe(clave);
-  const exito = page.getByRole('status').filter({ hasText: 'Venta registrada' });
+  const exito = A.comprobante(page);
   await expect(exito).toBeVisible();
   await expect(exito.getByText('30 × Gorra de prueba')).toBeVisible();
   expect(await contarVentas()).toBe(ventasAntes + 1);
@@ -158,25 +151,29 @@ test('si el cobro no llegó y la persona cambia el carrito, es otro cobro: la cl
   // Preparar
   const llave = await llaveCarrito();
   const ventasAntes = await contarVentas();
-  await entrar(page);
+  await A.entrar(page);
   await page.goto('/pos');
-  await page.getByRole('button', { name: /^Agregar Medias de prueba/ }).click();
+  await A.agregar(page, 'Medias de prueba');
 
   // Actuar: el cobro no llega al servidor
   const enviadas = await sinConexion(page);
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await cobrar(page);
   await expect(avisoSinConfirmar(page)).toBeVisible();
   const primera = enviadas[0];
   expect((await carritoGuardado(page, llave)).clave).toBe(primera);
 
-  // Actuar: la persona agrega una unidad (cambia lo que se cobra) y cobra con la red de vuelta
+  // Actuar: la persona cierra el asistente (la clave sigue), agrega una unidad (cambia lo que se cobra) y cobra
+  // con la red de vuelta
+  await page.keyboard.press('Escape');
+  await expect(A.asistente(page)).toBeHidden();
+  expect((await carritoGuardado(page, llave)).clave).toBe(primera);
   await page.getByRole('button', { name: 'Agregar una unidad de Medias de prueba' }).click();
   expect((await carritoGuardado(page, llave)).clave).toBeNull();
   await page.unroute('**/pos/cobrar');
   const segunda = await cobrar(page);
 
   // Comprobar: clave nueva y una sola venta (la primera nunca existió)
-  await expect(page.getByRole('status').filter({ hasText: 'Venta registrada' })).toBeVisible();
+  await expect(A.comprobante(page)).toBeVisible();
   expect(segunda).toMatch(FORMATO_CLAVE);
   expect(segunda).not.toBe(primera);
   expect(await ventasConClave(primera)).toBe(0);
@@ -189,28 +186,30 @@ test('cambiar el método de pago después de un cobro cortado conserva la clave:
   const llave = await llaveCarrito();
   const stockAntes = await B.stockProducto('PRU-CAM');
   const ventasAntes = await contarVentas();
-  await entrar(page);
+  await A.entrar(page);
   await page.goto('/pos');
-  await page.getByRole('button', { name: /^Agregar Camiseta de prueba/ }).click();
-  await page.getByRole('radio', { name: 'Efectivo' }).click();
+  await A.agregar(page, 'Camiseta de prueba');
+  await A.abrirCobro(page);
+  await A.completarCobro(page, { metodo: 'Efectivo' });
 
   // Actuar: la venta en efectivo se registra, pero la respuesta se pierde
   const enviadas = await perderRespuesta(page);
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await A.botonCobrarFinal(page).click();
   await expect(avisoSinConfirmar(page)).toBeVisible();
   const clave = enviadas[0];
   expect(await ventasConClave(clave)).toBe(1);
 
-  // Actuar: la persona cambia a Tarjeta y vuelve a cobrar con la red de vuelta
+  // Actuar: en el mismo paso del asistente, la persona cambia a Tarjeta y vuelve a cobrar con la red de vuelta
   await page.unroute('**/pos/cobrar');
-  await page.getByRole('radio', { name: 'Tarjeta' }).click();
-  await expect(page.getByRole('radio', { name: 'Tarjeta' })).toHaveAttribute('aria-checked', 'true');
+  const tarjeta = A.asistente(page).getByRole('radio', { name: 'Tarjeta' });
+  await tarjeta.click();
+  await expect(tarjeta).toHaveAttribute('aria-checked', 'true');
   expect(await carritoGuardado(page, llave)).toMatchObject({ clave, metodo: 'tarjeta' });
   const reintento = await cobrar(page);
 
   // Comprobar: misma clave; el servidor devolvió la venta del primer intento tal como quedó (en efectivo) y lo avisa
   expect(reintento).toBe(clave);
-  const exito = page.getByRole('status').filter({ hasText: 'Venta registrada' });
+  const exito = A.comprobante(page);
   await expect(exito).toBeVisible();
   await expect(exito.locator('[data-exito-repetida]')).toBeVisible();
   await expect(exito.locator('[data-exito-metodo]')).toHaveText('Pagó con Efectivo');
@@ -225,41 +224,44 @@ test('cambiar el cliente, el crédito o el vencimiento tampoco cambia la clave; 
   const llave = await llaveCarrito();
   const ventasAntes = await contarVentas();
   const cliente = Number(await B.valor("SELECT id FROM clientes WHERE nombre = 'Cliente de Pruebas'"));
-  await entrar(page);
+  await A.entrar(page);
   await page.goto('/pos');
-  await page.getByRole('button', { name: /^Agregar Camiseta de prueba/ }).click();
+  await A.agregar(page, 'Camiseta de prueba');
 
   // Actuar: el cobro de contado no llega al servidor
   const enviadas = await sinConexion(page);
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await cobrar(page);
   await expect(avisoSinConfirmar(page)).toBeVisible();
   const clave = enviadas[0];
 
-  // Actuar: la persona elige el cliente (se equivoca, lo quita y lo vuelve a elegir), lo deja pendiente de pago,
-  // toca el plazo de 30 días y al final escribe otra fecha. Ninguno de esos cambios renueva la clave.
-  const elegirCliente = async () => {
-    await page.getByRole('combobox', { name: 'Cliente' }).fill('Cliente de Pruebas');
-    await page.getByRole('option', { name: /Cliente de Pruebas/ }).click();
-  };
+  // Actuar: la persona cierra el asistente, elige el cliente (se equivoca, lo quita y lo vuelve a elegir), vuelve a
+  // abrir el asistente, lo deja a crédito, toca el plazo de 30 días y al final escribe otra fecha. Ninguno de esos
+  // cambios renueva la clave.
   const claveGuardada = async () => (await carritoGuardado(page, llave)).clave;
-  await elegirCliente();
+  await A.asistente(page).getByRole('button', { name: 'Cerrar' }).click();
+  await A.elegirCliente(page, 'Cliente de Pruebas');
   expect(await claveGuardada()).toBe(clave);
-  await page.getByRole('button', { name: 'Quitar', exact: true }).click();
+  await A.carrito(page).getByRole('button', { name: 'Quitar', exact: true }).click();
   expect(await claveGuardada()).toBe(clave);
-  await elegirCliente();
-  await page.getByLabel(/Dejar pendiente de pago/).check();
+  await A.elegirCliente(page, 'Cliente de Pruebas');
+  await A.abrirCobro(page);
   expect(await claveGuardada()).toBe(clave);
-  await page.getByRole('button', { name: '30 días' }).click();
+  await A.asistente(page).getByRole('radio', { name: 'Crédito', exact: true }).click();
+  expect(await claveGuardada()).toBe(clave);
+  await A.asistente(page).getByRole('button', { name: '30 días', exact: true }).click();
   expect(await claveGuardada()).toBe(clave);
   const vence = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  await page.getByLabel('Vence el (opcional)').fill(vence);
+  await A.asistente(page).getByLabel('Vence el (opcional)').fill(vence);
   expect(await carritoGuardado(page, llave)).toMatchObject({ clave, cliente_id: cliente, pendiente: true, fecha_venc: vence });
+  // Con cliente aparece el paso de Telegram: «No» viene marcado
+  await A.asistente(page).getByRole('button', { name: 'Continuar' }).click();
+  await expect(A.asistente(page).getByRole('radio', { name: 'No, solo registrar la venta' })).toHaveAttribute('aria-checked', 'true');
   await page.unroute('**/pos/cobrar');
   const reintento = await cobrar(page);
 
   // Comprobar: misma clave y una sola venta, nueva (el primer intento nunca existió), al crédito, con el cliente y la fecha
   expect(reintento).toBe(clave);
-  const exito = page.getByRole('status').filter({ hasText: 'Venta registrada' });
+  const exito = A.comprobante(page);
   await expect(exito).toBeVisible();
   await expect(exito.getByText('Pendiente de pago', { exact: true })).toBeVisible();
   await expect(exito.getByText('Cliente de Pruebas')).toBeVisible();

@@ -36,7 +36,7 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 | `URL_PUBLICA` | No (semana 9) | Dirección pública de la instancia, sin barra final, por ejemplo `https://andeliza-jcl-sport.vercel.app`. Se usa en las vistas previas al compartir un enlace (Open Graph). Sin ella se arma con la dirección de cada petición, que en Vercel ya es la correcta |
 | `TIPO_CAMBIO_URL` | No (semana 9) | Proveedor del tipo de cambio. Por defecto `https://open.er-api.com/v6/latest/USD`. Otro proveedor tiene que responder con el mismo formato (`result`, `rates`, `time_last_update_unix`) |
 | `TIPO_CAMBIO_DESACTIVADO` | No (semana 9) | `1` apaga la consulta del tipo de cambio. El panel de inicio deja de mostrar la tarjeta y nada más cambia |
-| `TELEGRAM_BOT_TOKEN` | No (semana 9) | Token del bot de **esta** instancia (BotFather). Sin él, los avisos por Telegram no existen: ni la casilla del POS, ni `/suscripcion`, ni el webhook. Sección 12 |
+| `TELEGRAM_BOT_TOKEN` | No (semana 9) | Token del bot de **esta** instancia (BotFather). Sin él, los avisos por Telegram no existen: ni el paso «¿Avisar al cliente por Telegram?» del cobro en el POS, ni `/suscripcion`, ni el webhook. Sección 12 |
 | `TELEGRAM_BOT_USUARIO` | No (semana 9) | Usuario del bot sin `@`, por ejemplo `AlertasAndelizaERP_bot`. Arma el enlace y el QR de `/suscripcion` |
 | `TELEGRAM_WEBHOOK_SECRET` | No (semana 9) | Texto aleatorio (letras, números, `_` y `-`). Telegram lo manda en cada llamada al webhook; sin él, el webhook responde 404 |
 | `TELEGRAM_CHAT_ID_ALERTAS` | No (semana 9) | Chat del administrador que recibe las alertas de base caída. Sección 12 |
@@ -143,7 +143,7 @@ La clave cambia en dos casos:
 - **Cuando la persona cambia los productos o las cantidades** (agrega, quita o cambia cuántos). Un carrito distinto ya es otro cobro.
 - **Cuando el cobro termina bien.**
 
-Cambiar el **método de pago**, el **cliente**, «Dejar pendiente» o la **fecha de vencimiento** no cambia la clave: sigue siendo el mismo cobro.
+Cambiar el **método de pago**, el **cliente**, **contado o crédito** o la **fecha de vencimiento** no cambia la clave: sigue siendo el mismo cobro. Abrir, cerrar o recorrer el asistente de cobro (semana 10) tampoco la cambia.
 
 - **Si el primer intento sí había llegado**, el reintento muestra la venta tal como quedó registrada la primera vez, con el aviso «Este cobro ya se había registrado antes de que se cortara la conexión». No se cobra dos veces. Si en esa venta el método o el cliente no son los correctos, se anula en *Facturas* (administrador o supervisor) y se vuelve a cobrar.
 - **Si no había llegado**, la venta se registra con los datos nuevos.
@@ -296,11 +296,11 @@ Semana 9, [ADR 004](decisiones/004-notificaciones-telegram.md) (clientes) y [ADR
 
 ### Cómo se suscribe un cliente
 
-1. **La página.** La caja le muestra al cliente `/suscripcion`, impresa o en pantalla. Tiene un QR que abre el bot del negocio en Telegram (en el celular, el botón *Abrir en Telegram*).
+1. **La página.** La caja le muestra al cliente `/suscripcion`, impresa o en pantalla. En el POS se abre desde el paso «¿Avisar al cliente por Telegram?» del cobro o desde el botón «Mostrar el QR para suscribirse» del comprobante, cuando el cliente pidió el aviso y no estaba suscrito. Tiene un QR que abre el bot del negocio en Telegram (en el celular, el botón *Abrir en Telegram*).
 2. **Iniciar.** El cliente presiona *Iniciar* y el bot le responde con el botón **«Compartir mi número»**.
 3. **El webhook.** Al tocar el botón, Telegram envía al webhook (`POST /api/telegram/webhook`) el número verificado de esa cuenta. El bot lo busca entre los clientes activos (el teléfono de su ficha, de 8 dígitos o con el código del país) y, si lo encuentra, lo guarda en `telegram_suscriptores`.
 
-Desde entonces, al cobrar a ese cliente con **«Notificar por Telegram»** marcada, le llega el aviso: el negocio, el comprobante, la fecha y el total. Para darse de baja, escribe `/stop` o bloquea el bot.
+Desde entonces, al cobrar a ese cliente con **«Sí, enviarle el aviso»** en el último paso del asistente de cobro, le llega el aviso: el negocio, el comprobante, la fecha y el total. Para darse de baja, escribe `/stop` o bloquea el bot.
 
 ### Cómo vincula su Telegram un administrador (alertas de cada venta)
 

@@ -62,14 +62,15 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/esquema.test.js` | Integración | Esquema exportado sin datos | 5 |
 | `tests/integration/pwa-seo.test.js` | Integración | Mercado (manifiesto, `sw.js`, `/offline`, metadatos, `robots.txt`, 404, `/salud`) | 22 |
 | `tests/integration/exportacion-externo.test.js` | Integración | Mercado (CSV por período y año fiscal, permisos, auditoría, peso; tipo de cambio en el panel) | 26 |
-| `tests/integration/cobro-idempotente.test.js` | Integración | Dinero (`POST /pos/cobrar` con la clave repetida: seguida, con otro método, sin stock y dos cobros a la vez) | 4 |
+| `tests/integration/cobro-idempotente.test.js` | Integración | Dinero (`POST /pos/cobrar` con la clave repetida: seguida, con otro método, sin stock y dos cobros a la vez; desde la semana 10, el cuerpo de cada uno de los cuatro caminos del asistente de cobro) | 8 |
 | `tests/integration/duenos.test.js` | Integración | Seguridad (solo el administrador vincula y recibe las alertas de ventas; el vendedor rechazado; códigos adivinados, usados o vencidos; las bajas; la alerta sin cron con una consulta real) | 25 |
 | `tests/integration/telegram.test.js` | Integración | Mercado y seguridad (el bot, `/suscripcion`, el cobro con aviso, el monitoreo con la base caída o colgada, y la migración 10 sola) | 44 |
 | `tests/e2e/flujo-venta.spec.js` | Extremo a extremo | Flujo central | 1 |
 | `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar y a cambiar el método, el cliente o el crédito: sin ventas fantasma) | 5 |
-| `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, caché del Service Worker y sin conexión) | 4 |
+| `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, incluido el asistente de cobro; caché del Service Worker y sin conexión) | 4 |
+| `tests/e2e/asistente-cobro.spec.js` | Extremo a extremo | Flujo central, dinero y mercado (semana 10: los cuatro caminos del asistente de cobro comprobados en la base, el cliente ya suscrito con Telegram simulado, el teclado, la clave del cobro y el celular) | 8 |
 
-**En total: 243 unitarias, 229 de integración y 10 de extremo a extremo** (antes de las alertas a los administradores eran 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 472 de Jest corren en poco más de un minuto en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 10 E2E en unos 34.
+**En total: 243 unitarias, 233 de integración y 18 de extremo a extremo** (antes del asistente de cobro eran 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 476 de Jest corren en poco más de un minuto en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 18 E2E en algo más de un minuto.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -77,6 +78,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 - **Las reglas se prueban por los dos caminos.** Por HTTP (lo que ve la persona: un 422 con un mensaje claro) y llamando a la función de la base directamente, para comprobar que la regla vive en la base y se cumple aunque alguien se salte la aplicación.
 - **Los permisos se prueban con sesiones reales** de los cuatro roles, porque el riesgo no es que el botón se vea, sino que la ruta responda.
 - **El flujo central tiene una prueba E2E de punta a punta**, la más valiosa: es la que más se repite en el día y la única que ejerce juntos el navegador, Alpine.js, el servidor y la base. Las E2E son las más lentas y frágiles; por eso hay pocas, bien hechas, y no muchas.
+- **El asistente de cobro va en el navegador (semana 10)**, porque lo nuevo es la interfaz: qué pasos aparecen, qué viene marcado, el foco y el teclado, y que lo elegido llegue igual al servidor. Cada camino se comprueba además en la base (estado, método, vencimiento y la cuenta de dinero de la partida).
 - **El cobro sin duplicados también va en el navegador (semana 9)**, porque el riesgo está en lo que el navegador recuerda al recargar. El servidor ya devolvía la venta existente ante una clave repetida (`models/ventas.js` y el índice único de `clave_cliente`); lo que fallaba era que la página olvidaba la clave.
   - Las cinco pruebas de `cobro-sin-duplicados.spec.js` dejan que el cobro llegue al servidor y que se registre (`route.fetch()`), y después cortan la respuesta antes de que llegue al navegador (`route.abort()`). Es el caso peligroso: la venta entró, pero la caja no se enteró.
   - Luego recargan la página o cambian el método de pago, el cliente o el crédito, vuelven a cobrar y cuentan las ventas en la base. Cambiar los productos o las cantidades sí renueva la clave: es otro cobro.
@@ -266,7 +268,7 @@ Antes del arreglo, las dos E2E nuevas fallaron contra el código anterior.
 | El botón de método de pago vuelve a renovar la clave | Vista del POS (E2E) | 1 |
 | Elegir cliente renueva la clave | `pos.js` (E2E) | 1 |
 | Quitar el cliente renueva la clave | `pos.js` (E2E) | 1 |
-| Marcar «Dejar pendiente de pago» renueva la clave | Vista del POS (E2E) | 1 |
+| Marcar «Dejar pendiente de pago» renueva la clave (desde la semana 10, elegir «Crédito» en el asistente) | Vista del POS (E2E) | 1 |
 | El plazo de 15, 30 o 60 días renueva la clave | `pos.js` (E2E) | 1 |
 | Escribir la fecha de vencimiento renueva la clave | Vista del POS (E2E) | 1 |
 | La vista de éxito no se entera de que la venta era repetida | `pos.js` (E2E) | 1 |
@@ -281,6 +283,14 @@ Dos filas muestran por qué hacen falta cuatro pruebas de integración y no una:
 
 - **Sin la búsqueda previa de la clave**, dos cobros seguidos todavía no se duplican: el índice único rechaza el segundo y se devuelve la venta. Pero si ya no queda stock, el segundo falla por stock antes de llegar al índice. Solo la prueba sin stock distingue los dos caminos.
 - **Sin el manejo del choque del índice**, solo falla la prueba de dos cobros a la vez. Es la única en que los dos pasan la búsqueda y chocan en el índice, y eso confirma que la carrera de verdad ocurre.
+
+**Después del asistente de cobro (semana 10): 3 de 3.** El método de pago, «Dejar pendiente de pago» y la fecha de vencimiento pasaron del carrito al asistente. Con el mismo método (un cambio por vez, la E2E que debería detectarlo y la huella SHA-256 al restaurar) se repitieron las tres mutaciones contra el código nuevo:
+
+| Falla introducida a propósito | Dónde | Pruebas que fallaron |
+|---|---|---|
+| Elegir un método de pago (paso 2) renueva la clave | `pos.js`, `elegirMetodo()` (E2E) | 1 |
+| Elegir «Crédito» (paso 1) renueva la clave | `pos.js`, `elegirForma()` (E2E) | 1 |
+| Escribir la fecha de vencimiento (paso 2 de crédito) renueva la clave | Vista del POS, asistente (E2E) | 1 |
 
 **Pruebas débiles que aparecieron.** Al diseñar las mutaciones se encontraron tres pruebas que no habrían detectado su falla, y se reforzaron antes de la corrida final:
 
@@ -384,5 +394,5 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 - **Versiones de PostgreSQL.** El pipeline usa la 15, en local se probó con la 15 y la 16, y Supabase administra la suya. Si Supabase cambia de versión, conviene alinear la imagen del pipeline.
 - **Telegram de verdad.** Las pruebas simulan la Bot API. El 11 de diciembre se probó contra el bot real, con el servidor local: el webhook recibió actualizaciones simuladas y el bot respondió de verdad al chat del autor ([`telegram-prueba-real.txt`](evidencias/semana-9/telegram-prueba-real.txt)). Falta, en una instancia publicada con el webhook registrado, que Telegram llame al webhook, y comprobar que `waitUntil` de Vercel no corta el aviso.
 - **Las alertas a los administradores con el bot real.** Las pruebas simulan Telegram. La vinculación desde Mi perfil se revisó en Chromium (el enlace y que el vendedor no ve la sección), pero no con el bot de verdad.
-- **La casilla «Notificar por Telegram» en el navegador.** El servidor está probado. Lo que hace `pos.js` (mandar la casilla solo con cliente, desmarcarla después de cobrar y el texto de la vista de éxito) se revisó a mano, sin E2E: el servidor de la E2E corre sin bot, para no salir a internet.
+- **El aviso al cliente llega a Telegram.** Desde la semana 10 el navegador sí está cubierto: el servidor E2E corre con un bot ficticio y Telegram simulado (`tests/e2e/telegram-simulado.js`), y `asistente-cobro.spec.js` prueba que el paso de Telegram aparece solo con cliente y viene en «No», el cuerpo del cobro, el QR cuando el cliente no está suscrito y el aviso que sale al chat del cliente suscrito. Lo simulado es la entrega: las pruebas comprueban el mensaje que la aplicación pide enviar, a qué chat y con qué texto, no que Telegram lo entregue.
 - **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Dos cobros con la **misma clave** a la vez sí están probados desde la semana 9 (`cobro-idempotente.test.js`).

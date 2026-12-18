@@ -46,7 +46,7 @@
   - cabeceras de seguridad en todas las respuestas.
 
   Revisión OWASP en [`seguridad.md`](seguridad.md).
-- **Pruebas:** 243 unitarias, 229 de integración y 10 de extremo a extremo.
+- **Pruebas:** 494 en total: 243 unitarias, 233 de integración y 18 de extremo a extremo.
   - Corren contra una base local que se arma desde cero, nunca contra producción.
   - Una prueba de mutaciones comprueba que detectan los errores que dicen cuidar.
   - El pipeline las corre en cada push. Ver [`pruebas.md`](pruebas.md).

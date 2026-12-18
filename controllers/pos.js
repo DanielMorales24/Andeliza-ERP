@@ -24,13 +24,15 @@ async function index(req, res, next) {
       facturacion,
       tasa,
       impuestoIncluido: config.valoresPorDefecto.impuestoIncluidoEnPrecio === true,
-      // Métodos de pago que este negocio usa (Configuración > Catálogo del negocio), como [[clave, nombre]]
-      metodosPago: require('../utils/catalogo').pares('metodosPago', res.locals.negocioActual.catalogo.metodosPago),
+      // Métodos de pago que este negocio usa (Configuración > Catálogo del negocio), como [[clave, nombre, cuenta]].
+      // La cuenta (Caja o Bancos, client.config.js) solo se muestra en el asistente de cobro: «Entra a Caja».
+      metodosPago: require('../utils/catalogo').pares('metodosPago', res.locals.negocioActual.catalogo.metodosPago)
+        .map(([clave, nombre]) => [clave, nombre, (config.catalogo.metodosPago.find((m) => m.clave === clave) || {}).cuenta || '']),
       tiposVariante: require('../utils/catalogo').tiposTodos(),   // todos los del catálogo: una variante se vende aunque su tipo ya no esté activo
       unidadesDecimales: unidadesDecimales(),
       usuarioId: req.user.id,
       hoy: hoyISO(),
-      telegram: Telegram.configurado(),   // la casilla «Notificar por Telegram» solo aparece si la instancia tiene bot
+      telegram: Telegram.configurado(),   // el paso «¿Avisar al cliente por Telegram?» solo existe si la instancia tiene bot
       permisos: {
         facturas: req.user.tieneAlguno([['facturas', 'ver'], ['facturas', 'ver_propias']]) && config.funcionalidades.facturas === true,
         crearCliente: req.user.tiene('clientes', 'crear'),

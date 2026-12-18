@@ -75,6 +75,11 @@ document.addEventListener('alpine:init', function () {
       errorCobro: '',
       exito: null,
 
+      // asistente de cobro (Semana 10): modal paso a paso que se abre con «Cobrar»
+      mcobro: false,
+      paso: 'forma',       // forma (contado o crédito) → metodo | vence → telegram
+      dirPaso: 'adelante', // hacia dónde entra el paso nuevo (la animación)
+
       init() {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
         this.metodo = this.metodoInicial();
@@ -479,9 +484,12 @@ document.addEventListener('alpine:init', function () {
       },
 
       // Atajos de plazo para ventas a crédito: hoy + N días
-      plazo(dias) {
+      fechaEnDias(dias) {
         const p = this.d.hoy.split('-').map(Number);
-        this.fechaVenc = new Date(Date.UTC(p[0], p[1] - 1, p[2] + dias)).toISOString().slice(0, 10);
+        return new Date(Date.UTC(p[0], p[1] - 1, p[2] + dias)).toISOString().slice(0, 10);
+      },
+      plazo(dias) {
+        this.fechaVenc = this.fechaEnDias(dias);
         this.cambioDatos();
       },
 
@@ -504,6 +512,106 @@ document.addEventListener('alpine:init', function () {
           fecha_vencimiento: this.pendiente && this.fechaVenc ? this.fechaVenc : null,
           items: this.carrito.map((l) => ({ producto_id: l.producto_id, variante_id: l.variante_id, cantidad: l.cantidad })),
         };
+      },
+
+      // =============== Asistente de cobro (Semana 10) ===============
+      // Junta los MISMOS datos que antes estaban a la vista en el carrito (contado o crédito, método de pago,
+      // vencimiento y el aviso por Telegram) y los guarda igual (cambioDatos): abrir, cerrar o volver atrás no toca
+      // la clave del cobro. La clave se crea en el primer intento de cobro, como siempre (cobrar).
+      get avisoPosible() { return this.d.telegram === true && !!this.cliente; },   // con Consumidor Final no hay a quién avisar
+      get pasosCobro() {
+        const pasos = ['forma', this.pendiente ? 'vence' : 'metodo'];
+        if (this.avisoPosible) pasos.push('telegram');
+        return pasos;
+      },
+      get indicePaso() { return Math.max(0, this.pasosCobro.indexOf(this.paso)); },
+      get ultimoPaso() { return this.indicePaso === this.pasosCobro.length - 1; },
+      get anuncioCobro() {
+        if (this.cobrando) return 'Cobrando la venta…';
+        return this.exito ? 'Venta registrada. Número ' + this.exito.numero_corto + ', total ' + dinero(this.exito.total) + '.' : '';
+      },
+
+      abrirCobro() {
+        if (!this.carrito.length || this.cobrando) return;
+        if (!this.avisoPosible) this.notificar = false;
+        this.errorCobro = '';
+        this.dirPaso = 'adelante';
+        this.paso = 'forma';
+        this.mcobro = true;
+        this.$nextTick(() => this.enfocarPaso());
+      },
+      cerrarCobro() {
+        if (this.cobrando) return;
+        if (this.exito) { this.nuevaVenta(); return; }   // cerrar el comprobante es empezar la venta siguiente
+        this.mcobro = false;
+        this.$nextTick(() => { const b = document.getElementById('pos-cobrar'); if (b) b.focus(); });
+      },
+      irAPaso(destino, dir) {
+        this.dirPaso = dir;
+        this.paso = destino;
+        this.$nextTick(() => this.enfocarPaso());
+      },
+      // «Continuar» o, en el último paso, «Cobrar»
+      siguientePaso() {
+        if (this.cobrando) return;
+        if (!this.carrito.length) { this.cerrarCobro(); return; }   // el stock se agotó mientras tanto y el carrito quedó vacío
+        if (this.ultimoPaso) { this.cobrar(); return; }
+        this.irAPaso(this.pasosCobro[this.indicePaso + 1], 'adelante');
+      },
+      pasoAnterior() {
+        if (this.cobrando) return;
+        if (this.indicePaso === 0) { this.cerrarCobro(); return; }
+        this.irAPaso(this.pasosCobro[this.indicePaso - 1], 'atras');
+      },
+      // Tocar una opción la elige y pasa al paso siguiente; en el último paso solo la elige (cobra el botón «Cobrar»)
+      elegirForma(credito) {
+        if (this.cobrando) return;
+        this.pendiente = credito;
+        this.cambioDatos();
+        this.siguientePaso();
+      },
+      elegirMetodo(clave) {
+        if (this.cobrando) return;
+        this.metodo = clave;
+        this.cambioDatos();
+        if (!this.ultimoPaso) this.siguientePaso();
+      },
+      elegirAviso(si) {
+        if (this.cobrando) return;
+        this.notificar = si && this.avisoPosible;
+        this.cambioDatos();
+      },
+
+      // Al entrar a un paso, el foco va a la opción marcada (Enter la confirma) o al primer control
+      enfocarPaso() {
+        const panel = this.$refs.panelCobro;
+        const seccion = panel && panel.querySelector('[data-paso="' + this.paso + '"]');
+        if (!seccion) return;
+        const el = seccion.querySelector('[role="radio"][aria-checked="true"]') || seccion.querySelector('[data-foco]') || seccion.querySelector('button, input');
+        if (el) el.focus();
+      },
+      // Flechas dentro de un grupo de opciones (patrón radiogroup): mueven el foco y eligen, sin avanzar de paso
+      teclaOpcion(e) {
+        const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+        if (!delta) return;
+        e.preventDefault();
+        const radios = [...e.currentTarget.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
+        const destino = radios[(radios.indexOf(e.currentTarget) + delta + radios.length) % radios.length];
+        destino.focus();
+        destino.dispatchEvent(new CustomEvent('elegir-opcion'));
+      },
+      // Con el modal abierto, Tab y Mayús+Tab dan la vuelta dentro de él (el resto de la pantalla queda inerte)
+      atraparFoco(e) {
+        if (!this.mcobro) return;
+        const panel = this.$refs.panelCobro;
+        if (!panel) return;
+        const enfocables = [...panel.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+          .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+        if (!enfocables.length) return;
+        const i = enfocables.indexOf(document.activeElement);
+        if (i === -1) { e.preventDefault(); enfocables[e.shiftKey ? enfocables.length - 1 : 0].focus(); return; }
+        if (e.shiftKey && i === 0) { e.preventDefault(); enfocables[enfocables.length - 1].focus(); }
+        else if (!e.shiftKey && i === enfocables.length - 1) { e.preventDefault(); enfocables[0].focus(); }
       },
 
       async cobrar() {
@@ -533,6 +641,8 @@ document.addEventListener('alpine:init', function () {
           this.recalcular();
           this.guardar();
           this.refrescarCatalogo();
+          // El comprobante aparece en el mismo modal: el foco va a su título («Venta registrada»)
+          this.$nextTick(() => { const t = document.getElementById('cobro-titulo'); if (t) t.focus(); });
         } catch (e) {
           this.errorCobro = e.red
             ? 'No se pudo confirmar la venta por la conexión. Revisa tu internet y vuelve a tocar Cobrar: no se duplicará.'
@@ -546,6 +656,8 @@ document.addEventListener('alpine:init', function () {
       nuevaVenta(enfocar) {
         this.exito = null;
         this.errorCobro = '';
+        this.mcobro = false;
+        this.paso = 'forma';
         if (!this.escritorio) this.drawer = false;
         if (enfocar !== false) this.$nextTick(() => { const el = document.getElementById('pos-buscar'); if (el) el.focus(); });
       },

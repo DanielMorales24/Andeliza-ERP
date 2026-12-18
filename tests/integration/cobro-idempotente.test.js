@@ -163,3 +163,51 @@ describe('POST /pos/cobrar con una clave repetida', () => {
     expect(await B.balanzaCuadra()).toBe(true);
   });
 });
+
+// Semana 10: el carrito ya no muestra estas opciones; las pregunta el asistente de cobro, un paso a la vez. El cuerpo
+// que llega a POST /pos/cobrar es el mismo de antes (public/js/pos.js → cobrar): estos son los cuatro caminos del
+// asistente, con los campos tal como los arma el navegador, y cada uno reintentado con su clave.
+describe('POST /pos/cobrar con lo que envía el asistente de cobro', () => {
+  const { hoyISO, sumarDias } = require('../../utils/formato');
+  const vence = sumarDias(hoyISO(), 30);
+  const CAMINOS = [
+    ['Contado → Efectivo → sin aviso', { cliente: false, pendiente: false, metodo_pago: 'efectivo', fecha_vencimiento: null, notificar_telegram: false }, { estado: 'C', metodo_pago: 'efectivo', cuenta: 'caja' }],
+    ['Contado → Tarjeta → con aviso', { cliente: true, pendiente: false, metodo_pago: 'tarjeta', fecha_vencimiento: null, notificar_telegram: true }, { estado: 'C', metodo_pago: 'tarjeta', cuenta: 'bancos' }],
+    ['Crédito → vence en 30 días → con aviso', { cliente: true, pendiente: true, metodo_pago: null, fecha_vencimiento: vence, notificar_telegram: true }, { estado: 'P', metodo_pago: null, cuenta: null }],
+    ['Crédito → sin fecha → sin aviso', { cliente: false, pendiente: true, metodo_pago: null, fecha_vencimiento: null, notificar_telegram: false }, { estado: 'P', metodo_pago: null, cuenta: null }],
+  ];
+
+  test.each(CAMINOS)('%s: se registra como corresponde y el reintento con la misma clave no duplica', async (_camino, eleccion, esperado) => {
+    // Preparar: el cuerpo exacto que arma el navegador (datosVenta + lo que eligió el asistente)
+    const cliente = Number(await B.valor("SELECT id FROM clientes WHERE nombre = 'Cliente de Pruebas'"));
+    const cuerpo = {
+      cliente_id: eleccion.cliente ? cliente : null,
+      fecha_vencimiento: eleccion.fecha_vencimiento,
+      items: [{ producto_id: await B.idProducto('PRU-GOR'), variante_id: null, cantidad: 1 }],
+      pendiente: eleccion.pendiente,
+      clave: H.claveCobro(),
+      metodo_pago: eleccion.metodo_pago,
+      notificar_telegram: eleccion.notificar_telegram,
+    };
+    const ventasAntes = await contarVentas();
+
+    // Actuar
+    const r1 = await cobrar(cuerpo);
+    const r2 = await cobrar(cuerpo);
+
+    // Comprobar: la venta nueva (201) quedó como se eligió; el reintento (200) devuelve esa misma
+    expect(r1.status).toBe(201);
+    expect(r1.body.venta).toMatchObject({ estado: esperado.estado, metodo_pago: esperado.metodo_pago, fecha_vencimiento: eleccion.fecha_vencimiento });
+    expect(r1.body.venta.cliente).toBe(eleccion.cliente ? 'Cliente de Pruebas' : 'Consumidor Final');
+    // Sin bot en esta prueba: el aviso pedido responde «no_disponible» y el que no se pidió, null (la venta igual se registra)
+    expect(r1.body.telegram).toBe(eleccion.notificar_telegram ? 'no_disponible' : null);
+    expect(r2.status).toBe(200);
+    expect(r2.body).toMatchObject({ repetida: true, venta: { id: r1.body.venta.id } });
+    expect(await ventasConClave(cuerpo.clave)).toBe(1);
+    expect(await contarVentas()).toBe(ventasAntes + 1);
+    // El dinero de contado entra a la cuenta del método (Caja o Bancos); el crédito no toca ninguna de las dos
+    const lineas = await B.lineasDePartida("p.origen_tipo = 'venta' AND p.origen_id = $1", [r1.body.venta.id]);
+    const efectivo = lineas.filter((l) => l.clave === 'caja' || l.clave === 'bancos').map((l) => l.clave);
+    expect(efectivo).toEqual(esperado.cuenta ? [esperado.cuenta] : []);
+  });
+});

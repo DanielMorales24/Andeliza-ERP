@@ -281,10 +281,11 @@ describe('cobro con «Notificar por Telegram»', () => {
     await B.consulta("INSERT INTO telegram_suscriptores (telefono, chat_id) VALUES ('50433112233', $1)", [String(CHAT)]);
   });
 
-  test('la casilla aparece en el POS solo si la instancia tiene bot', async () => {
-    expect((await admin.get('/pos')).text).toContain('id="pos-telegram"');
+  // Semana 10: la pregunta pasó de una casilla del carrito a un paso del asistente de cobro
+  test('el paso «¿Avisar al cliente por Telegram?» del asistente de cobro existe solo si la instancia tiene bot', async () => {
+    expect((await admin.get('/pos')).text).toContain('id="cobro-paso-telegram"');
     delete process.env.TELEGRAM_BOT_TOKEN;
-    expect((await admin.get('/pos')).text).not.toContain('id="pos-telegram"');
+    expect((await admin.get('/pos')).text).not.toContain('id="cobro-paso-telegram"');
   });
 
   test('marcada, con un cliente suscrito: 201 «en_camino» y el aviso llega con lo mínimo (sin productos ni vendedor)', async () => {

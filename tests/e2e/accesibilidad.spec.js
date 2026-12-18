@@ -1,7 +1,7 @@
 // Foco: LISTO PARA EL MERCADO (Semana 9), en un navegador real.
 //   1. Accesibilidad: en el acceso, el punto de venta y el formulario de producto, cada campo (input, select,
 //      textarea) tiene un <label> asociado. Se revisa el DOM YA DIBUJADO por Alpine, con las filas dinámicas
-//      abiertas (líneas del carrito, modal de variantes, variantes y componentes de un kit).
+//      abiertas (líneas del carrito, modal de variantes, asistente de cobro, variantes y componentes de un kit).
 //   2. Service Worker: después de recorrer pantallas privadas, su caché no guarda ninguna dirección privada,
 //      y sin conexión aparece la pantalla propia en lugar del error del navegador.
 const { test, expect } = require('@playwright/test');
@@ -50,7 +50,14 @@ test('punto de venta: buscador, cantidades del carrito, modal de variantes y cli
   await expect(page.getByLabel('Buscar producto por nombre o SKU')).toHaveAttribute('type', 'search');
   await expect(page.getByLabel('Cantidad de Producto para la prueba de punta a punta')).toHaveValue('1');
   await expect(page.getByLabel('Cantidad', { exact: true })).toHaveAttribute('id', 'mv-cantidad');
-  await expect(page.getByLabel('Dejar pendiente de pago')).toHaveAttribute('type', 'checkbox');
+
+  // El asistente de cobro (Semana 10): el vencimiento del crédito también tiene su etiqueta
+  await page.keyboard.press('Escape');
+  await page.getByRole('complementary', { name: 'Venta actual' }).getByRole('button', { name: /^Cobrar L/ }).click();
+  await page.getByRole('dialog', { name: 'Cobrar la venta' }).getByRole('radio', { name: 'Crédito', exact: true }).click();
+  await expect(page.getByLabel('Vence el (opcional)')).toBeVisible();
+  await expect(page.getByLabel('Vence el (opcional)')).toHaveAttribute('type', 'date');
+  expect(await camposSinEtiqueta(page)).toEqual([]);
 });
 
 test('formulario de producto: variantes y componentes de un kit con su etiqueta', async ({ page }) => {

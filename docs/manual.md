@@ -161,17 +161,43 @@ El vendedor atiende la caja. **Al entrar** llega directamente al **Punto de vent
 1. **Busque el producto** por nombre o por código en el buscador, o tóquelo en la cuadrícula. Las categorías de arriba (Todas, Accesorios, Balones…) filtran la lista. Un producto **Agotado** aparece en gris y no se puede agregar.
 2. **Tóquelo para agregarlo** a la *Venta actual*, a la derecha. Si tiene variantes (por ejemplo, la talla), el sistema le pide elegir una. Puede cambiar la cantidad o quitar un producto.
 3. **Elija el cliente.** Si no elige ninguno, la venta sale a nombre de **Consumidor Final**. Puede buscar al cliente por nombre, teléfono o RTN, o registrarlo en ese momento si es nuevo.
-4. **Elija cómo pagó:** Efectivo, Tarjeta o Transferencia.
-5. Presione **Cobrar**. El botón muestra el total con impuesto.
-6. Aparece **Venta registrada** con el número del comprobante. Desde ahí puede **Imprimir PDF**, **Descargar PDF** o empezar una **Nueva venta**.
+4. Presione **Cobrar**. El botón muestra el total con impuesto. La *Venta actual* solo muestra los productos, el cliente y los totales: cómo paga el cliente se pregunta después de presionar **Cobrar**.
 
-![Venta registrada a Consumidor Final](evidencias/semana-10/pos-venta-consumidor-final.png)
+![La Venta actual, con el cliente, los productos, los totales y el botón Cobrar](evidencias/semana-10/pos-asistente-01-carrito.png)
 
-Al cobrar, el sistema hace solo lo demás: descuenta las existencias, registra el dinero en Caja (efectivo) o en Bancos (tarjeta o transferencia) y anota el asiento contable.
+Se abre la ventana **Cobrar la venta**. Arriba muestra el total, el cliente y en qué paso va («Paso 1 de 3»). Pregunta una cosa a la vez:
+
+5. **¿Cómo paga el cliente?** Elija **Contado** si paga ahora el total, o **Crédito** si queda debiendo (ver [3.2](#32-vender-a-crédito)).
+
+   ![Paso 1: Contado o Crédito](evidencias/semana-10/pos-asistente-02-paso1-contado-o-credito.png)
+
+6. **¿Con qué paga?** Elija Efectivo, Tarjeta, Transferencia o Cheque, según los que use el negocio. Cada opción dice adónde entra el dinero: el efectivo, a **Caja**; los demás, a **Bancos**.
+
+   ![Paso 2: el método de pago, con la cuenta a la que entra el dinero](evidencias/semana-10/pos-asistente-03-paso2-metodo-de-pago.png)
+
+7. **¿Avisar al cliente por Telegram?** Este paso aparece solo si el negocio usa los avisos y la venta tiene un cliente elegido (ver [3.4](#34-avisarle-al-cliente-por-telegram)). Viene marcado **No, solo registrar la venta**.
+8. En el último paso, presione **Cobrar L …**. La venta queda registrada y la misma ventana muestra **Venta registrada** con el número del comprobante. Desde ahí puede **Imprimir PDF**, **Descargar PDF** o empezar una **Nueva venta**.
+
+![Venta registrada: el comprobante, el total, el cliente y el método de pago](evidencias/semana-10/pos-asistente-13-comprobante-efectivo.png)
+
+Para moverse en la ventana de cobro:
+
+- Tocar una opción la elige y pasa al paso siguiente. En el último paso solo la elige: la venta se registra al presionar **Cobrar L …**.
+- **Atrás** vuelve al paso anterior sin perder lo que ya eligió.
+- **Cancelar**, la **X** o la tecla **Escape** cierran la ventana sin cobrar. El carrito queda igual.
+- Con el teclado, las flechas cambian la opción, **Enter** continúa y **Tab** recorre los botones de la ventana.
+
+Al cobrar, el sistema hace solo lo demás: descuenta las existencias, registra el dinero en Caja (efectivo) o en Bancos (tarjeta, transferencia o cheque) y anota el asiento contable.
 
 ### 3.2 Vender a crédito
 
-Antes de cobrar, active **Dejar pendiente de pago** y elija la fecha de vencimiento. La venta queda en **Cuentas por cobrar** hasta que el cliente pague. Elija siempre al cliente en una venta a crédito: una deuda a nombre de Consumidor Final no dice a quién cobrarle.
+Elija primero al cliente en la *Venta actual*: una deuda a nombre de Consumidor Final no dice a quién cobrarle. Después presione **Cobrar** y, en el primer paso, elija **Crédito**.
+
+En lugar del método de pago, el sistema pregunta **¿Cuándo vence el crédito?** Toque **15 días**, **30 días** o **60 días**, o escriba la fecha. Es opcional: si no elige una fecha, se aplica el plazo normal del negocio. Debajo, la ventana confirma la fecha elegida («Vence el 17/01/2027.»).
+
+![Paso 2 de una venta a crédito: el vencimiento](evidencias/semana-10/pos-asistente-06-paso2-credito-vencimiento.png)
+
+La venta queda **Pendiente de pago** en **Cuentas por cobrar** hasta que el cliente pague. La ventana de venta registrada lo indica, con la fecha de vencimiento.
 
 ### 3.3 Dar una cotización
 
@@ -179,7 +205,18 @@ Con los productos en la *Venta actual*, presione **Cotización en PDF**. Se abre
 
 ### 3.4 Avisarle al cliente por Telegram
 
-Si el negocio tiene activados los avisos por Telegram, al cobrar a un cliente registrado aparece la casilla **Notificar por Telegram**. Si la marca, el cliente recibe en su Telegram el número del comprobante, la fecha y el total. Para eso, el cliente debe haberse suscrito antes (ver [6.3](#63-cómo-vinculo-telegram)). La pantalla de venta registrada le indica si el aviso salió o por qué no.
+Si el negocio tiene activados los avisos por Telegram y la venta tiene un cliente elegido, el último paso del cobro pregunta **¿Avisar al cliente por Telegram?**
+
+- **No, solo registrar la venta.** Viene marcado en cada venta.
+- **Sí, enviarle el aviso.** Si el cliente ya se suscribió (ver [6.3](#63-cómo-vinculo-telegram)), recibe en su Telegram el número del comprobante, la fecha y el total. La ventana de venta registrada dice «El aviso por Telegram va en camino al cliente.»
+
+![Paso 3: avisar al cliente por Telegram](evidencias/semana-10/pos-asistente-04-paso3-avisar-si.png)
+
+Si el cliente todavía no se ha suscrito, la venta se registra igual. La ventana de venta registrada lo indica y ofrece **Mostrar el QR para suscribirse**, que abre en otra pestaña la página con el código QR sin cerrar el comprobante. El aviso de esta compra ya no le llega; le llegarán los de las compras siguientes. Si el cliente quiere recibir el de esta compra, use antes de cobrar el enlace **abrir el código QR** del mismo paso, para que se suscriba primero.
+
+![Venta registrada con el botón Mostrar el QR para suscribirse](evidencias/semana-10/pos-asistente-05-comprobante-tarjeta-ofrece-qr.png)
+
+Si la venta es a Consumidor Final, este paso no aparece: no hay a quién avisarle. La ventana lo explica en el último paso. Para avisar, elija primero al cliente en la *Venta actual*.
 
 ### 3.5 Consultar sus facturas
 
@@ -187,7 +224,7 @@ En **Facturas** el vendedor ve **solo las ventas que él mismo hizo**, con su es
 
 ### 3.6 Si se cortó el internet al cobrar
 
-Si la conexión falla justo al presionar **Cobrar**, no se preocupe: el carrito queda guardado en el navegador. Cuando vuelva el internet, presione **Cobrar** otra vez. El sistema reconoce que es el mismo cobro y **no registra la venta dos veces**, aunque haya cambiado el método de pago o haya recargado la página. Reintente desde el mismo equipo y el mismo navegador donde empezó.
+Si la conexión falla justo al presionar **Cobrar L …**, no se preocupe: la ventana de cobro muestra un aviso y el carrito queda guardado en el navegador. Cuando vuelva el internet, presione **Cobrar L …** otra vez. El sistema reconoce que es el mismo cobro y **no registra la venta dos veces**, aunque haya cambiado el método de pago, cerrado la ventana de cobro o recargado la página. Reintente desde el mismo equipo y el mismo navegador donde empezó.
 
 ---
 
@@ -279,7 +316,9 @@ Andeliza se puede instalar como una aplicación, con el nombre y el ícono de su
 
 En el iPhone, la aplicación instalada pide iniciar sesión la primera vez, aunque ya haya entrado desde Safari: son dos espacios separados.
 
-![La aplicación instalada en un iPhone](evidencias/semana-9/pwa-iphone-pos.png)
+En el celular, el punto de venta muestra los productos en la pantalla completa. La *Venta actual* se abre desde la barra de abajo, y la ventana de cobro ocupa toda la pantalla.
+
+![El punto de venta en la pantalla de un celular, con la Venta actual abierta](evidencias/semana-10/pos-asistente-08-celular-carrito.png)
 
 ### 6.3 ¿Cómo vinculo Telegram?
 
@@ -302,7 +341,7 @@ Desde ese momento, cada venta le llega así: «💰 Nueva venta: INT-000004 - L 
 
 **El cliente: el aviso de su compra.**
 
-1. En la caja, muéstrele al cliente la **página de avisos** (el enlace está debajo de la casilla *Notificar por Telegram* del punto de venta). Tiene un código QR.
+1. En la caja, muéstrele al cliente la **página de avisos**, que tiene un código QR. En el punto de venta se abre con el enlace **abrir el código QR** del paso «¿Avisar al cliente por Telegram?» del cobro, o con el botón **Mostrar el QR para suscribirse** de la venta registrada. La página también se puede imprimir y dejar en la caja.
 2. El cliente escanea el QR con su celular, se abre el bot del negocio en Telegram y presiona **Iniciar**.
 3. El bot le pide tocar el botón **Compartir mi número**. Al tocarlo, Telegram envía el número de su propia cuenta.
 4. Si ese número está en la ficha de algún cliente del negocio, el bot responde «¡Listo!». Si no, responde «No encontramos este número entre los clientes»: registre o corrija el teléfono en **Clientes** y pídale que toque el botón otra vez.
