@@ -1,0 +1,110 @@
+VERIFICACIÓN DEL ASISTENTE DE COBRO DEL PUNTO DE VENTA (semana 10)
+Fecha: 18 de diciembre de 2026
+Rama: feature/pos-cobro-asistente
+  880267d feat: rediseño UX del POS con modal wizard
+  6ed51bb test: E2E del aviso a un cliente ya suscrito con Telegram simulado
+
+Sin token, secretos, chat ID reales ni teléfonos. Los datos de ANDELIZA DEMO son ficticios.
+
+======================================================================
+1. PRUEBAS AUTOMATIZADAS (en local)
+======================================================================
+Base: PostgreSQL 15.20 portable (binarios de EnterpriseDB, firma Authenticode válida),
+base andeliza_test en localhost, reconstruida por las pruebas. Se borró al terminar.
+
+Jest (npm test): 25 suites, 476 de 476 en verde.
+  - 4 nuevas en tests/integration/cobro-idempotente.test.js: el cuerpo exacto que arma el navegador
+    en cada camino del asistente, reintentado con la misma clave:
+      Contado → Efectivo → sin aviso      201, pagada, Caja; el reintento 200 «repetida», una venta
+      Contado → Tarjeta → con aviso       201, pagada, Bancos; el reintento 200, una venta
+      Crédito → vence en 30 días → aviso  201, pendiente con su fecha, ni Caja ni Bancos
+      Crédito → sin fecha → sin aviso     201, pendiente, ni Caja ni Bancos
+  - 1 actualizada en tests/integration/telegram.test.js: el paso «¿Avisar al cliente por Telegram?»
+    existe solo si la instancia tiene bot (antes buscaba la casilla del carrito).
+  - Siguen en verde las del aviso al cliente en el servidor, entre ellas:
+      «marcada, con un cliente suscrito: 201 «en_camino» y el aviso llega con lo mínimo»
+      «el mismo cobro reintentado (repetida): 200 y NO vuelve a avisar»
+
+Playwright (npm run test:e2e): 18 de 18 en verde.
+  - Las 10 anteriores, actualizadas al asistente (flujo central, cobro sin duplicados, accesibilidad).
+    La del stock ajustado al recargar dejó de suponer 40 gorras: calcula lo que queda desde el stock
+    que lee al empezar, así no depende del orden de las pruebas.
+  - 8 nuevas en tests/e2e/asistente-cobro.spec.js:
+      Contado → Efectivo → no avisar: pagada en Caja, comprobante en el modal, «Nueva venta» enfoca el buscador
+      Contado → Tarjeta → sí avisar: Bancos, «no se ha suscrito», el QR abre /suscripcion en otra pestaña
+      Crédito → 30 días → sí avisar: pendiente con su vencimiento, el QR abre /suscripcion
+      Crédito sin fecha → no avisar: pendiente, ni Caja ni Bancos
+      Cliente ya suscrito → sí avisar: «va en camino», sin QR, y un aviso a su chat con el negocio,
+        el comprobante y el total, sin los productos
+      Teclado: diálogo con nombre, flechas que eligen sin avanzar, foco atrapado, Escape devuelve el foco
+      La clave del cobro: abrir, cerrar o recorrer el asistente no la crea ni la cambia
+      Celular (390 x 844): el asistente ocupa la pantalla y «Nueva venta» deja el panel cerrado
+  - El servidor E2E corre con un bot ficticio y Telegram simulado (tests/e2e/telegram-simulado.js):
+    ninguna llamada sale a internet.
+
+Mutaciones (después del rediseño), una por vez, con la huella SHA-256 al restaurar: 3 de 3 detectadas.
+  Elegir un método de pago (paso 2) renueva la clave ........ detectada (1 prueba falló)
+  Elegir «Crédito» (paso 1) renueva la clave ................. detectada (1 prueba falló)
+  Escribir la fecha de vencimiento renueva la clave ......... detectada (1 prueba falló)
+  Los tres archivos quedaron idénticos al original.
+
+======================================================================
+2. PRUEBA MANUAL EN DESARROLLO (ANDELIZA DEMO)
+======================================================================
+Servidor local (puerto 3200) con la base de desarrollo, después de comprobar sin mostrar la clave
+que .env apunta al proyecto de desarrollo y que el negocio es ANDELIZA DEMO (paleta verde-bosque).
+Las llamadas a Telegram se interceptaron en el servidor local: ningún mensaje salió a nadie.
+Navegador: Chromium con Playwright, como administrador.
+
+  Venta       Total        Cliente                         Camino                              Aviso por Telegram
+  INT-000005  L 1,035.00   Carlos Mendoza                  Contado → Tarjeta → Sí              sin_suscripcion; el QR abrió /suscripcion
+  INT-000006  L 172.50     Club Deportivo Los Halcones     Crédito → 30 días (17/01/2027) → No  no se pidió
+  INT-000007  L 862.50     Consumidor Final (celular)      Contado → Efectivo                  sin paso de Telegram; la nota lo explica
+  INT-000008  L 172.50     Academia de Fútbol Estrellas    Contado → Efectivo → No             no se pidió
+  INT-000009  L 172.50     Club Deportivo Los Halcones     Crédito → 15 días (02/01/2027) → Sí  sin_suscripcion; el QR abrió /suscripcion
+  INT-000010  L 172.50     Carlos Mendoza (suscrito)       Contado → Tarjeta → Sí              en_camino; sin botón de QR
+
+Cliente ya suscrito (INT-000010): se suscribió a Carlos Mendoza de forma temporal, con un chat ficticio,
+solo para esta prueba. El servidor respondió «en_camino», el comprobante dijo «El aviso por Telegram va
+en camino al cliente.» y la aplicación pidió enviar a ese chat el aviso que empieza «ANDELIZA DEMO:
+registramos tu compra.» (interceptado). Después se borró la suscripción: desarrollo quedó con 0
+suscriptores, como estaba.
+
+Alertas a los dueños: por cada venta la aplicación pidió enviar «💰 Nueva venta: INT-00000N - L …»
+(interceptadas).
+
+También se comprobó:
+  - Al registrar la venta, el foco va al título «Venta registrada» del modal.
+  - «Nueva venta» cierra el modal y, en el celular, deja la barra «Ver carrito» a la vista.
+  - Al abrir el QR desde el comprobante, el comprobante sigue abierto en la pestaña del POS.
+  - Sin errores en la consola y sin desborde horizontal, en 1280 px y en 390 px.
+
+======================================================================
+3. LA PRESENTACIÓN (public/presentacion.html)
+======================================================================
+  - La captura del punto de venta se cambió por el paso 2 del asistente (ANDELIZA DEMO), en JPEG base64.
+    La anterior también era de ANDELIZA DEMO (INT-000004), pero con la interfaz de antes.
+  - El diagrama «Qué pasa al cobrar una venta», redibujado para el asistente: siete pasos en dos filas.
+  - 494 pruebas (243 unitarias, 233 de integración y 18 de extremo a extremo).
+  - 336,979 bytes. En 1280 y 390 px: 0 peticiones externas, 0 errores, sin desborde, 3 de 3 imágenes.
+
+======================================================================
+4. CAPTURAS (pos-asistente-*.png, en esta carpeta)
+======================================================================
+  01 carrito                          La Venta actual limpia: cliente, productos, totales, Cobrar y Cotización
+  02 paso1-contado-o-credito          Paso 1 de 3, Contado marcado
+  03 paso2-metodo-de-pago             Paso 2 de 3: los métodos, cada uno con «Entra a Caja» o «Entra a Bancos»
+  04 paso3-avisar-si                  Paso 3 de 3 con «Sí, enviarle el aviso»
+  05 comprobante-tarjeta-ofrece-qr    INT-000005: no se ha suscrito, botón «Mostrar el QR para suscribirse»
+  06 paso2-credito-vencimiento        Paso 2 a crédito: 30 días, «Vence el 17/01/2027.»
+  07 comprobante-credito              INT-000006: pendiente de pago, vence el 17/01/2027
+  08 celular-carrito                  Celular: la Venta actual en el panel de abajo
+  09 celular-paso1                    Celular: paso 1 de 2 a pantalla completa
+  10 celular-paso2-consumidor-final   Celular: paso 2 de 2, con la nota de Consumidor Final
+  11 celular-comprobante              Celular: INT-000007, Efectivo
+  12 paso3-avisar-no                  Paso 3 con «No, solo registrar la venta» (Contado → Efectivo)
+  13 comprobante-efectivo             INT-000008: pagada, Efectivo, sin aviso
+  14 paso3-credito-avisar-si          Paso 3 de una venta a crédito, con «Sí»
+  15 comprobante-credito-ofrece-qr    INT-000009: pendiente, vence el 02/01/2027, botón del QR
+  16 suscripcion-desde-comprobante    La pestaña /suscripcion que abre ese botón
+  17 comprobante-cliente-suscrito     INT-000010: «El aviso por Telegram va en camino al cliente.», sin QR

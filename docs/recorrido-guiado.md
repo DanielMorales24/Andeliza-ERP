@@ -36,13 +36,15 @@ En ANDELIZA DEMO el rol vendedor tiene también Inventario y Categorías, que no
 
 **Dirección:** https://andeliza-erp.vercel.app/pos
 
-Entra con `admin` → ve a `/pos` → busca **Botella** → cobra → verás la venta registrada:
+Entra con `admin` → ve a `/pos` → busca **Botella** → cobra con el asistente → verás la venta registrada:
 
 1. En el buscador escribe **Botella**. Aparece **Botella deportiva 750 ml**, L 150.00, con sus unidades disponibles.
-2. Tócala: pasa a la *Venta actual*, a la derecha. Deja el cliente vacío: la venta sale a nombre de **Consumidor Final**.
-3. En el método de pago elige **Efectivo**.
-4. Presiona **Cobrar L 172.50** (L 150.00 más el 15 % de impuesto).
-5. Verás **Venta registrada**, *Comprobante interno*, *Pagada*, el número **INT-00000N** y el total **L 172.50**, con los botones *Imprimir PDF* y *Descargar PDF*. Anota el número: se usa en el paso 3.
+2. Tócala: pasa a la *Venta actual*, a la derecha. Deja el cliente vacío: la venta sale a nombre de **Consumidor Final**. El carrito solo muestra el producto, los totales y los botones *Cobrar* y *Cotización en PDF*.
+3. Presiona **Cobrar L 172.50** (L 150.00 más el 15 % de impuesto). Se abre la ventana **Cobrar la venta**, «Paso 1 de 2».
+4. En **¿Cómo paga el cliente?** toca **Contado**: pasa sola al paso 2.
+5. En **¿Con qué paga?** toca **Efectivo** («Entra a Caja»). Es el último paso: a Consumidor Final no se le puede avisar por Telegram, y la ventana lo explica.
+6. Presiona **Cobrar L 172.50** en la ventana.
+7. La misma ventana muestra **Venta registrada**, *Comprobante interno*, *Pagada*, el número **INT-00000N** y el total **L 172.50**, con los botones *Imprimir PDF*, *Descargar PDF* y *Nueva venta*. Anota el número: se usa en el paso 3.
 
 Qué pasó por detrás, en la misma transacción de la base de datos: bajó en 1 el stock de la botella, el dinero entró a Caja y se registró el asiento contable. Además, si el administrador tiene su Telegram vinculado, recibe en ese momento «💰 Nueva venta: INT-00000N - L 172.50».
 

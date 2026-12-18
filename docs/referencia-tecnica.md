@@ -110,12 +110,26 @@ a unos 4.5 MB y el servidor rechaza imágenes de más de 4 MB.
   para lo ya elegido se ven atenuadas; al tocarlas se suelta la opción que no combina.
 - **Cliente**: buscador con autocompletado (nombre, teléfono o RTN). Sin cliente la venta sale a «Consumidor Final».
   «Nuevo» abre un alta rápida sin perder la venta. El RTN es opcional.
+- **Carrito** (desde la semana 10): solo el cliente, las líneas, la etiqueta de facturación, los totales, «Cobrar» y «Cotización
+  en PDF». Cómo paga el cliente lo pregunta el asistente de cobro.
+- **Asistente de cobro** (semana 10): «Cobrar» abre un modal centrado (a pantalla completa en el celular) con un paso a la vez y
+  el progreso «Paso N de M»:
+  1. **¿Cómo paga el cliente?** Contado o Crédito (`pendiente`).
+  2. Contado: **¿Con qué paga?** (ver abajo). Crédito: **¿Cuándo vence el crédito?**, opcional (15, 30, 60 días o una fecha).
+  3. **¿Avisar al cliente por Telegram?** Solo si la instancia tiene bot y la venta tiene cliente (ver abajo).
+
+  Tocar una opción la elige y avanza; en el último paso solo la elige y «Cobrar L …» registra la venta. El comprobante se
+  muestra en el mismo modal. Accesibilidad: `role="dialog"`, `aria-modal`, `aria-labelledby`, foco atrapado, Escape cierra y
+  devuelve el foco a «Cobrar», opciones como `radiogroup` con flechas, el resto de la pantalla `inert`. Las transiciones
+  (unos 200 ms) respetan «reducir movimiento». Usa los colores del negocio (`--primario`, `--acento`) sobre un panel crema.
+  El asistente junta los **mismos** datos de antes: lo que llega a `POST /pos/cobrar` no cambió.
 - **Cobrar**: el servidor recalcula precios y totales con lo que hay en la base (lo que mande el navegador se ignora) y llama a
-  `crear_venta`. La venta queda **pagada** salvo que se active «Dejar pendiente de pago».
-- **¿Cómo paga?** (Semana 6, issue #17): Efectivo, Tarjeta o Transferencia, los que el negocio tenga activos en Configuración
-  (catálogo maestro `metodosPago`; Cheque existe pero viene apagado). El efectivo entra a **Caja**; tarjeta, transferencia y
-  cheque, a **Bancos**. Una venta pendiente no lleva método (va a Cuentas por cobrar). Si llega un cobro sin método (una
-  pantalla abierta con la versión anterior), se toma el primero activo, que es Efectivo.
+  `crear_venta`. La venta queda **pagada** salvo que en el asistente se elija **Crédito** (`pendiente: true`).
+- **¿Con qué paga?** (Semana 6, issue #17; desde la semana 10, paso 2 del asistente): Efectivo, Tarjeta o Transferencia, los
+  que el negocio tenga activos en Configuración (catálogo maestro `metodosPago`; Cheque existe pero viene apagado). El efectivo
+  entra a **Caja**; tarjeta, transferencia y cheque, a **Bancos**, y cada opción lo dice («Entra a Caja»): la vista recibe
+  `metodosPago` como `[clave, nombre, cuenta]`. Una venta pendiente no lleva método (va a Cuentas por cobrar). Si llega un cobro
+  sin método (una pantalla abierta con la versión anterior), se toma el primero activo, que es Efectivo.
 - **Pista** (issue #16): con el carrito vacío, encima de los productos se lee «Toca un producto para agregarlo a la venta»,
   visible también en celular y tablet, donde el carrito no está a la vista.
 - **Cobros que no se duplican**: cada cobro lleva una clave. Si el mismo cobro se reintenta (doble toque, red lenta) se devuelve
@@ -124,17 +138,21 @@ a unos 4.5 MB y el servidor rechaza imágenes de más de 4 MB.
     llegó al servidor pero cuya respuesta se perdió devuelve la venta original al reintentarse.
   - El ajuste automático al stock no cambia la clave.
   - Solo cambia cuando la persona cambia los productos o las cantidades (`cambioCarrito()`) o cuando el cobro termina bien.
-    Cambiar el método de pago, el cliente, «pendiente» o el vencimiento (`cambioDatos()`) la conserva: si el primer intento
+    Cambiar el método de pago, el cliente, contado o crédito o el vencimiento (`cambioDatos()`) la conserva: si el primer intento
     llegó, el servidor devuelve esa venta tal como quedó y la vista de éxito lo avisa (`repetida` en la respuesta).
-  - Probado en el servidor (`tests/integration/cobro-idempotente.test.js`, también dos cobros a la vez) y en el navegador
-    (`tests/e2e/cobro-sin-duplicados.spec.js`).
+  - Abrir, cerrar o recorrer el asistente de cobro no crea ni cambia la clave: se crea en el primer intento de cobro.
+  - Probado en el servidor (`tests/integration/cobro-idempotente.test.js`, también dos cobros a la vez y el cuerpo de cada
+    camino del asistente) y en el navegador (`tests/e2e/cobro-sin-duplicados.spec.js` y `asistente-cobro.spec.js`).
 - **Carrito guardado**: sobrevive a recargar la página (12 horas, por usuario), con la clave del cobro en curso. Al recuperarlo se
   ajusta a precios y stock actuales.
-- **Notificar por Telegram** (semana 9, solo si la instancia tiene bot): una casilla desmarcada en cada venta y deshabilitada sin cliente.
-  - Si la caja la marca y la venta es **nueva**, se le avisa al cliente suscrito. Un cobro `repetida` no vuelve a avisar.
+- **¿Avisar al cliente por Telegram?** (semana 9 como casilla del carrito; desde la semana 10, paso 3 del asistente, solo si
+  la instancia tiene bot): viene marcado «No» en cada venta. Con Consumidor Final el paso no aparece y el último paso lo explica.
+  - Si la caja elige «Sí» y la venta es **nueva**, se le avisa al cliente suscrito. Un cobro `repetida` no vuelve a avisar.
   - El cobro manda `notificar_telegram` y la respuesta trae `telegram`: `en_camino`, `sin_telefono`, `sin_suscripcion` o `no_disponible`; `null` si no se pidió.
   - El mensaje sale después de responder. Ver «Avisos por Telegram y monitoreo».
-- **Éxito**: indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, y qué pasó con el aviso por Telegram si se pidió. Botones Imprimir PDF, Descargar y Nueva venta.
+  - Con `sin_suscripcion`, el comprobante ofrece «Mostrar el QR para suscribirse» (`/suscripcion` en otra pestaña, sin cerrar el
+    comprobante). El paso 3 también enlaza al QR, para que el cliente se suscriba antes de cobrar y le llegue el aviso de esa compra.
+- **Éxito** (dentro del modal desde la semana 10): indica si es factura fiscal (con CAI) o comprobante interno y con qué pagó, y qué pasó con el aviso por Telegram si se pidió. Botones Imprimir PDF, Descargar y Nueva venta; cerrar el modal también empieza la venta siguiente.
 
 ## Facturas (`/facturas`, solo administrador)
 

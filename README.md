@@ -267,10 +267,11 @@ Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avan
 - **Contraseña temporal del seed de producción.** El repositorio solo trae un marcador; la contraseña se pone en una copia local al instalar y el sistema obliga a cambiarla. Hay que hacerlo antes de dar a conocer la dirección de la instancia.
 - **Facturación fiscal.** El sistema controla la numeración, el rango y la fecha límite del CAI e imprime los datos requeridos, pero no está certificado ni envía facturas al SAR. El formato debe validarse con un contador.
 - **Anulación de facturas.** Es total (no hay devoluciones parciales) y no emite una nota de crédito: el número de una factura con CAI anulada queda usado y, si ya se entregó al cliente, el contador decide cómo regularizarla.
-- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 482: 243 unitarias, 229 de integración y 10 de extremo a extremo. Cubren:
+- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 494: 243 unitarias, 233 de integración y 18 de extremo a extremo. Cubren:
   - el dinero, las reglas de anulación, los permisos y el flujo de gastos;
   - el cobro en el punto de venta de punta a punta, y que un cobro cortado por la red no se duplique al recargar la página ni al cambiar el método de pago, tampoco con dos cobros a la vez;
-  - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV, el tipo de cambio, los avisos por Telegram y el monitoreo.
+  - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV, el tipo de cambio, los avisos por Telegram y el monitoreo;
+  - desde la semana 10, los cuatro caminos del asistente de cobro del punto de venta, el teclado y el celular.
 
   Las demás pantallas y el contenido de los PDF todavía se revisan a mano ([docs/pruebas.md](docs/pruebas.md)).
 - **Pendientes de producto.** Devoluciones y notas de crédito, y crédito fiscal sobre las compras.
