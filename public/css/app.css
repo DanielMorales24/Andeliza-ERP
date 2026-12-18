@@ -142,6 +142,33 @@ input.interruptor:disabled { opacity: .5; cursor: not-allowed; }
 .acceso-boton:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 .acceso-boton:disabled { opacity: .7; cursor: progress; }
 
+/* ---------- Punto de venta: asistente de cobro (Semana 10, views/pos/index.ejs) ----------
+   Usa los colores del negocio: con la paleta Verde Bosque, el verde #1B4332 y el menta #D8F3DC. El panel es blanco crema. */
+.cobro-panel { background: #FDFBF7; }
+.cobro-opcion {
+  display: flex; align-items: center; gap: .875rem; width: 100%; min-height: 4rem; padding: .875rem 1rem;
+  border: 1.5px solid var(--borde); border-radius: .75rem; background: #fff; color: var(--tinta); text-align: left; cursor: pointer;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.cobro-opcion:hover { border-color: color-mix(in srgb, var(--primario) 45%, var(--borde)); }
+.cobro-opcion[aria-checked="true"] {
+  border-color: var(--primario); box-shadow: inset 0 0 0 1px var(--primario);
+  background: color-mix(in srgb, var(--acento) 32%, #fff);
+}
+.cobro-marca {
+  flex: none; display: grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 9999px;
+  border: 1.5px solid #b9bfca; background: #fff; color: transparent; transition: background-color .15s, border-color .15s;
+}
+.cobro-marca svg { width: .875rem; height: .875rem; }
+.cobro-opcion[aria-checked="true"] .cobro-marca { border-color: var(--primario); background: var(--primario); color: #fff; }
+.cobro-barra { height: .25rem; border-radius: 9999px; background: var(--borde); transition: background-color .2s; }
+.cobro-barra-hecha { background: var(--primario); }
+/* Cada paso entra deslizándose desde el lado hacia donde se avanza (o desde el otro, al volver) */
+.cobro-paso { animation: cobro-adelante .2s cubic-bezier(.2, .8, .2, 1) both; }
+[data-dir="atras"] .cobro-paso { animation-name: cobro-atras; }
+@keyframes cobro-adelante { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes cobro-atras { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+
 /* Lo que se anima responde a una acción de la persona; se respeta "reducir movimiento" */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }

@@ -1,9 +1,11 @@
 // Foco: FLUJO CENTRAL. Lo que hace la dueña todos los días, de punta a punta en un navegador real:
 // entrar → punto de venta → agregar un producto → cobrar en efectivo → ver el comprobante, y
 // comprobar en la base que el stock bajó y que el dinero entró a Caja.
-// Los selectores son por rol y por texto (lo que ve la persona), no por clases CSS.
+// Desde la Semana 10 «Cobrar» abre el asistente de cobro: Contado → Efectivo → Cobrar (a Consumidor Final no hay
+// paso de Telegram). Los selectores son por rol y por texto (lo que ve la persona), no por clases CSS.
 const { test, expect } = require('@playwright/test');
 const B = require('../soporte/base');
+const A = require('./asistente');
 
 const PRODUCTO = 'Producto para la prueba de punta a punta';   // tests/fixtures/datos-prueba.sql, SKU E2E-001
 
@@ -25,15 +27,15 @@ test('el administrador cobra una venta en efectivo, ve el comprobante y el stock
   await page.getByRole('link', { name: 'Punto de venta' }).first().click();
   await expect(page).toHaveURL(/\/pos$/);
 
-  // Agregar el producto y cobrar con Efectivo
+  // Agregar el producto y cobrar de contado con Efectivo, en el asistente
   await page.getByRole('button', { name: new RegExp(`^Agregar ${PRODUCTO}`) }).click();
-  const efectivo = page.getByRole('radio', { name: 'Efectivo' });
-  await efectivo.click();
-  await expect(efectivo).toHaveAttribute('aria-checked', 'true');
-  await page.getByRole('button', { name: /^Cobrar L/ }).click();
+  await A.abrirCobro(page);
+  await A.completarCobro(page, { metodo: 'Efectivo' });
+  await expect(A.asistente(page).getByRole('radio', { name: 'Efectivo' })).toHaveAttribute('aria-checked', 'true');
+  await A.botonCobrarFinal(page).click();
 
   // Comprobar: el comprobante en pantalla
-  const comprobante = page.getByRole('status').filter({ hasText: 'Venta registrada' });
+  const comprobante = A.comprobante(page);
   await expect(comprobante).toBeVisible();
   await expect(comprobante.getByText('Comprobante interno')).toBeVisible();
   await expect(comprobante.getByText(/^No\. INT-\d+$/)).toBeVisible();

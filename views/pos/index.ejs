@@ -2,13 +2,14 @@
 
 <div x-data="pos"
      class="pb-24 lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6 lg:pb-0"
-     x-effect="document.body.classList.toggle('overflow-hidden', (drawer && !escritorio) || !!mv || mc)"
-     @keydown.escape.window="mv ? cerrarVariante() : (mc ? cerrarNuevoCliente() : (drawer = false))"
+     x-effect="document.body.classList.toggle('overflow-hidden', (drawer && !escritorio) || !!mv || mc || mcobro)"
+     @keydown.escape.window="mcobro ? cerrarCobro() : (mv ? cerrarVariante() : (mc ? cerrarNuevoCliente() : (drawer = false)))"
+     @keydown.tab.window="atraparFoco($event)"
      @keydown.window="if ($event.key === '/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('pos-buscar').focus(); }"
      @visibilitychange.document="alVolver()">
 
   <!-- ====================== CATÁLOGO ====================== -->
-  <section aria-label="Catálogo de productos" class="min-w-0">
+  <section aria-label="Catálogo de productos" class="min-w-0" :inert="mcobro">
 
     <!-- Buscador y categorías (se quedan visibles al desplazarse) -->
     <div class="sticky top-14 z-10 -mx-4 bg-fondo px-4 pb-3 pt-1 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
@@ -137,7 +138,7 @@
        @click="drawer = false"></div>
 
   <!-- ====================== CARRITO ====================== -->
-  <aside aria-label="Venta actual" :inert="!escritorio && !drawer"
+  <aside aria-label="Venta actual" :inert="mcobro || (!escritorio && !drawer)"
          :class="drawer ? 'translate-y-0' : 'translate-y-full'"
          class="fixed inset-x-0 bottom-0 z-40 flex max-h-[88vh] flex-col rounded-t-2xl border border-borde bg-white shadow-2xl transition-transform duration-200 ease-out
                 lg:sticky lg:top-[4.5rem] lg:z-10 lg:h-[calc(100vh-6rem)] lg:max-h-none lg:translate-y-0 lg:rounded-md lg:shadow-none">
@@ -258,103 +259,14 @@
           </dl>
           <p class="mt-1 text-xs text-gray-500" x-show="d.impuestoIncluido && carrito.length > 0">Los precios ya incluyen el impuesto.</p>
 
-          <label for="pos-pendiente" class="mt-3 flex min-h-[2.75rem] cursor-pointer items-center gap-3 rounded-md border border-borde px-3 py-2">
-            <input id="pos-pendiente" type="checkbox" class="interruptor" x-model="pendiente" @change="cambioDatos()">
-            <span class="text-sm">
-              <span class="font-medium">Dejar pendiente de pago</span>
-              <span class="block text-xs text-gray-500">Para ventas a crédito. Queda en Cuentas por cobrar hasta que el cliente pague.</span>
-            </span>
-          </label>
-
-          <div x-show="pendiente" x-cloak class="mt-2 rounded-md bg-fondo px-3 py-2.5">
-            <label class="etiqueta text-xs" for="pos-vence">Vence el (opcional)</label>
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="pos-vence" type="date" class="campo h-11 w-[9.5rem] py-1.5" x-model="fechaVenc" :min="d.hoy" @change="cambioDatos()">
-              <template x-for="dias in [15, 30, 60]" :key="dias">
-                <button type="button" class="h-11 rounded-md border border-borde bg-white px-3 text-sm font-medium hover:bg-fondo" @click="plazo(dias)" x-text="dias + ' días'"></button>
-              </template>
-            </div>
-            <p class="ayuda">Si lo dejas vacío se considera el plazo normal del negocio.</p>
-          </div>
-
-          <!-- Método de pago (issue #17): decide si el dinero entra a Caja o a Bancos -->
-          <div class="mt-3" x-show="!pendiente" role="radiogroup" aria-labelledby="pos-metodo-titulo">
-            <p id="pos-metodo-titulo" class="etiqueta text-xs">¿Cómo paga?</p>
-            <div class="flex gap-1.5">
-              <template x-for="m in d.metodosPago" :key="m[0]">
-                <button type="button" role="radio" :aria-checked="metodo === m[0] ? 'true' : 'false'" :data-metodo="m[0]" @click="metodo = m[0]; cambioDatos()"
-                        class="h-11 min-w-0 flex-1 truncate rounded-md border px-2 text-sm font-medium transition"
-                        :class="metodo === m[0] ? 'border-primario bg-primario text-white' : 'border-borde bg-white hover:bg-fondo'" x-text="m[1]"></button>
-              </template>
-            </div>
-          </div>
-
-          <%# Avisos por Telegram (Semana 9, ADR-004): solo si esta instancia tiene bot. Desmarcada en cada venta nueva. %>
-          <% if (datos.telegram) { %>
-            <label for="pos-telegram" class="mt-3 flex min-h-[2.75rem] cursor-pointer items-center gap-3 rounded-md border border-borde px-3 py-2" :class="cliente ? '' : 'cursor-not-allowed opacity-60'">
-              <input id="pos-telegram" type="checkbox" class="interruptor" x-model="notificar" :disabled="!cliente" @change="cambioDatos()">
-              <span class="text-sm">
-                <span class="font-medium">Notificar por Telegram</span>
-                <span class="block text-xs text-gray-500" x-text="cliente ? 'Le envía al cliente el aviso de la compra, si se suscribió.' : 'Elige un cliente para poder avisarle.'"></span>
-              </span>
-            </label>
-            <p class="mt-1 text-xs text-gray-500">El cliente se suscribe con el QR de <a href="/suscripcion" target="_blank" rel="noopener" class="text-primario underline underline-offset-2">la página de avisos</a>.</p>
-          <% } %>
-
-          <div x-show="errorCobro" x-cloak role="alert" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errorCobro"></div>
-
-          <button type="button" class="btn btn-primario mt-3 h-14 w-full text-base" :disabled="carrito.length === 0 || cobrando" @click="cobrar()">
-            <span x-text="cobrando ? 'Cobrando…' : (carrito.length ? 'Cobrar ' + dinero(totales.total) : 'Cobrar')"></span>
+          <%# Semana 10: el carrito solo junta los productos. Cómo paga el cliente (contado o crédito, el método de pago,
+              el vencimiento y el aviso por Telegram) se pregunta en el asistente de cobro, un paso a la vez. %>
+          <button type="button" id="pos-cobrar" class="btn btn-primario mt-3 h-14 w-full text-base" aria-haspopup="dialog"
+                  :disabled="carrito.length === 0" @click="abrirCobro()">
+            <span x-text="carrito.length ? 'Cobrar ' + dinero(totales.total) : 'Cobrar'"></span>
           </button>
-          <%# Estado para el lector de pantalla (Semana 9): un botón deshabilitado no anuncia que cambió su texto.
-              El resultado lo anuncian la vista «Venta registrada» (role=status) o el error (role=alert). %>
-          <p class="sr-only" role="status" aria-live="polite" x-text="cobrando ? 'Cobrando la venta…' : ''"></p>
-          <button type="button" class="btn btn-secundario mt-2 w-full" :disabled="carrito.length === 0 || cobrando" @click="cotizar()">Cotización en PDF</button>
+          <button type="button" class="btn btn-secundario mt-2 w-full" :disabled="carrito.length === 0" @click="cotizar()">Cotización en PDF</button>
         </footer>
-      </div>
-    </template>
-
-    <!-- ============ Vista de éxito ============ -->
-    <template x-if="exito">
-      <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 text-center" role="status">
-        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-          <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-        </div>
-        <h3 class="mt-3 font-titulo text-2xl font-semibold">Venta registrada</h3>
-        <%# El servidor ya tenía este cobro: el primer intento llegó aunque se cortó la red. Se muestra como quedó
-            registrado la primera vez, aunque después se haya cambiado el método de pago, el cliente o el crédito. %>
-        <p class="mx-auto mt-2 max-w-sm rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" x-show="exito.repetida" data-exito-repetida>
-          Este cobro ya se había registrado antes de que se cortara la conexión. Se muestra tal como quedó: no se cobró dos veces.
-        </p>
-
-        <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-          <span class="insignia" :class="exito.tipo_documento === 'fiscal' ? 'ins-ok' : 'ins-bajo'" x-text="exito.tipo_documento === 'fiscal' ? 'Factura fiscal (CAI)' : 'Comprobante interno'"></span>
-          <span class="insignia" :class="exito.estado === 'C' ? 'ins-ok' : 'ins-bajo'" x-text="exito.estado === 'C' ? 'Pagada' : 'Pendiente de pago'"></span>
-        </div>
-        <p class="mt-3 font-titulo text-xl font-semibold tabular-nums" x-text="'No. ' + exito.numero_corto"></p>
-        <p class="mt-0.5 text-xs text-gray-500" x-show="exito.tipo_documento === 'interno'">No válido para crédito fiscal</p>
-        <p class="mt-1 text-sm text-amber-700" x-show="exito.estado === 'P'">Pasó a Cuentas por cobrar<span x-show="exito.fecha_vencimiento" x-text="'. Vence el ' + fechaTexto(exito.fecha_vencimiento)"></span>.</p>
-
-        <p class="mt-4 font-titulo text-4xl font-semibold tabular-nums" x-text="dinero(exito.total)"></p>
-        <p class="mt-1 text-sm text-gray-600">Cliente: <span class="font-medium text-tinta" x-text="exito.cliente"></span></p>
-        <p class="mt-0.5 text-sm text-gray-600" x-show="exito.metodo_nombre" data-exito-metodo>Pagó con <span class="font-medium text-tinta" x-text="exito.metodo_nombre"></span></p>
-        <%# Qué pasó con el aviso por Telegram, si la caja lo pidió (controllers/pos.js → services/avisosService.js) %>
-        <p class="mx-auto mt-2 max-w-sm text-sm" x-show="exito.telegram" :class="exito.telegram === 'en_camino' ? 'text-emerald-700' : 'text-gray-600'" x-text="textoTelegram(exito.telegram)" data-exito-telegram></p>
-
-        <ul class="mx-auto mt-4 w-full max-w-sm divide-y divide-borde rounded-md border border-borde text-left text-sm">
-          <template x-for="it in exito.items" :key="it.nombre + it.detalle">
-            <li class="flex items-start justify-between gap-3 px-3 py-2">
-              <span class="min-w-0"><span x-text="cantidad(it.cantidad) + ' × ' + it.nombre"></span><span class="block text-xs text-gray-500" x-show="it.detalle" x-text="it.detalle"></span></span>
-              <span class="flex-none tabular-nums" x-text="dinero(it.importe)"></span>
-            </li>
-          </template>
-        </ul>
-
-        <div class="mx-auto mt-5 w-full max-w-sm space-y-2">
-          <a :href="'/facturas/' + exito.id + '/pdf'" target="_blank" rel="noopener" class="btn btn-primario h-14 w-full text-base">Imprimir PDF</a>
-          <a :href="'/facturas/' + exito.id + '/pdf?descargar=1'" class="btn btn-secundario w-full">Descargar PDF</a>
-          <button type="button" class="btn btn-secundario w-full" @click="nuevaVenta()">Nueva venta</button>
-        </div>
       </div>
     </template>
   </aside>
@@ -492,6 +404,214 @@
         <button type="submit" class="btn btn-primario" :disabled="guardandoCliente" x-text="guardandoCliente ? 'Guardando…' : 'Guardar y usar'"></button>
       </footer>
     </form>
+  </div>
+
+  <!-- ====================== MODAL: COBRAR (asistente paso a paso, Semana 10) ====================== -->
+  <%# Un paso a la vez: 1. Contado o Crédito  2. Con qué paga (contado) o cuándo vence (crédito)
+      3. ¿Avisar por Telegram? (solo si la instancia tiene bot y la venta tiene cliente). El último paso registra la venta
+      y el modal muestra el comprobante. A POST /pos/cobrar llega exactamente lo mismo que antes del asistente. %>
+  <div x-show="mcobro" x-cloak class="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4"
+       role="dialog" aria-modal="true" aria-labelledby="cobro-titulo">
+    <div class="absolute inset-0 bg-tinta/55" x-show="mcobro"
+         x-transition:enter="transition-opacity duration-150" x-transition:enter-start="opacity-0"
+         x-transition:leave="transition-opacity duration-100" x-transition:leave-end="opacity-0"
+         @click="cerrarCobro()"></div>
+
+    <div x-ref="panelCobro" x-show="mcobro"
+         class="cobro-panel relative flex h-full w-full flex-col shadow-2xl sm:h-auto sm:max-h-[min(90vh,46rem)] sm:max-w-lg sm:rounded-2xl"
+         x-transition:enter="transition duration-200 ease-out" x-transition:enter-start="translate-y-6 opacity-0 sm:translate-y-2 sm:scale-95"
+         x-transition:leave="transition duration-100 ease-in" x-transition:leave-end="translate-y-4 opacity-0 sm:scale-95">
+
+      <!-- Encabezado: qué se cobra y en qué paso va -->
+      <header class="border-b border-borde px-5 pb-4" style="padding-top: calc(1rem + env(safe-area-inset-top, 0px))">
+        <div class="flex items-start gap-3">
+          <span x-show="exito" class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-emerald-100 text-emerald-700" aria-hidden="true">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 id="cobro-titulo" tabindex="-1" class="font-titulo text-2xl font-semibold leading-tight focus:outline-none" x-text="exito ? 'Venta registrada' : 'Cobrar la venta'"></h2>
+            <p class="mt-0.5 truncate text-sm text-gray-600" x-show="!exito">
+              <span class="font-semibold tabular-nums text-tinta" x-text="dinero(totales.total)"></span>
+              <span x-text="'· ' + (cliente ? cliente.nombre : 'Consumidor Final')"></span>
+            </p>
+          </div>
+          <button type="button" @click="cerrarCobro()" class="-mr-2 -mt-1 rounded p-2 text-gray-500 hover:bg-black/5 hover:text-gray-800" aria-label="Cerrar">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div x-show="!exito" class="mt-3">
+          <p class="text-xs font-medium text-gray-600" data-progreso-cobro x-text="'Paso ' + (indicePaso + 1) + ' de ' + pasosCobro.length"></p>
+          <div class="mt-1.5 flex gap-1.5" aria-hidden="true">
+            <template x-for="(p, i) in pasosCobro" :key="p">
+              <span class="cobro-barra flex-1" :class="i <= indicePaso ? 'cobro-barra-hecha' : ''"></span>
+            </template>
+          </div>
+        </div>
+      </header>
+
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5" :data-dir="dirPaso">
+
+        <!-- Paso: Contado o Crédito -->
+        <section x-show="!exito && paso === 'forma'" class="cobro-paso" data-paso="forma">
+          <h3 id="cobro-p-forma" class="font-titulo text-xl font-semibold">¿Cómo paga el cliente?</h3>
+          <div class="mt-3 space-y-2.5" role="radiogroup" aria-labelledby="cobro-p-forma">
+            <button type="button" role="radio" class="cobro-opcion" aria-labelledby="cobro-contado" aria-describedby="cobro-contado-d"
+                    :aria-checked="!pendiente ? 'true' : 'false'" :tabindex="!pendiente ? 0 : -1"
+                    @click="elegirForma(false)" @keydown="teclaOpcion($event)" @elegir-opcion="pendiente = false; cambioDatos()">
+              <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <span class="min-w-0 flex-1">
+                <span id="cobro-contado" class="block font-semibold">Contado</span>
+                <span id="cobro-contado-d" class="block text-sm text-gray-600">Paga ahora el total de la venta.</span>
+              </span>
+            </button>
+            <button type="button" role="radio" class="cobro-opcion" aria-labelledby="cobro-credito" aria-describedby="cobro-credito-d"
+                    :aria-checked="pendiente ? 'true' : 'false'" :tabindex="pendiente ? 0 : -1"
+                    @click="elegirForma(true)" @keydown="teclaOpcion($event)" @elegir-opcion="pendiente = true; cambioDatos()">
+              <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <span class="min-w-0 flex-1">
+                <span id="cobro-credito" class="block font-semibold">Crédito</span>
+                <span id="cobro-credito-d" class="block text-sm text-gray-600">Queda pendiente de pago en Cuentas por cobrar hasta que el cliente pague.</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Paso (contado): con qué paga. Decide si el dinero entra a Caja o a Bancos (issue #17). -->
+        <section x-show="!exito && paso === 'metodo'" class="cobro-paso" data-paso="metodo">
+          <h3 id="cobro-p-metodo" class="font-titulo text-xl font-semibold">¿Con qué paga?</h3>
+          <div class="mt-3 grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-labelledby="cobro-p-metodo">
+            <template x-for="m in d.metodosPago" :key="m[0]">
+              <button type="button" role="radio" class="cobro-opcion" :data-metodo="m[0]"
+                      :aria-labelledby="'cobro-m-' + m[0]" :aria-describedby="m[2] ? 'cobro-md-' + m[0] : null"
+                      :aria-checked="metodo === m[0] ? 'true' : 'false'" :tabindex="metodo === m[0] ? 0 : -1"
+                      @click="elegirMetodo(m[0])" @keydown="teclaOpcion($event)" @elegir-opcion="metodo = m[0]; cambioDatos()">
+                <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                <span class="min-w-0 flex-1">
+                  <span :id="'cobro-m-' + m[0]" class="block font-semibold" x-text="m[1]"></span>
+                  <span :id="'cobro-md-' + m[0]" class="block text-sm text-gray-600" x-show="m[2]" x-text="'Entra a ' + m[2]"></span>
+                </span>
+              </button>
+            </template>
+          </div>
+        </section>
+
+        <!-- Paso (crédito): cuándo vence. Opcional, igual que antes. -->
+        <section x-show="!exito && paso === 'vence'" class="cobro-paso" data-paso="vence">
+          <h3 class="font-titulo text-xl font-semibold">¿Cuándo vence el crédito?</h3>
+          <p class="mt-1 text-sm text-gray-600">Es opcional. Si no se elige una fecha, se aplica el plazo normal del negocio.</p>
+          <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Plazos rápidos">
+            <template x-for="dias in [15, 30, 60]" :key="dias">
+              <button type="button" class="h-11 rounded-full border px-4 text-sm font-medium transition-colors" :data-foco="dias === 15 ? '' : null"
+                      :aria-pressed="fechaVenc === fechaEnDias(dias) ? 'true' : 'false'"
+                      :class="fechaVenc === fechaEnDias(dias) ? 'border-primario bg-primario text-white' : 'border-borde bg-white hover:bg-fondo'"
+                      @click="plazo(dias)" x-text="dias + ' días'"></button>
+            </template>
+          </div>
+          <div class="mt-4">
+            <label class="etiqueta" for="pos-vence">Vence el (opcional)</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="pos-vence" type="date" class="campo h-11 w-[11rem] py-1.5" x-model="fechaVenc" :min="d.hoy" @change="cambioDatos()">
+              <button type="button" class="btn-texto apagar" x-show="fechaVenc" @click="fechaVenc = ''; cambioDatos()">Quitar la fecha</button>
+            </div>
+            <p class="mt-2 text-sm text-gray-700" aria-live="polite" x-text="fechaVenc ? 'Vence el ' + fechaTexto(fechaVenc) + '.' : 'Sin fecha: se aplica el plazo normal del negocio.'"></p>
+          </div>
+        </section>
+
+        <%# Avisos por Telegram (Semana 9, ADR-004): el paso solo existe si esta instancia tiene bot. «No» viene marcado
+            en cada venta nueva. «Sí» pide el aviso al cobrar; si el cliente no se ha suscrito, el comprobante ofrece el QR. %>
+        <% if (datos.telegram) { %>
+          <section x-show="!exito && paso === 'telegram'" class="cobro-paso" data-paso="telegram" id="cobro-paso-telegram">
+            <h3 id="cobro-p-telegram" class="font-titulo text-xl font-semibold">¿Avisar al cliente por Telegram?</h3>
+            <p class="mt-1 text-sm text-gray-600">Si el cliente ya se suscribió a los avisos, le llega el número del comprobante, la fecha y el total.</p>
+            <div class="mt-3 space-y-2.5" role="radiogroup" aria-labelledby="cobro-p-telegram">
+              <button type="button" role="radio" class="cobro-opcion" aria-labelledby="cobro-aviso-no"
+                      :aria-checked="!notificar ? 'true' : 'false'" :tabindex="!notificar ? 0 : -1"
+                      @click="elegirAviso(false)" @keydown="teclaOpcion($event)" @elegir-opcion="elegirAviso(false)">
+                <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                <span id="cobro-aviso-no" class="min-w-0 flex-1 font-semibold">No, solo registrar la venta</span>
+              </button>
+              <button type="button" role="radio" class="cobro-opcion" aria-labelledby="cobro-aviso-si" aria-describedby="cobro-aviso-si-d"
+                      :aria-checked="notificar ? 'true' : 'false'" :tabindex="notificar ? 0 : -1"
+                      @click="elegirAviso(true)" @keydown="teclaOpcion($event)" @elegir-opcion="elegirAviso(true)">
+                <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                <span class="min-w-0 flex-1">
+                  <span id="cobro-aviso-si" class="block font-semibold">Sí, enviarle el aviso</span>
+                  <span id="cobro-aviso-si-d" class="block text-sm text-gray-600">Si todavía no se ha suscrito, al terminar se ofrece el código QR para que se suscriba.</span>
+                </span>
+              </button>
+            </div>
+            <p class="mt-3 text-sm text-gray-600">
+              ¿Quiere que el aviso de esta compra le llegue? Que se suscriba antes de cobrar:
+              <a href="/suscripcion" target="_blank" rel="noopener" class="font-medium text-primario underline underline-offset-2">abrir el código QR</a>.
+            </p>
+          </section>
+          <p x-show="!exito && ultimoPaso && !cliente" class="mt-4 rounded-md border border-borde bg-white px-3 py-2 text-sm text-gray-600" data-nota-telegram>
+            La venta es a Consumidor Final. Para avisar por Telegram, primero hay que elegir un cliente en el carrito.
+          </p>
+        <% } %>
+
+        <div x-show="errorCobro && !exito" x-cloak role="alert" class="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errorCobro"></div>
+
+        <!-- Comprobante: la venta ya quedó registrada -->
+        <template x-if="exito">
+          <div class="cobro-paso text-center" data-paso="comprobante">
+            <%# El servidor ya tenía este cobro: el primer intento llegó aunque se cortó la red. Se muestra como quedó
+                registrado la primera vez, aunque después se haya cambiado el método de pago, el cliente o el crédito. %>
+            <p class="mx-auto mb-3 max-w-sm rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" x-show="exito.repetida" data-exito-repetida>
+              Este cobro ya se había registrado antes de que se cortara la conexión. Se muestra tal como quedó: no se cobró dos veces.
+            </p>
+
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="insignia" :class="exito.tipo_documento === 'fiscal' ? 'ins-ok' : 'ins-bajo'" x-text="exito.tipo_documento === 'fiscal' ? 'Factura fiscal (CAI)' : 'Comprobante interno'"></span>
+              <span class="insignia" :class="exito.estado === 'C' ? 'ins-ok' : 'ins-bajo'" x-text="exito.estado === 'C' ? 'Pagada' : 'Pendiente de pago'"></span>
+            </div>
+            <p class="mt-3 font-titulo text-xl font-semibold tabular-nums" x-text="'No. ' + exito.numero_corto"></p>
+            <p class="mt-0.5 text-xs text-gray-500" x-show="exito.tipo_documento === 'interno'">No válido para crédito fiscal</p>
+            <p class="mt-1 text-sm text-amber-700" x-show="exito.estado === 'P'">Pasó a Cuentas por cobrar<span x-show="exito.fecha_vencimiento" x-text="'. Vence el ' + fechaTexto(exito.fecha_vencimiento)"></span>.</p>
+
+            <p class="mt-4 font-titulo text-4xl font-semibold tabular-nums" x-text="dinero(exito.total)"></p>
+            <p class="mt-1 text-sm text-gray-600">Cliente: <span class="font-medium text-tinta" x-text="exito.cliente"></span></p>
+            <p class="mt-0.5 text-sm text-gray-600" x-show="exito.metodo_nombre" data-exito-metodo>Pagó con <span class="font-medium text-tinta" x-text="exito.metodo_nombre"></span></p>
+            <%# Qué pasó con el aviso por Telegram, si la caja lo pidió (controllers/pos.js → services/avisosService.js) %>
+            <p class="mx-auto mt-2 max-w-sm text-sm" x-show="exito.telegram" :class="exito.telegram === 'en_camino' ? 'text-emerald-700' : 'text-gray-600'" x-text="textoTelegram(exito.telegram)" data-exito-telegram></p>
+            <a x-show="exito.telegram === 'sin_suscripcion'" href="/suscripcion" target="_blank" rel="noopener"
+               class="btn btn-secundario mx-auto mt-2" style="border-color: var(--primario); color: var(--primario)">Mostrar el QR para suscribirse</a>
+
+            <ul class="mx-auto mt-4 w-full max-w-sm divide-y divide-borde rounded-md border border-borde bg-white text-left text-sm">
+              <template x-for="it in exito.items" :key="it.nombre + it.detalle">
+                <li class="flex items-start justify-between gap-3 px-3 py-2">
+                  <span class="min-w-0"><span x-text="cantidad(it.cantidad) + ' × ' + it.nombre"></span><span class="block text-xs text-gray-500" x-show="it.detalle" x-text="it.detalle"></span></span>
+                  <span class="flex-none tabular-nums" x-text="dinero(it.importe)"></span>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </div>
+
+      <!-- Pie: avanzar, volver o, al final, cobrar -->
+      <footer class="border-t border-borde bg-white/80 px-5 pt-3 sm:rounded-b-2xl" style="padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px))">
+        <template x-if="!exito">
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-secundario h-12 flex-1" @click="pasoAnterior()" :aria-disabled="cobrando ? 'true' : 'false'" x-text="indicePaso === 0 ? 'Cancelar' : 'Atrás'"></button>
+            <%# Mientras cobra no se deshabilita (aria-disabled): un botón deshabilitado pierde el foco del teclado %>
+            <button type="button" class="btn btn-primario h-12 flex-[2] text-base" :class="cobrando ? 'cursor-progress opacity-70' : ''"
+                    @click="siguientePaso()" :aria-disabled="cobrando ? 'true' : 'false'" data-cobro-avanzar>
+              <span x-text="!ultimoPaso ? 'Continuar' : (cobrando ? 'Cobrando…' : 'Cobrar ' + dinero(totales.total))"></span>
+            </button>
+          </div>
+        </template>
+        <template x-if="exito">
+          <div class="grid gap-2 sm:grid-cols-2">
+            <a :href="'/facturas/' + exito.id + '/pdf'" target="_blank" rel="noopener" class="btn btn-primario h-12 text-base sm:col-span-2">Imprimir PDF</a>
+            <a :href="'/facturas/' + exito.id + '/pdf?descargar=1'" class="btn btn-secundario">Descargar PDF</a>
+            <button type="button" class="btn btn-secundario" @click="nuevaVenta()">Nueva venta</button>
+          </div>
+        </template>
+        <%# Para el lector de pantalla: que está cobrando y cómo terminó (el error lo anuncia su role=alert) %>
+        <p class="sr-only" role="status" aria-live="polite" x-text="anuncioCobro"></p>
+      </footer>
+    </div>
   </div>
 </div>
 
