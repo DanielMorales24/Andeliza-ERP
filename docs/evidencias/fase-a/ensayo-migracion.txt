@@ -150,7 +150,7 @@ Contador: /configuracion/usuarios -> 403
    Capturas: parametros-vigentes.png, parametros-registrar.png, parametros-historial.png, parametros-anulado.png,
    configuracion-tasas.png y parametros-contador.png (cuentas de ejemplo de db/seed.sql en la base local).
 
-## 6. Pendiente: aplicar en desarrollo cuando la base responda
+## 6. Pendiente: aplicar en desarrollo en su ventana activa
    npm run migrar -- --sesion                                                 # estado: debe decir «ANDELIZA DEMO»
    npm run migrar -- --sesion --linea-base 11 --confirmar "<nombre que muestre el estado>"
    npm run migrar -- --sesion --aplicar --confirmar "<nombre que muestre el estado>"
