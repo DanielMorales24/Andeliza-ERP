@@ -79,7 +79,8 @@ async function tasaImpuesto() {
 async function modoFacturacion() {
   try {
     const fiscal = await db.query(
-      'SELECT rango_fin - numero_actual AS restantes, fecha_limite, (fecha_limite - CURRENT_DATE) AS dias FROM configuracion_fiscal WHERE activo'
+      // Días que le quedan al CAI contados con la fecha de Honduras (hoy_negocio), no con la de la sesión (Fase A)
+      'SELECT rango_fin - numero_actual AS restantes, fecha_limite, (fecha_limite - hoy_negocio()) AS dias FROM configuracion_fiscal WHERE activo'
     );
     if (fiscal.rows[0]) {
       const f = fiscal.rows[0];

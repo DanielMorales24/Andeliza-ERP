@@ -39,7 +39,9 @@ BEGIN
     RAISE EXCEPTION 'No hay configuración fiscal activa. Configúrala en Configuración > Parámetros fiscales.';
   END IF;
 
-  IF v_config.fecha_limite < CURRENT_DATE THEN
+  -- Fecha de Honduras (hoy_negocio), no la de la sesión: en Supabase la sesión está en UTC y, desde las
+  -- 6 p. m., CURRENT_DATE ya es mañana (un CAI que vence hoy se bloqueaba 6 horas antes). Fase A.
+  IF v_config.fecha_limite < hoy_negocio() THEN
     RAISE EXCEPTION 'La fecha límite de emisión (%) ya venció. Solicita un nuevo CAI.', v_config.fecha_limite;
   END IF;
 
