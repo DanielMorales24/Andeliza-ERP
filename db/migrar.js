@@ -328,6 +328,15 @@ async function aplicar({ cliente, raiz = RAIZ_DB, confirmar, autor = autorPorDef
   exigirConfirmacion({ base: id.base, nombre: id.nombre, confirmar });
 
   return conCandado(cliente, async () => {
+    // Una base instalada a mano (con tablas, sin registro) necesita primero la línea base: si no, la herramienta
+    // intentaría la migración 01 encima de sus datos. Fallaría en el primer CREATE TABLE y su transacción no
+    // dejaría nada, pero el mensaje confunde y no conviene depender de eso.
+    if (!id.hayRegistro) {
+      const { rows } = await cliente.query("SELECT COUNT(*)::int AS n FROM pg_tables WHERE schemaname = 'public'");
+      if (rows[0].n > 0) {
+        throw new ErrorMigracion(`La base «${id.nombre}» ya tiene ${rows[0].n} tablas y no tiene registro de migraciones: si se instaló a mano, marca primero la línea base (--linea-base 11). No se tocó nada.`);
+      }
+    }
     await cliente.query(DDL_REGISTRO);
     const cmp = comparar(plan, await leerRegistro(cliente));
     const alteradas = cmp.versionadas.filter((v) => v.estado === 'alterada');

@@ -209,6 +209,16 @@ describe('línea base', () => {
     expect((await aplicar(raiz)).versionadas).toEqual(['migrations/03_c.sql']);
   });
 
+  // Si falla: en una base instalada a mano se intentaría la migración 01 encima de sus datos, con un error que
+  // no dice qué hacer. Encontrado en el ensayo de la Fase A sobre una copia armada como desarrollo.
+  test('una base con tablas y sin registro exige la línea base antes de aplicar', async () => {
+    const raiz = carpeta({ 'migrations/01_a.sql': 'CREATE TABLE a (id INT);' });
+    await q('CREATE TABLE a (id INT); INSERT INTO a VALUES (7);');
+    await expect(aplicar(raiz)).rejects.toThrow(/ya tiene 1 tablas y no tiene registro de migraciones: .*--linea-base/);
+    expect(await existe('migraciones_aplicadas')).toBe(false);
+    expect((await q('SELECT COUNT(*)::int AS n FROM a'))[0].n).toBe(1);
+  });
+
   // Si falla: se marcaría como aplicada una migración cuyas tablas la base no tiene.
   test('se niega si la base no tiene las tablas de esas migraciones', async () => {
     const raiz = carpeta({ 'migrations/01_a.sql': 'CREATE TABLE a (id INT);', 'migrations/02_b.sql': 'CREATE TABLE b (id INT);' });
