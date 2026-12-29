@@ -20,9 +20,10 @@
 --      Las funciones de extensiones (pgcrypto) no se tocan.
 --
 -- Cuándo se ejecuta
---   En cada base, DESPUÉS de functions.sql (instalación nueva: migraciones 01 a 11, functions.sql, este
---   archivo y el seed). Hay que repetirlo cada vez que se vuelva a correr functions.sql, porque una función
---   nueva nace con los permisos por defecto. Se puede repetir sin problema y trae BEGIN y COMMIT.
+--   Lo aplica la herramienta de migraciones (db/migrar.js, ADR 006) como archivo repetible, siempre al final
+--   y cada vez que algo cambió, porque una función o una tabla nueva nace con los permisos por defecto.
+--   La herramienta lo envuelve en su transacción: por eso ya no trae BEGIN y COMMIT propios. Se puede
+--   repetir sin problema (también suelto, en el SQL Editor: un script de varias sentencias corre completo o nada).
 --   Se ejecuta con el MISMO usuario de DATABASE_URL (en el SQL Editor de Supabase, postgres). Si quien lo
 --   ejecuta no es dueño de las tablas, se detiene antes de cambiar nada.
 --
@@ -36,8 +37,6 @@
 --     LOOP EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t); END LOOP; END $$;
 --   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO PUBLIC;
 -- =====================================================================
-
-BEGIN;
 
 -- ---------------------------------------------------------------------
 -- 0. Quien lo ejecuta debe ser el dueño de las tablas (o poder saltarse RLS): si no, la aplicación
@@ -120,5 +119,3 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
-
-COMMIT;
