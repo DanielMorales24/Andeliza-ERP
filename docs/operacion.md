@@ -27,8 +27,8 @@ Cada negocio tiene su propia instancia: un proyecto de Vercel y un proyecto de S
 **Una base pausada no está rota.**
 - Su `/salud` responde `500 "sin conexión"`.
 - Si es JCL Sport o Las Flores, el workflow *Salud de producción* falla, y la alerta de Telegram también sale.
-- **Las bases inactivas generan alertas de salud esperadas.** Solo se reacciona si quien rota las bases avisa que es una caída real; por ejemplo, porque acaba de activar esa base y no responde.
-- Antes de migrar o verificar una base, hay que activarla.
+- **Las bases inactivas generan alertas de salud esperadas.** Una caída real es la de una base activa que no responde; por ejemplo, una que se acaba de activar y sigue sin conexión.
+- Una base solo se puede migrar o verificar mientras está activa.
 
 **En producción no se hacen ventas de prueba.** En Las Flores, una venta de prueba consume un número del rango CAI autorizado por el SAR, que no se puede devolver; en cualquier instancia deja un asiento contable que después hay que anular. Lo que exige cobrar, anular o subir archivos se prueba en desarrollo.
 
@@ -83,7 +83,7 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 - Las migraciones son aditivas. Las funciones se reemplazan sin bloquear tablas: las llamadas en curso terminan con la versión anterior.
 - `seguridad.sql` solo toca lo que falta (tablas sin RLS, vistas sin `security_invoker`), así que repetirlo no toma bloqueos exclusivos.
 - La herramienta fija un `lock_timeout` de 3 s: si una tabla está ocupada, aborta ese archivo limpio en vez de dejar a la aplicación en cola. Se vuelve a correr cuando la tabla se libere.
-- Aun así, conviene migrar fuera del horario de atención: son unos segundos por base.
+- Aun así, las migraciones se programan fuera del horario de atención; toman unos segundos por base.
 
 ### Si una migración falla
 
@@ -93,13 +93,13 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 - **Los archivos anteriores de la misma corrida sí quedan aplicados,** porque cada uno hizo su `COMMIT`, y la corrida se detiene. La base queda en un estado válido: el de la última migración que terminó. Como son aditivas, el código publicado sigue funcionando.
 - **El mensaje dice qué archivo falló y por qué.** `npm run migrar` muestra qué quedó aplicado y qué sigue pendiente.
 
-**Qué hacer:**
+**Cómo se resuelve:**
 
-1. **No fusiones el código.** Sin la migración, el código nuevo fallaría.
-2. **Corrige hacia adelante:**
+1. **El código no se fusiona.** Sin la migración, el código nuevo fallaría.
+2. **Se corrige hacia adelante:**
    - Si el archivo que falló **nunca se aplicó** en ninguna base, se puede corregir ese mismo archivo.
    - Si ya se aplicó en otra base (por ejemplo, en desarrollo sí y en un cliente no), no se edita: la herramienta lo rechazaría por checksum. Se escribe una migración nueva que haga lo que falta.
-3. **Vuelve a correr `--aplicar`.** Retoma desde la que falló.
+3. **`--aplicar` se vuelve a correr** y retoma desde la que falló.
 4. **Si falló por `lock_timeout`** (una tabla ocupada), no hay nada que corregir: se vuelve a correr en un momento más tranquilo.
 
 **No hay migraciones «hacia atrás».** En una base con ventas y partidas, deshacer una migración puede perder datos. Si una migración aplicada resultó equivocada, se corrige con otra. Si el daño es de datos, se restaura la copia de seguridad del paso 2 (sección 8), sabiendo que se pierde lo registrado después.
@@ -112,7 +112,7 @@ En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las 
 
 ## 4. Verificar una instancia
 
-Después de cada despliegue, en cada instancia (cambia `<instancia>` por su dirección). Todo esto es de solo lectura: se puede hacer en producción.
+Después de cada despliegue se verifica cada instancia; `<instancia>` es su dirección. Todas estas comprobaciones son de solo lectura, así que se pueden hacer en producción.
 
 ```bash
 I=https://<instancia>.vercel.app
@@ -144,7 +144,7 @@ curl -s -H "Authorization: Bearer <CRON_SECRET>" $I/api/cron/salud         # {"o
 curl -s -o /dev/null -w "%{http_code}\n" $I/suscripcion                    # 200 con el bot; 404 sin él
 ```
 
-**En el navegador:** iniciar sesión, abrir el panel de inicio (con la tarjeta del dólar de referencia), abrir Estadísticas y descargar un CSV. En **desarrollo**, además: cobrar una venta, imprimir su PDF y subir un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
+**En el navegador** se comprueban el inicio de sesión, el panel de inicio (con la tarjeta del dólar de referencia), Estadísticas y la descarga de un CSV. En **desarrollo**, además, el cobro de una venta, su PDF y la subida de un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
 
 ## 5. Aplicación instalable y caché del dispositivo
 
@@ -376,7 +376,7 @@ Desde entonces, cada venta nueva le llega como «💰 Nueva venta: INT-000123 - 
 ### Activar los avisos en una instancia
 
 1. **Crear el bot**, uno por instancia: en Telegram, [@BotFather](https://t.me/BotFather) → `/newbot`. Da el token y el usuario.
-2. **Aplicar las migraciones 10 y 11** en la base de la instancia, en ese orden: `db/migrations/10_migracion_semana9_telegram.sql` (clientes) y `db/migrations/11_migracion_semana9_duenos.sql` (administradores), en el SQL Editor de Supabase. Ver [`db/README.md`](../db/README.md).
+2. **Las migraciones 10 y 11** (`10_migracion_semana9_telegram.sql` para los clientes y `11_migracion_semana9_duenos.sql` para los administradores). Desde la Fase A las aplica la herramienta junto con el resto de la cadena, así que toda base al día ya las tiene ([`db/README.md`](../db/README.md)).
 3. **El chat de alertas.** El administrador le escribe `/start` a su bot y obtiene el número de su chat **antes** de registrar el webhook. Mientras no haya webhook, Telegram guarda los mensajes y los entrega con `getUpdates`:
 
    ```bash
@@ -424,18 +424,11 @@ El workflow [`.github/workflows/cron-salud.yml`](../.github/workflows/cron-salud
 
 El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la dirección, y GitHub lo oculta en los registros. **Si el secret llegara a faltar en GitHub, el workflow no comprueba nada**: deja un aviso y queda en verde, en lugar de ponerse en rojo cada 5 minutos.
 
-**Probarlo a mano:** `gh workflow run cron-salud.yml` y después `gh run watch`. En el resumen de la ejecución aparece el estado de cada instancia.
+**Prueba manual:** `gh workflow run cron-salud.yml` lanza una ejecución y `gh run watch` la sigue. En el resumen de la ejecución aparece el estado de cada instancia.
 
 **Estado (13 de diciembre de 2026): verificado y activo.** Ejecución manual exitosa, respondiendo 200 en ambas instancias. `CRON_SECRET` está configurado en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub.
 
 **Una ejecución en rojo puede ser la rotación de bases** (sección 1): la instancia cuya base está pausada falla a propósito. No es una alerta que requiera acción.
-
-## 13. Archivos locales que no van al repositorio
-
-**Los archivos de investigación (`reports/` y `research_notes/`) son locales y no van al repositorio.**
-- Se generaron en la fase A del análisis ERP: el informe consolidado con 377 URL y las notas por fabricante.
-- Están en `.gitignore`.
-- El resumen que sí se versiona está en [`docs/evidencias/erp-analisis/resumen-investigacion.md`](evidencias/erp-analisis/resumen-investigacion.md).
 
 **Qué significa una ejecución en rojo:**
 
@@ -453,3 +446,10 @@ El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la direcci
 - En un repositorio público, GitHub **apaga el workflow programado si el repositorio pasa 60 días sin actividad**. Se vuelve a encender desde *Actions → Salud de producción → Enable workflow*, o con un push.
 
 **Si Vercel entero cae**, ninguna instancia responde y Telegram no puede avisar. En ese caso, la ejecución del workflow queda en rojo con «sin respuesta».
+
+## 13. Archivos locales que no van al repositorio
+
+**Los archivos de investigación (`reports/` y `research_notes/`) son locales y no van al repositorio.**
+- Se generaron en la fase A del análisis ERP: el informe consolidado con 377 URL y las notas por fabricante.
+- Están en `.gitignore`.
+- El resumen que sí se versiona está en [`docs/evidencias/erp-analisis/resumen-investigacion.md`](evidencias/erp-analisis/resumen-investigacion.md).

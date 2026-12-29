@@ -99,7 +99,7 @@ flowchart LR
 
 ## Instalación
 
-Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, una cuenta de Vercel.
+Requisitos: Node.js 24, Git y una cuenta gratuita de Supabase; para publicarlo, una cuenta de Vercel.
 
 **Una instancia por cliente.** El mismo repositorio se despliega una vez por negocio: cada cliente tiene su propio proyecto de Vercel y su propia base de Supabase (decisión D-07). Hoy hay tres: `andeliza-erp.vercel.app` (ANDELIZA DEMO), para desarrollo, pruebas y demostración; `andeliza-jcl-sport.vercel.app`, la producción de JCL Sport; y `andeliza-las-flores.vercel.app`, la producción de Las Flores ([docs/operacion.md](docs/operacion.md#1-las-instancias)). Lo que cambia entre ellas son las variables de entorno, el contenido de `configuracion_negocio` y el seed con que se instaló. Los pasos de abajo sirven para los dos caminos; la diferencia está en el paso 2.
 
@@ -113,7 +113,7 @@ Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 2. **Crear la base de datos.** Desde la Fase A, la base se instala con la herramienta de migraciones ([ADR 006](docs/decisiones/006-herramienta-de-migraciones.md)):
 
-   1. En un proyecto nuevo de Supabase, copia la cadena de conexión directa (o la del pooler en modo sesión) en `DATABASE_URL` y ejecuta `npm run migrar -- --aplicar --confirmar "base postgres"`. Aplica en orden las migraciones de `db/migrations/`, las funciones de `db/funciones/` y `db/seguridad.sql`, que cierra la Data API de Supabase. Con la URL del pooler en modo transacción (6543), agrega `--sesion`.
+   1. En un proyecto nuevo de Supabase, con la cadena de conexión directa (o la del pooler en modo sesión) en `DATABASE_URL`, `npm run migrar -- --aplicar --confirmar "base postgres"` aplica en orden las migraciones de `db/migrations/`, las funciones de `db/funciones/` y `db/seguridad.sql`, que cierra la Data API de Supabase. Con la URL del pooler en modo transacción (6543) se agrega `--sesion`.
    2. Un solo seed, en el *SQL Editor*, según el camino:
       - **Desarrollo local:** `db/seed.sql`, con datos de prueba completos (productos, clientes, proveedores, ventas y contabilidad).
       - **Instalación de un cliente:** `db/seed-produccion_*.sql`, con lo mínimo para que su administrador entre y configure el negocio con el asistente. En `db/` hay tres para elegir:
@@ -122,7 +122,7 @@ Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
    Más detalles en [db/README.md](db/README.md).
 
-3. **Variables de entorno.** Copia `.env.example` a `.env` y complétalo:
+3. **Variables de entorno.** Van en `.env`, a partir de `.env.example`:
 
    | Variable | Qué poner |
    |---|---|
@@ -139,19 +139,19 @@ Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, un
    npm run dev
    ```
 
-   Abre http://localhost:3000. Con el seed puedes entrar con `admin` / `admin123` (administrador), `vendedor` / `vendedor123`, `contador` / `contador123` o `supervisor` / `supervisor123`. Son usuarios de prueba: cámbialos antes de usar datos reales. Qué puede hacer cada rol está en [docs/permisos.md](docs/permisos.md).
+   La aplicación queda en http://localhost:3000. Con el seed, las cuentas son `admin` / `admin123` (administrador), `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Son usuarios de prueba y se cambian antes de usar datos reales. Qué puede hacer cada rol está en [docs/permisos.md](docs/permisos.md).
 
-5. **Iniciar la contabilidad.** Entra a *Finanzas > Resumen* y pulsa *Iniciar contabilidad hoy*. Después usa *Saldo inicial* para cargar con cuánto dinero arrancan Caja y Bancos. Si cargaste `db/seed.sql`, la contabilidad ya viene iniciada.
+5. **Iniciar la contabilidad.** En *Finanzas > Resumen*, el botón *Iniciar contabilidad hoy*; después, *Saldo inicial* carga con cuánto dinero arrancan Caja y Bancos. Con `db/seed.sql`, la contabilidad ya viene iniciada.
 
-6. **Publicar en Vercel.** Importa el repositorio, agrega las cuatro variables de entorno y despliega. `vercel.json` ya incluye las vistas, los archivos públicos y `pdfkit` en el paquete. Comprueba con `/salud` (base de datos) y `/salud?pdf=1` (generación de PDF). La verificación completa después de cada despliegue está en [docs/operacion.md](docs/operacion.md#4-verificar-una-instancia).
+6. **Publicar en Vercel.** El repositorio se importa en Vercel con las cuatro variables de entorno. `vercel.json` ya incluye las vistas, los archivos públicos y `pdfkit` en el paquete. `/salud` comprueba la base de datos y `/salud?pdf=1`, la generación de PDF. La verificación completa después de cada despliegue está en [docs/operacion.md](docs/operacion.md#4-verificar-una-instancia).
 
 **Actualizar una base existente.** `npm run migrar` muestra qué tiene aplicado; `npm run migrar -- --aplicar --confirmar "<nombre del negocio>"` aplica lo que falte, **antes** de publicar el código. Una base instalada a mano antes de la Fase A necesita una vez la línea base (`--linea-base 11`). Los pasos están en [db/README.md](db/README.md) y el orden de un despliegue en [docs/operacion.md](docs/operacion.md#3-publicar-una-versión).
 
 ### Instalar la instancia de un cliente nuevo
 
-1. **Crea un proyecto nuevo de Supabase** para el cliente, instala la base con la herramienta (paso 2) y ejecuta `db/seed-produccion.sql`. El seed comprueba que la migración 07 y las funciones ya estén, y no hace nada si la base ya tiene usuarios.
-2. **Crea un proyecto nuevo de Vercel** conectado a este mismo repositorio, con sus cuatro variables de entorno (la `DATABASE_URL` de la base nueva y un `SESSION_SECRET` propio).
-3. **La contraseña temporal.** `db/seed-produccion.sql` trae el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR`: reemplázalo en una copia local por una contraseña temporal antes de ejecutarlo (sin reemplazarlo, el seed se detiene). **Antes de compartir la dirección**, entra con `soporte` y con `admin` y cambia las dos. El sistema obliga a hacerlo.
+1. **Un proyecto nuevo de Supabase** para el cliente, con la base instalada por la herramienta (paso 2) y `db/seed-produccion.sql`. El seed comprueba que la migración 07 y las funciones ya estén, y no hace nada si la base ya tiene usuarios.
+2. **Un proyecto nuevo de Vercel** conectado a este mismo repositorio, con sus cuatro variables de entorno (la `DATABASE_URL` de la base nueva y un `SESSION_SECRET` propio).
+3. **La contraseña temporal.** `db/seed-produccion.sql` trae el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR`: en una copia local se reemplaza por una contraseña temporal antes de ejecutarlo (sin reemplazarlo, el seed se detiene). **Antes de compartir la dirección** se cambian las contraseñas de `soporte` y de `admin`; el sistema obliga a hacerlo.
 4. **El administrador del cliente** ve al entrar el asistente de configuración inicial: datos del negocio, logo, paleta de colores y, si quiere, unidades de venta y su primer vendedor. `soporte` no lo ve.
 
 El detalle está en [db/README.md](db/README.md#instalación-de-una-instancia-nueva-producción).
@@ -162,7 +162,7 @@ Las pruebas usan **su propia base local**, `andeliza_test`, que borran y vuelven
 
 ```bash
 createdb -h localhost -U postgres andeliza_test   # una sola vez, con PostgreSQL 15 o superior en el puerto 5432
-cp .env.test.example .env.test                    # una sola vez; ajusta la contraseña de tu PostgreSQL
+cp .env.test.example .env.test                    # una sola vez, con la contraseña del PostgreSQL local
 npx playwright install chromium                   # una sola vez, el navegador de la prueba E2E
 
 npm test                   # unitarias + integración (Jest y Supertest)
