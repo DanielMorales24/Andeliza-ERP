@@ -1,8 +1,7 @@
 # Fase A, fase 2 (base): ensayo de la migración sobre una copia armada como desarrollo y producción (29-dic-2026)
 #
-# Por qué un ensayo: la base de desarrollo (ANDELIZA DEMO) no respondió. andeliza-erp.vercel.app/salud devolvió
-# {"ok":false,"base_de_datos":"sin conexión"} y el pooler de Supabase contestó «tenant/user ... not found» en los
-# puertos 6543 y 5432. Queda pendiente aplicar en desarrollo cuando se reactive (los comandos están al final).
+# Por qué un ensayo: la base de desarrollo (ANDELIZA DEMO) estaba pausada por la rotación del plan free de Supabase
+# (dos bases activas de tres; docs/operacion.md §1). Se aplica en desarrollo en su próxima ventana activa (comandos al final).
 #
 # La copia: PostgreSQL 15.20 local, base andeliza_ensayo, armada A MANO como se instalaron las bases reales hasta la
 # semana 10: migraciones 01-11, db/functions.sql y db/seguridad.sql de la etiqueta semana-10, y db/seed.sql del

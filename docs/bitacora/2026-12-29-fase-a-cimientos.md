@@ -2,7 +2,7 @@
 
 - **Rama:** `feature/erp-fase-a-cimientos`, desde `main` en `e8cab6f` (etiqueta `semana-10`, que no se tocó).
 - **Plan:** [`docs/erp-analisis.md`](../erp-analisis.md). Es la primera fase del trabajo posterior a la versión 1.0, en el orden A → B1 → B2 → C → D → E; la fase F se hará a pedido.
-- **Estado:** código, pruebas y documentación cerrados. La migración **no se aplicó en desarrollo** porque la base no responde (problema 1); se ensayó sobre una copia local armada igual. Sin push ni merge, a la espera de mi revisión.
+- **Estado:** código, pruebas y documentación cerrados. La rama está publicada y su CI, en verde. La migración se ensayó sobre copias armadas como las bases reales, en PostgreSQL 15 y 17. Desarrollo y producción se migran antes del merge (sección «Cierre»).
 
 ## Qué hicimos
 
@@ -132,9 +132,7 @@ Todo en local con PostgreSQL 15.20 portable (EnterpriseDB, firma verificada), qu
 
 ## Problemas encontrados y cómo se resolvieron
 
-1. **La base de desarrollo no responde.**
-   - **Síntomas:** `andeliza-erp.vercel.app/salud` devuelve `500 "sin conexión"`, y el pooler de Supabase contesta «tenant/user … not found» en los puertos 6543 y 5432.
-   - **Probable causa:** el proyecto está pausado. Reactivarlo es mío.
+1. **La base de desarrollo estaba fuera de su ventana de rotación** (el plan free de Supabase permite dos bases activas; ver `operacion.md` §1). No es una falla.
    - **Qué se hizo:** la migración se ensayó sobre una copia local armada como las bases reales (las migraciones 01 a 11, `functions.sql` y `seguridad.sql` de `semana-10`, y `db/seed.sql`). Los comandos para aplicarla en desarrollo están al final de [`ensayo-migracion.txt`](../evidencias/fase-a/ensayo-migracion.txt).
 2. **El `.env` local es el pooler en modo transacción,** que la herramienta rechaza a propósito. Se agregó `--sesion` (commit `30b867b`).
 3. **Un error en la propuesta.** Dije que `seguridad.sql` bloqueaba en la línea 67. Al medirlo, esa línea ya filtraba las tablas con RLS; el bloqueo estaba en las vistas (línea 80), y ese fue el arreglo.
@@ -192,7 +190,7 @@ Todo en local con PostgreSQL 15.20 portable (EnterpriseDB, firma verificada), qu
 
 ## Lo que falta y deuda declarada
 
-- **Aplicar la Fase A en desarrollo**, cuando la base responda: línea base 11 y `--aplicar`.
+- **Aplicar la Fase A en desarrollo**, en su próxima ventana de rotación: línea base 11 y `--aplicar`.
 - **Producción (JCL Sport y Las Flores):** la línea base y la migración 12 van **antes** del merge, porque Configuración necesita `parametros`. Hace falta su cadena de conexión en una variable de la terminal y mi OK, con una copia de seguridad previa.
 - **Deuda: el despliegue de migraciones es manual** ([ADR 006](../decisiones/006-herramienta-de-migraciones.md)). Para saldarla, un flujo de GitHub Actions con aprobación por instancia, que necesita las cadenas de producción como secretos: decisión mía.
 - **Deuda: la facturación electrónica** (Acuerdo 739-2026). El documento fiscal nace extensible en B1; el envío se construye cuando el SAR publique la especificación.
@@ -202,6 +200,29 @@ Todo en local con PostgreSQL 15.20 portable (EnterpriseDB, firma verificada), qu
 1. **Los datos reales del CAI de Las Flores:** establecimiento, punto de emisión y rango de 16 dígitos. Me los da Ana Girón. En desarrollo van ficticios.
 2. **La revisión del formato de la factura (arts. 10 y 11) con un contador**, antes de codificar el PDF fiscal.
 3. **Precios con ISV incluido.** Ya decidí que van incluidos por defecto. Falta decidir qué pasa en las bases que ya tienen ventas con precios sin ISV: si conservan su comportamiento o cambian lo que cobran.
+
+## Cierre: CI, plan de producción y rotación de bases (misma sesión)
+
+**Qué pedí después de revisar la fase:**
+- tratar una base caída como rotación del plan free (2 activas de 3) y no reportarla;
+- sacar `reports/` y `research_notes/` del repositorio;
+- push, migración en desarrollo, plan de producción para que yo lo ejecute, y merge cuando confirme que producción quedó migrada.
+
+**Qué hizo la IA:**
+- **Rotación de bases y archivos locales en `operacion.md`** (secciones 1, 12 y 13).
+- **`reports/` y `research_notes/` en `.gitignore`.** Nunca se habían versionado y quedan en el disco. Un [resumen](../evidencias/erp-analisis/resumen-investigacion.md) con los fabricantes, las versiones, la regla de las fuentes y la matriz de Honduras sí va al repositorio.
+- **Push de la rama. CI en verde en los tres trabajos:** Node 20, Node 24 y compatibilidad con `semana-10`.
+- **El [plan de producción](../evidencias/fase-a/plan-produccion.md):** comandos para JCL Sport y después Las Flores, respaldo con `pg_dump`, foto de antes y después, verificación, qué hacer si algo falla y el SQL para retirar la migración 12 como último recurso.
+- **Un ensayo más, por iniciativa de la IA.** Producción corre PostgreSQL 17 con las extensiones en el esquema `extensions`, y el primer ensayo (15, sin ese esquema) no había ejecutado esa rama de la migración 12. Sobre PostgreSQL 17.12, con `extensions` y `pgcrypto` como en Supabase:
+  - `btree_gist` quedó en `extensions`;
+  - la restricción de exclusión rechaza un traslape;
+  - el inicio de sesión funciona;
+  - los datos quedaron iguales;
+  - Jest dio 539 de 539 y la compatibilidad 476 de 476 ([`ensayo-pg17.txt`](../evidencias/fase-a/ensayo-pg17.txt)).
+
+**Pendiente:**
+- **Desarrollo:** la herramienta no pudo conectarse porque la base estaba fuera de su ventana de rotación. Se migra en la próxima ventana en que esté activa, antes del merge.
+- **Producción:** la ejecuto yo con el plan.
 
 ## Evidencia
 
@@ -216,3 +237,6 @@ Todo en local con PostgreSQL 15.20 portable (EnterpriseDB, firma verificada), qu
 | [`fase-a/parametros-anulado.png`](../evidencias/fase-a/parametros-anulado.png) | El mismo valor anulado, con su motivo; el 18 % vuelve a regir sin fecha de fin |
 | [`fase-a/configuracion-tasas.png`](../evidencias/fase-a/configuracion-tasas.png) | La lista de tasas de Configuración, que sale de los parámetros vigentes |
 | [`fase-a/parametros-contador.png`](../evidencias/fase-a/parametros-contador.png) | El contador: solo la pestaña de Parámetros |
+| [`fase-a/plan-produccion.md`](../evidencias/fase-a/plan-produccion.md) | El plan para migrar JCL Sport y Las Flores, con respaldo, verificación y qué hacer si algo falla |
+| [`fase-a/ensayo-pg17.txt`](../evidencias/fase-a/ensayo-pg17.txt) | El ensayo sobre PostgreSQL 17.12 con el esquema `extensions`, como Supabase, y las pruebas sobre la 17 |
+| [`erp-analisis/resumen-investigacion.md`](../evidencias/erp-analisis/resumen-investigacion.md) | El resumen de la investigación de ERPs; el material completo es local |
