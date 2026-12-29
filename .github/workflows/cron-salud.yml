@@ -1,8 +1,9 @@
 # Monitoreo de producción (Semana 9): cada 5 minutos, GitHub Actions llama a /api/cron/salud de cada instancia.
 #
-# Qué comprueba: que la instancia responda y que su base de datos conteste (controllers/monitoreo.js). Si la base no
-# responde, la propia instancia manda la alerta por Telegram a TELEGRAM_CHAT_ID_ALERTAS (una cada 30 minutos como
-# máximo) y responde 503. Si la instancia no responde 200, el paso falla y la ejecución queda en rojo en la pestaña
+# Qué comprueba: que la instancia responda, que su base de datos conteste y (Fase A) que la base tenga todas las
+# migraciones que el código desplegado necesita (controllers/monitoreo.js). Si la base no responde, la propia
+# instancia manda la alerta por Telegram a TELEGRAM_CHAT_ID_ALERTAS (una cada 30 minutos como máximo) y responde
+# 503. Si le faltan migraciones, también responde 503, sin alerta de Telegram: el cuerpo dice «esquema». Si la instancia no responde 200, el paso falla y la ejecución queda en rojo en la pestaña
 # Actions del repositorio.
 #
 # El secreto: el secret CRON_SECRET de este repositorio tiene que ser IGUAL a la variable CRON_SECRET de Vercel en
@@ -53,7 +54,7 @@ jobs:
           echo "$INSTANCIA: $codigo $(cat "$respuesta")"
           echo "- $INSTANCIA: $codigo" >> "$GITHUB_STEP_SUMMARY"
           if [ "$codigo" != "200" ]; then
-            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
+            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde o le faltan migraciones, mira el cuerpo; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
             exit 1
           fi
 
@@ -73,6 +74,6 @@ jobs:
           echo "$INSTANCIA: $codigo $(cat "$respuesta")"
           echo "- $INSTANCIA: $codigo" >> "$GITHUB_STEP_SUMMARY"
           if [ "$codigo" != "200" ]; then
-            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
+            echo "::error title=$INSTANCIA::/api/cron/salud respondió $codigo (503: la base no responde o le faltan migraciones, mira el cuerpo; 401: el secreto no coincide; 404: falta CRON_SECRET en Vercel)"
             exit 1
           fi

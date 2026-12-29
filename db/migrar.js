@@ -247,6 +247,22 @@ async function estado({ cliente, raiz = RAIZ_DB } = {}) {
   return { ...id, ...comparar(plan, registro) };
 }
 
+// Para /salud y el monitoreo (Fase A): ¿la base tiene todo lo que este código necesita? Solo lectura.
+//   al_dia        todas las migraciones del código aplicadas y cada repetible en esta versión (o en una más
+//                 nueva: entre migrar y desplegar la base va adelantada, y eso es normal)
+//   desfasado     falta una migración, un repetible nunca se aplicó en esta versión, o una migración aplicada
+//                 cambió en el código
+//   sin_registro  la base todavía no usa la herramienta (no tiene migraciones_aplicadas)
+async function estadoEsquema({ cliente, plan }) {
+  const { rows } = await cliente.query("SELECT to_regclass('public.migraciones_aplicadas') IS NOT NULL AS hay");
+  if (!rows[0].hay) return { estado: 'sin_registro', pendientes: plan.versionadas.length + plan.repetibles.length, alteradas: 0 };
+  const cmp = comparar(plan, await leerRegistro(cliente));
+  const pendientes = cmp.versionadas.filter((v) => v.estado === 'pendiente').length
+    + cmp.repetibles.filter((r) => r.estado === 'pendiente').length;
+  const alteradas = cmp.versionadas.filter((v) => v.estado === 'alterada').length;
+  return { estado: pendientes || alteradas ? 'desfasado' : 'al_dia', pendientes, alteradas };
+}
+
 async function conCandado(cliente, fn) {
   const { rows } = await cliente.query('SELECT pg_try_advisory_lock($1) AS ok', [CANDADO]);
   if (!rows[0].ok) throw new ErrorMigracion('Otra migración está en curso en esta base: espera a que termine y vuelve a intentar. No se tocó nada.');
@@ -452,5 +468,5 @@ if (require.main === module) {
 module.exports = {
   RAIZ_DB, CANDADO, ULTIMA_HEREDADA, ErrorMigracion,
   normalizar, checksum, traeTransaccionPropia, leerPlan, tablasQueCrea, validarUrl, esBaseDePrueba, exigirConfirmacion,
-  comparar, identificar, leerRegistro, estado, aplicar, lineaBase, leerArgumentos,
+  comparar, identificar, leerRegistro, estado, estadoEsquema, aplicar, lineaBase, leerArgumentos,
 };

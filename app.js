@@ -107,6 +107,13 @@ app.get('/salud', async (req, res) => {
   try {
     await db.query('SELECT 1');
     const respuesta = { ok: true, base_de_datos: 'conectada' };
+    // Fase A: si a la base le falta una migración que este código necesita, se dice aquí (y la respuesta es 500).
+    // Con la base al día, la respuesta no cambia.
+    const esquema = await require('./services/esquemaService').estado();
+    if (esquema.estado !== 'al_dia') {
+      respuesta.ok = false;
+      respuesta.esquema = esquema.texto;
+    }
     if (req.query.pdf === '1') {
       try {
         const buffer = await require('./services/pdfService').generar({
