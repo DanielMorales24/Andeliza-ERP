@@ -71,6 +71,15 @@ describe('conexión y confirmación', () => {
     expect(() => M.validarUrl('postgresql://u:p@host:5432/postgres?pgbouncer=true')).toThrow(/modo transacción/);
     expect(() => M.validarUrl('postgresql://u:p@db.x.supabase.co:5432/postgres')).not.toThrow();
   });
+  // Si falla: con la DATABASE_URL de Vercel (pooler en modo transacción) no habría forma de migrar sin copiar
+  // a mano otra cadena con la contraseña.
+  test('--sesion pasa del pooler en modo transacción al modo sesión del mismo host', () => {
+    const s = new URL(M.urlDeSesion('postgresql://u.ref:clave@aws-0-us-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true'));
+    expect([s.hostname, s.port, s.search, s.username, s.password]).toEqual(['aws-0-us-east-1.pooler.supabase.com', '5432', '', 'u.ref', 'clave']);
+    expect(() => M.validarUrl(s.toString())).not.toThrow();
+    expect(M.leerArgumentos(['--sesion', '--aplicar']).sesion).toBe(true);
+  });
+
   // Si falla: un .env confundido migraría una base de producción sin que nadie lo confirmara.
   test('una base que no es de pruebas exige --confirmar con el nombre exacto del negocio', () => {
     expect(() => M.exigirConfirmacion({ base: 'postgres', nombre: 'Las Flores' })).toThrow(/--confirmar "Las Flores"/);

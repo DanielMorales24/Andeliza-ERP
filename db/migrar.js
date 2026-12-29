@@ -39,6 +39,8 @@
 //   npm run migrar -- --linea-base 11 --confirmar "Mi Negocio"
 //        registra 01 a 11 como aplicadas en una base que ya las tenía (instaladas a mano), sin ejecutarlas
 //   Opciones: --url-env NOMBRE  toma la URL de otra variable (por defecto DATABASE_URL)
+//             --sesion          con la URL del pooler en modo transacción de Supabase (puerto 6543, la de
+//                               Vercel), se conecta al MISMO host por el puerto 5432 (modo sesión)
 //             --lock-timeout 3s
 // =====================================================================
 'use strict';
@@ -139,9 +141,19 @@ function validarUrl(url) {
   try { u = new URL(url); } catch (_) { throw new ErrorMigracion('La URL de la base no es válida.'); }
   if (!/^postgres(ql)?:$/.test(u.protocol)) throw new ErrorMigracion('La URL no es de PostgreSQL.');
   if (u.port === '6543' || /pgbouncer=true/i.test(u.search)) {
-    throw new ErrorMigracion('La URL es del pooler en modo transacción (puerto 6543): usa la conexión directa o el pooler en modo sesión (puerto 5432). El candado de la herramienta necesita una sesión propia.');
+    throw new ErrorMigracion('La URL es del pooler en modo transacción (puerto 6543): agrega --sesion para usar el modo sesión del mismo host (puerto 5432), o usa la conexión directa. El candado de la herramienta necesita una sesión propia.');
   }
   return u;
+}
+
+// --sesion: el pooler de Supabase atiende en el mismo host el modo transacción (6543) y el modo sesión (5432).
+// Así se puede usar la misma DATABASE_URL de Vercel sin copiar otra cadena con la contraseña.
+function urlDeSesion(url) {
+  let u;
+  try { u = new URL(url); } catch (_) { throw new ErrorMigracion('La URL de la base no es válida.'); }
+  if (u.port === '6543') u.port = '5432';
+  u.searchParams.delete('pgbouncer');
+  return u.toString();
 }
 
 const esBaseDePrueba = (base) => /_test$/i.test(String(base || ''));
@@ -416,6 +428,7 @@ function leerArgumentos(argv) {
     else if (a === '--confirmar') opciones.confirmar = siguiente();
     else if (a === '--url-env') opciones.urlEnv = siguiente();
     else if (a === '--lock-timeout') opciones.lockTimeout = siguiente();
+    else if (a === '--sesion') opciones.sesion = true;
     else throw new ErrorMigracion(`Opción desconocida: ${a}`);
   }
   return opciones;
@@ -434,7 +447,9 @@ function imprimirEstado(e) {
 async function principal(argv) {
   const opciones = leerArgumentos(argv);
   if (process.env.NODE_ENV !== 'test') require('dotenv').config();
-  const url = process.env[opciones.urlEnv];
+  const original = process.env[opciones.urlEnv];
+  if (!original) throw new ErrorMigracion(`Falta la URL de la base en la variable ${opciones.urlEnv}.`);
+  const url = opciones.sesion ? urlDeSesion(original) : original;
   validarUrl(url);
   const { Client } = require('pg');
   const esLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
@@ -467,6 +482,6 @@ if (require.main === module) {
 
 module.exports = {
   RAIZ_DB, CANDADO, ULTIMA_HEREDADA, ErrorMigracion,
-  normalizar, checksum, traeTransaccionPropia, leerPlan, tablasQueCrea, validarUrl, esBaseDePrueba, exigirConfirmacion,
+  normalizar, checksum, traeTransaccionPropia, leerPlan, tablasQueCrea, validarUrl, urlDeSesion, esBaseDePrueba, exigirConfirmacion,
   comparar, identificar, leerRegistro, estado, estadoEsquema, aplicar, lineaBase, leerArgumentos,
 };
