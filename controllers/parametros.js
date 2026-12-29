@@ -34,6 +34,7 @@ function paraVista(lista) {
       registradoPor: v.registrado_por_nombre || 'Sistema (migración)',
       registradoEn: fechaHora(v.registrado_en),
       vigente: v.vigente === true,
+      programado: v.programado === true,   // registrado para una fecha que todavía no llega
       anulado: v.anulado === true,
       anuladoMotivo: v.anulado_motivo || '',
       anuladoPor: v.anulado_por_nombre || '',

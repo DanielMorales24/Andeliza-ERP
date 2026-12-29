@@ -151,6 +151,15 @@ describe('la pantalla y sus permisos', () => {
     expect(p.vigente.registradoPor).toBe('Contador de Pruebas');
   });
 
+  // Si falla: un valor registrado para el año que viene aparecería como «Histórico» (encontrado en el ensayo
+  // de la Fase A).
+  test('un valor que todavía no rige se muestra como programado', async () => {
+    await registrar(0.15, '2014-01-01');
+    await registrar(0.16, '2999-01-01');
+    const p = (await H.json.get(admin, '/configuracion/parametros/datos')).body.parametros.find((x) => x.clave === CLAVE);
+    expect(p.historial.map((h) => [h.valorTexto, h.vigente, h.programado])).toEqual([['16 %', false, true], ['15 %', true, false]]);
+  });
+
   // Si falla: el vendedor cambiaría una tasa llamando a la ruta sin pasar por la pantalla.
   test('el vendedor no puede registrar ni anular', async () => {
     const r = await H.json.post(vendedor, '/configuracion/parametros', { clave: CLAVE, valor: '15', vigente_desde: '2014-01-01', fuente: 'x' });

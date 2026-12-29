@@ -83,7 +83,7 @@
                         <template x-if="h.anulado"><span>Anulado: <span x-text="h.anuladoMotivo"></span> (<span x-text="h.anuladoPor"></span>, <span x-text="h.anuladoEn"></span>)</span></template>
                         <template x-if="!h.anulado">
                           <div>
-                            <span x-text="h.vigente ? 'Vigente' : 'Histórico'" :class="h.vigente ? 'font-semibold text-green-800' : ''"></span>
+                            <span x-text="h.vigente ? 'Vigente' : (h.programado ? 'Programado' : 'Histórico')" :class="h.vigente ? 'font-semibold text-green-800' : (h.programado ? 'font-semibold text-blue-800' : '')"></span>
                             <button type="button" class="ml-2 text-red-700 underline" x-show="d.puedeEditar && p.editable && anulando !== h.id" @click="anulando = h.id; motivo = ''; errA = ''">Anular</button>
                             <form x-show="anulando === h.id" x-cloak @submit.prevent="anular(h.id)" class="mt-2 flex flex-wrap items-center gap-2">
                               <label :for="'m-' + h.id" class="sr-only">Motivo de la anulación</label>

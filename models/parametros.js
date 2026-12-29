@@ -14,7 +14,8 @@ async function listar() {
     db.query(
       `SELECT p.id, p.clave, p.anio, p.valor, p.fuente, p.vigente_desde, p.vigente_hasta, p.notas, p.registrado_en,
               u.nombre AS registrado_por_nombre, p.anulado, p.anulado_motivo, p.anulado_en, ua.nombre AS anulado_por_nombre,
-              (NOT p.anulado AND p.vigente_desde <= hoy_negocio() AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= hoy_negocio())) AS vigente
+              (NOT p.anulado AND p.vigente_desde <= hoy_negocio() AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= hoy_negocio())) AS vigente,
+              (NOT p.anulado AND p.vigente_desde > hoy_negocio()) AS programado
          FROM parametros p
          LEFT JOIN usuarios u ON u.id = p.registrado_por
          LEFT JOIN usuarios ua ON ua.id = p.anulado_por
