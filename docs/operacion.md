@@ -449,7 +449,4 @@ El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la direcci
 
 ## 13. Archivos locales que no van al repositorio
 
-**Los archivos de investigación (`reports/` y `research_notes/`) son locales y no van al repositorio.**
-- Se generaron en la fase A del análisis ERP: el informe consolidado con 377 URL y las notas por fabricante.
-- Están en `.gitignore`.
-- El resumen que sí se versiona está en [`docs/evidencias/erp-analisis/resumen-investigacion.md`](evidencias/erp-analisis/resumen-investigacion.md).
+**La investigación de mercado, el análisis de brechas y los planes de trabajo son locales y no van al repositorio.** Las carpetas `reports/` y `research_notes/` están en `.gitignore`. El repositorio guarda el código, las decisiones tomadas (ADR), la documentación del sistema, las bitácoras y la evidencia de lo hecho.

@@ -2,7 +2,7 @@
 
 - **Estado:** aceptada (rige desde la Fase A para todas las fases del plan post-1.0)
 - **Fecha de la decisión:** 29 de diciembre de 2026
-- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [ADR 007](007-parametros-con-historial.md), [`docs/erp-analisis.md`](../erp-analisis.md)
+- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [ADR 007](007-parametros-con-historial.md)
 
 ## Contexto
 

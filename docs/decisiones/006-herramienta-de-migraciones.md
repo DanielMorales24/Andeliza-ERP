@@ -2,7 +2,7 @@
 
 - **Estado:** aceptada e implementada en la Fase A (29 de diciembre de 2026)
 - **Fecha de la decisión:** 29 de diciembre de 2026
-- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [`db/README.md`](../../db/README.md), [`docs/operacion.md`](../operacion.md#3-publicar-una-versión), [`docs/erp-analisis.md`](../erp-analisis.md) (fase A del roadmap)
+- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [`db/README.md`](../../db/README.md), [`docs/operacion.md`](../operacion.md#3-publicar-una-versión)
 
 ## Contexto
 
@@ -14,7 +14,7 @@ Con una instancia por cliente ([ADR 002](002-una-instancia-por-cliente.md)), cad
 
 Nada registraba qué tenía aplicado cada base. Además, `db/functions.sql` reunía las 41 funciones en un solo archivo de 1 639 líneas. Al final traía un bloque que iniciaba la contabilidad si la base tenía datos, así que volver a correrlo en una base en uso no era seguro.
 
-El plan post-1.0 ([erp-analisis.md](../erp-analisis.md)) agrega varias migraciones por fase. Aplicarlas a mano en 3 bases hoy, y en 100 mañana, era el riesgo principal.
+El trabajo posterior a la versión 1.0 agrega varias migraciones por fase. Aplicarlas a mano en 3 bases hoy, y en 100 mañana, era el riesgo principal.
 
 ## Decisión del autor
 

@@ -2,11 +2,11 @@
 
 - **Estado:** aceptada
 - **Fecha de la decisión:** 29 de diciembre de 2026
-- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [ADR 008](008-diseno-para-escalar.md), [`docs/vision.md`](../vision.md), [`docs/erp-analisis.md`](../erp-analisis.md) (secciones 3.4 y 7.3)
+- **Relacionada con:** [ADR 002](002-una-instancia-por-cliente.md), [ADR 008](008-diseno-para-escalar.md), [`docs/vision.md`](../vision.md)
 
 ## Contexto
 
-La versión de la semana 10 (etiqueta `semana-10`) cerró el alcance del proyecto de graduación. El plan post-1.0 del [análisis](../erp-analisis.md) lleva a Andeliza hacia un ERP completo, y no todo lo que traen los ERP de referencia conviene construirlo. La [visión](../vision.md) tenía una lista «fuera del alcance definitivo» que el análisis contradice en parte: la conciliación bancaria y las bodegas entran al plan, y la facturación electrónica ya es ley.
+La versión de la semana 10 (etiqueta `semana-10`) cerró el alcance del proyecto de graduación. El trabajo posterior a la versión 1.0 lleva a Andeliza hacia un ERP completo, y no todo lo que traen los ERP de referencia conviene construirlo. La [visión](../vision.md) tenía una lista «fuera del alcance definitivo» que ese trabajo contradice en parte: la conciliación bancaria y las bodegas entran al plan, y la facturación electrónica ya es ley.
 
 ## Decisión del autor
 

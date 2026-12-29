@@ -98,7 +98,7 @@ Son las suposiciones que, si resultan falsas, harían inviable el proyecto. Cada
 
 ### Fuera del alcance (por ahora)
 
-*Actualizado el 29 de diciembre de 2026, al empezar el plan posterior a la versión 1.0 ([`erp-analisis.md`](erp-analisis.md), [ADR 009](decisiones/009-alcance-despues-de-la-1-0.md)).*
+*Actualizado el 29 de diciembre de 2026, al empezar el trabajo posterior a la versión 1.0 ([ADR 009](decisiones/009-alcance-despues-de-la-1-0.md)).*
 
 | Qué | Estado |
 |---|---|

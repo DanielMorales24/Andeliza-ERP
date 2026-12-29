@@ -248,8 +248,8 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Esquema de la base en JSON](docs/db-export.json) y [orden de instalación de la base](db/README.md)
 - [Evidencias](docs/evidencias/): capturas, resultados de pruebas y respaldos de cada semana
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
-- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 10](docs/bitacora/semana-10.md); después de la versión 1.0, una por sesión de trabajo, empezando por la [Fase A (cimientos)](docs/bitacora/2026-12-29-fase-a-cimientos.md)
-- [Análisis de brechas y plan hacia un ERP profesional](docs/erp-analisis.md) (post-1.0) y las [decisiones de arquitectura](docs/decisiones/README.md), del ADR 001 al 009
+- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 11](docs/bitacora/semana-11.md)
+- [Decisiones de arquitectura](docs/decisiones/README.md), del ADR 001 al 009
 
 ## Seguridad y límites conocidos
 

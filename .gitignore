@@ -7,6 +7,6 @@ test-results/
 playwright-report/
 .vscode/
 
-# Investigación local de la fase A del análisis ERP (no va al repositorio; el resumen está en docs/evidencias/erp-analisis/)
+# Investigación de mercado y notas de trabajo: locales, no van al repositorio
 reports/
 research_notes/

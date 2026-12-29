@@ -2,7 +2,7 @@
 
 - **Estado:** aceptada e implementada en la Fase A (migración 12)
 - **Fecha de la decisión:** 29 de diciembre de 2026
-- **Relacionada con:** [ADR 003](003-anulacion-por-contrapartida.md), [ADR 008](008-diseno-para-escalar.md), [`docs/erp-analisis.md`](../erp-analisis.md) (secciones 4.1 y 4.8)
+- **Relacionada con:** [ADR 003](003-anulacion-por-contrapartida.md), [ADR 008](008-diseno-para-escalar.md)
 
 ## Contexto
 
