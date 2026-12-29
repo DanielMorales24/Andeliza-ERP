@@ -109,3 +109,49 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Fase A: ¿el código publicado (la última etiqueta, hoy semana-10) funciona contra la base que deja este
+  # código? Es el momento entre migrar producción y publicar (docs/operacion.md, «Orden de un despliegue»).
+  # Corre las pruebas de Jest del código publicado, sin tocarlas, contra la base armada por la herramienta.
+  compatibilidad:
+    name: Compatibilidad con el código publicado
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: andeliza
+          POSTGRES_PASSWORD: andeliza_ci
+          POSTGRES_DB: andeliza_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U andeliza -d andeliza_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      TZ: America/Tegucigalpa
+      DATABASE_URL: postgresql://andeliza:andeliza_ci@localhost:5432/andeliza_test
+      SESSION_SECRET: solo-para-ci
+      SUPABASE_URL: ''
+      SUPABASE_KEY: ''
+    steps:
+      - name: Descargar el código con sus etiquetas
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas del código publicado contra la base nueva
+        run: npm run test:compat

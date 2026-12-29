@@ -1,0 +1,90 @@
+// npm run test:compat — compatibilidad hacia atrás (Fase A, docs/operacion.md «Orden de un despliegue»).
+//
+// La pregunta: si migramos la base de producción ANTES de publicar el código nuevo (el orden correcto), ¿el
+// código que sigue publicado funciona contra la base nueva? Para responderla:
+//   1. Se saca el código publicado (por defecto, la última etiqueta alcanzable, hoy semana-10; o REF_COMPAT)
+//      a una carpeta aparte con git worktree.
+//   2. Se le cambia una sola cosa: su prepararBase() arma la base con la herramienta y las migraciones de
+//      ESTE código (incluidas las nuevas y las funciones nuevas) y después carga SUS datos de prueba.
+//   3. Se corren SUS pruebas de Jest (unitarias y de integración), sin tocar ninguna.
+// Si pasan, el código viejo funciona contra la base nueva. La carpeta se borra al terminar.
+//
+// Necesita la misma base local de pruebas que npm test (DATABASE_URL de .env.test, nombre terminado en _test).
+require('../soporte/entorno');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+
+const RAIZ = path.join(__dirname, '..', '..');
+const git = (...args) => execFileSync('git', args, { cwd: RAIZ, encoding: 'utf8' }).trim();
+
+function referencia() {
+  if (process.env.REF_COMPAT) return process.env.REF_COMPAT;
+  return git('describe', '--tags', '--abbrev=0', 'HEAD');
+}
+
+// El prepararBase() que se le pone al código viejo: el esquema de ESTE código, los datos de prueba del viejo
+function baseAdaptada(raizNueva) {
+  return `// Generado por tests/compatibilidad/correr.js: el código publicado contra la base que arma la herramienta nueva.
+const fs = require('fs');
+const path = require('path');
+const { Client } = require('pg');
+const original = require('./base-original');
+const Migrar = require(${JSON.stringify(path.join(raizNueva, 'db', 'migrar.js'))});
+
+async function prepararBase() {
+  const c = new Client({ connectionString: process.env.DATABASE_URL });
+  await c.connect();
+  try {
+    const { rows } = await c.query('SELECT current_database() AS base');
+    if (!/_test$/.test(rows[0].base)) throw new Error('La base "' + rows[0].base + '" no es de pruebas: no se borra nada.');
+    await c.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+    await Migrar.aplicar({ cliente: c, raiz: ${JSON.stringify(path.join(raizNueva, 'db'))}, autor: 'compatibilidad' });
+    // Que no pase en vacío: la base tiene que tener la última migración del código NUEVO
+    const ultima = Migrar.leerPlan(${JSON.stringify(path.join(raizNueva, 'db'))}).versionadas.slice(-1)[0].archivo;
+    const hay = await c.query("SELECT 1 FROM migraciones_aplicadas WHERE archivo = $1", [ultima]);
+    if (!hay.rows.length) throw new Error('La base de compatibilidad no tiene ' + ultima + ': la prueba no probaría nada.');
+    await c.query(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'datos-prueba.sql'), 'utf8'));
+  } finally {
+    await c.end();
+  }
+}
+
+module.exports = { ...original, prepararBase };
+`;
+}
+
+function principal() {
+  const ref = referencia();
+  const commit = git('rev-parse', '--short', `${ref}^{commit}`);
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'andeliza-compat-'));
+  const arbol = path.join(carpeta, 'codigo');
+  console.log(`Código publicado: ${ref} (${commit}). Base: la de este código (${git('rev-parse', '--short', 'HEAD')}).`);
+  git('worktree', 'add', '--detach', arbol, ref);
+  try {
+    fs.symlinkSync(path.join(RAIZ, 'node_modules'), path.join(arbol, 'node_modules'), 'junction');
+    const soporte = path.join(arbol, 'tests', 'soporte');
+    fs.renameSync(path.join(soporte, 'base.js'), path.join(soporte, 'base-original.js'));
+    fs.writeFileSync(path.join(soporte, 'base.js'), baseAdaptada(RAIZ));
+
+    // --forceExit: si el código publicado falla al preparar su base, sus conexiones quedan abiertas y Jest
+    // no terminaría nunca (pasó con la mutación M15 de la Fase A)
+    const env = { ...process.env };
+    delete env.AI_AGENT;
+    delete env.CLAUDECODE;
+    const r = spawnSync(process.execPath, [path.join(RAIZ, 'node_modules', 'jest', 'bin', 'jest.js'), '--ci', '--forceExit'], { cwd: arbol, env, stdio: 'inherit' });
+    if (r.status !== 0) {
+      console.error(`\nEl código publicado (${ref}) NO pasa sus pruebas contra la base nueva: no publiques la migración antes que el código sin revisar esto.`);
+      process.exitCode = 1;
+    } else {
+      console.log(`\nCompatible: el código publicado (${ref}) pasa todas sus pruebas contra la base migrada por este código.`);
+    }
+  } finally {
+    try { fs.unlinkSync(path.join(arbol, 'node_modules')); } catch (_) { /* ya no estaba */ }
+    git('worktree', 'remove', '--force', arbol);
+    fs.rmSync(carpeta, { recursive: true, force: true });
+  }
+}
+
+principal();
