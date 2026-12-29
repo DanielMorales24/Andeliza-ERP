@@ -81,6 +81,22 @@ describe('aplicar', () => {
     expect(r.versionadas).toEqual(['migrations/02_b.sql', 'migrations/03_c.sql']);
   });
 
+  // Si falla: un archivo podría quedar aplicado sin su fila en el registro (por ejemplo, si el proceso se corta
+  // entre los dos), y la próxima corrida lo volvería a aplicar encima. Reforzada en la Fase A después de que la
+  // mutación M3 (quitar el BEGIN) no se detectara: la prueba anterior solo cubría un fallo DENTRO del archivo.
+  test('el archivo y su registro van juntos: si el registro falla, el archivo tampoco queda', async () => {
+    const raiz = carpeta({
+      'migrations/01_a.sql': [
+        'CREATE TABLE x (id INT);',
+        "CREATE FUNCTION rechazar_registro() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'registro rechazado'; END $$;",
+        'CREATE TRIGGER t_rechazar BEFORE INSERT ON migraciones_aplicadas FOR EACH ROW EXECUTE FUNCTION rechazar_registro();',
+      ].join('\n'),
+    });
+    await expect(aplicar(raiz)).rejects.toThrow(/registro rechazado/);
+    expect(await existe('x')).toBe(false);
+    expect((await q("SELECT COUNT(*)::int AS n FROM pg_trigger WHERE tgname = 't_rechazar'"))[0].n).toBe(0);
+  });
+
   // Si falla: las migraciones 01 a 11, que traen su BEGIN/COMMIT, no se podrían aplicar en una base nueva.
   test('aplica una migración heredada con BEGIN y COMMIT propios y la registra', async () => {
     const raiz = carpeta({ 'migrations/05_vieja.sql': 'BEGIN;\nCREATE TABLE v (id INT);\nCOMMIT;\n' });
