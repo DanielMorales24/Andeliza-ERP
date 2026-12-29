@@ -5,8 +5,13 @@ const os = require('os');
 const path = require('path');
 const M = require('../../db/migrar');
 
+// Las carpetas temporales de cada prueba se borran al terminar el archivo
+const creadas = [];
+afterAll(() => creadas.forEach((c) => fs.rmSync(c, { recursive: true, force: true })));
+
 function carpeta(archivos) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'andeliza-migrar-'));
+  creadas.push(raiz);
   fs.mkdirSync(path.join(raiz, 'migrations'));
   for (const [nombre, sql] of Object.entries(archivos)) {
     fs.mkdirSync(path.dirname(path.join(raiz, nombre)), { recursive: true });

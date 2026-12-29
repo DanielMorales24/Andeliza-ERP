@@ -13,8 +13,13 @@ const q = async (sql, params) => (await cliente.query(sql, params)).rows;
 const existe = async (tabla) => (await q('SELECT to_regclass($1) IS NOT NULL AS hay', [`public.${tabla}`]))[0].hay;
 const registro = () => q('SELECT archivo, tipo, modo FROM migraciones_aplicadas ORDER BY id');
 
+// Las carpetas temporales de cada prueba se borran al terminar el archivo
+const creadas = [];
+afterAll(() => creadas.forEach((c) => fs.rmSync(c, { recursive: true, force: true })));
+
 function carpeta(archivos) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'andeliza-migrar-'));
+  creadas.push(raiz);
   fs.mkdirSync(path.join(raiz, 'migrations'));
   escribir(raiz, archivos);
   return raiz;
