@@ -28,7 +28,7 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 
 | Variable | ¿Obligatoria? | Qué es |
 |---|---|---|
-| `DATABASE_URL` | Sí | Cadena del *Transaction pooler* de Supabase (puerto 6543) de **esta** instancia |
+| `DATABASE_URL` | Sí | Cadena del *Transaction pooler* de Supabase (puerto 6543) de **esta** instancia. La herramienta de migraciones no la usa tal cual: con `--sesion` se conecta al mismo host por el puerto 5432 (sección 3) |
 | `SESSION_SECRET` | Sí | Texto largo y aleatorio, distinto en cada instancia. Firma la cookie de sesión. Sin él, la aplicación no arranca en producción |
 | `SUPABASE_URL` | Sí | URL del proyecto de Supabase, para las imágenes |
 | `SUPABASE_KEY` | Sí | Llave secreta (`service_role`). Solo en el servidor |
@@ -47,14 +47,58 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 
 ## 3. Publicar una versión
 
-1. **Pull Request hacia `main`.** El pipeline ([`ci.yml`](../.github/workflows/ci.yml)) corre las pruebas con Node 20 y 24 sobre un PostgreSQL 15 desechable. Un PR en rojo no se fusiona.
-2. **Si la versión trae una migración**, se ejecuta en cada base **antes** del `git push`: primero desarrollo y después cada cliente, con una copia de seguridad previa (sección 8). Las migraciones son aditivas: el código anterior sigue funcionando con ellas. El paso a paso de cada una está en [`db/README.md`](../db/README.md). Si se volvió a correr `functions.sql`, después va `db/seguridad.sql`.
-3. **Fusionar.** Vercel despliega solo cada proyecto que sigue la rama.
-4. **Verificar** cada instancia con la sección 4.
+### Orden de un despliegue
 
-**Volver atrás.** En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las migraciones son aditivas, el código anterior funciona con la base ya migrada. Lo que no se deshace así son los datos: una venta o un asiento se corrigen con su anulación, nunca borrándolos.
+**Regla: primero la base, después el código.** Los tres proyectos de Vercel siguen `main`: cuando se fusiona, cada uno publica el código nuevo. Si la base todavía no tiene la migración que ese código necesita, algo falla. Por eso:
 
-**La semana 9 no trae migración.** La exportación CSV usa `estadisticas_lineas`, que ya existe, y el tipo de cambio vive en la memoria del servidor.
+1. **Pull Request hacia `main`.** El pipeline ([`ci.yml`](../.github/workflows/ci.yml)) corre dos trabajos:
+   - **las pruebas,** con Node 20 y 24 sobre un PostgreSQL 15 desechable;
+   - **la compatibilidad con el código publicado,** que corre las pruebas de la última etiqueta contra la base que deja la rama.
+
+   Un PR en rojo no se fusiona.
+2. **Si la versión trae migraciones**, se aplican con la herramienta en cada base **antes** de fusionar: primero desarrollo y después cada cliente.
+   - Antes, una copia de seguridad (sección 8).
+   - Después, `npm run migrar -- --aplicar --sesion --url-env <variable de esa base> --confirmar "<nombre del negocio>"`. La URL va en una variable de la terminal, nunca en el repositorio.
+   - Entre este paso y el siguiente la base va **adelantada**: es normal, y el código publicado sigue funcionando porque las migraciones son aditivas (`npm run test:compat` lo comprobó en el PR).
+3. **Fusionar.** Vercel publica cada proyecto que sigue la rama.
+4. **Verificar** cada instancia con la sección 4. `/salud` responde 500 con el campo `esquema` si a la base le falta una migración que el código necesita, y el monitoreo (sección 12) lo marca en rojo.
+
+**Deuda anotada: el despliegue de migraciones es manual.**
+- **Cómo se salda:** un flujo de GitHub Actions lanzado a mano, con aprobación por instancia. Para eso, las cadenas de conexión de producción tendrían que estar como secretos de GitHub, y esa decisión es del autor ([ADR 006](decisiones/006-herramienta-de-migraciones.md)).
+- **Mientras tanto:** este orden, y el monitoreo, que avisa si se olvida.
+
+**La herramienta no se corre al arrancar la aplicación.** En Vercel cada arranque en frío es un «inicio» y pueden arrancar varios a la vez; además, `DATABASE_URL` es el pooler en modo transacción, donde el candado no funciona.
+
+**Caída planificada: ninguna.**
+- Las migraciones son aditivas. Las funciones se reemplazan sin bloquear tablas: las llamadas en curso terminan con la versión anterior.
+- `seguridad.sql` solo toca lo que falta (tablas sin RLS, vistas sin `security_invoker`), así que repetirlo no toma bloqueos exclusivos.
+- La herramienta fija un `lock_timeout` de 3 s: si una tabla está ocupada, aborta ese archivo limpio en vez de dejar a la aplicación en cola. Se vuelve a correr cuando la tabla se libere.
+- Aun así, conviene migrar fuera del horario de atención: son unos segundos por base.
+
+### Si una migración falla
+
+**Cada archivo es una transacción, junto con su registro.** Si una migración falla a la mitad:
+
+- **De ese archivo no queda nada:** ni sus tablas, ni sus datos, ni su fila en `migraciones_aplicadas`. Lo comprueba `tests/integration/migraciones.test.js`.
+- **Los archivos anteriores de la misma corrida sí quedan aplicados,** porque cada uno hizo su `COMMIT`, y la corrida se detiene. La base queda en un estado válido: el de la última migración que terminó. Como son aditivas, el código publicado sigue funcionando.
+- **El mensaje dice qué archivo falló y por qué.** `npm run migrar` muestra qué quedó aplicado y qué sigue pendiente.
+
+**Qué hacer:**
+
+1. **No fusiones el código.** Sin la migración, el código nuevo fallaría.
+2. **Corrige hacia adelante:**
+   - Si el archivo que falló **nunca se aplicó** en ninguna base, se puede corregir ese mismo archivo.
+   - Si ya se aplicó en otra base (por ejemplo, en desarrollo sí y en un cliente no), no se edita: la herramienta lo rechazaría por checksum. Se escribe una migración nueva que haga lo que falta.
+3. **Vuelve a correr `--aplicar`.** Retoma desde la que falló.
+4. **Si falló por `lock_timeout`** (una tabla ocupada), no hay nada que corregir: se vuelve a correr en un momento más tranquilo.
+
+**No hay migraciones «hacia atrás».** En una base con ventas y partidas, deshacer una migración puede perder datos. Si una migración aplicada resultó equivocada, se corrige con otra. Si el daño es de datos, se restaura la copia de seguridad del paso 2 (sección 8), sabiendo que se pierde lo registrado después.
+
+**Una migración heredada (01 a 11) que falla en una base nueva** se comporta igual: trae su propio `BEGIN`/`COMMIT`, así que su `ROLLBACK` la deja sin nada, y la herramienta registra el archivo solo si terminó bien.
+
+### Volver atrás el código
+
+En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las migraciones son aditivas, el código anterior funciona con la base ya migrada; lo comprueba `npm run test:compat`. Lo que no se deshace así son los datos: una venta o un asiento se corrigen con su anulación, nunca borrándolos.
 
 ## 4. Verificar una instancia
 
@@ -66,6 +110,11 @@ I=https://<instancia>.vercel.app
 # La base responde y el PDF se genera
 curl -s $I/salud                 # {"ok":true,"base_de_datos":"conectada"}
 curl -s "$I/salud?pdf=1"         # además "pdf":"ok (… bytes)"
+# Fase A: si a la base le falta una migración que el código necesita, 500 con
+# {"ok":false,"base_de_datos":"conectada","esquema":"desfasado: faltan migraciones"}
+
+# Desde la terminal, solo lectura (sección 3): qué tiene aplicado esa base
+npm run migrar -- --sesion --url-env <variable de esa base>
 
 # Cabeceras de seguridad (semana 8)
 curl -sI $I/login | grep -iE "x-content-type|x-frame|content-security|referrer|permissions|strict-transport"

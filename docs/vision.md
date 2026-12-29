@@ -98,20 +98,29 @@ Son las suposiciones que, si resultan falsas, harían inviable el proyecto. Cada
 
 ### Fuera del alcance (por ahora)
 
-- Métodos de pago diferenciados (efectivo, tarjeta, transferencia). Hoy el cobro entra a Caja.
-- Devoluciones, ventas anuladas y notas de crédito.
-- Crédito fiscal sobre las compras.
-- Cierre de períodos contables.
-- Modo sin conexión.
+*Actualizado el 29 de diciembre de 2026, al empezar el plan posterior a la versión 1.0 ([`erp-analisis.md`](erp-analisis.md), [ADR 009](decisiones/009-alcance-despues-de-la-1-0.md)).*
+
+| Qué | Estado |
+|---|---|
+| Métodos de pago diferenciados (efectivo, tarjeta, transferencia) | **Existe desde la semana 6.** En la fase C pasan a ser un catálogo con su cuenta contable |
+| Ventas anuladas | **Existe desde la semana 6** ([ADR 003](decisiones/003-anulacion-por-contrapartida.md)) |
+| Devoluciones y notas de crédito | Plan post-1.0, fase E |
+| Crédito fiscal sobre las compras | Plan post-1.0, fase B2 |
+| Cierre de períodos contables | Plan post-1.0, fase C |
+| Modo sin conexión | Sigue fuera. La aplicación instalable de la semana 9 muestra una página sin conexión, pero no registra ventas sin internet |
 
 ### Fuera del alcance (definitivo en este proyecto)
 
-- Multi-tenant: cada negocio tiene su propia instancia (Vercel + Supabase), no hay tenencia compartida en una sola base. Esto es *single-tenant* por instancia: el mismo código se despliega una vez por cliente y cada despliegue tiene su base propia (decisión D-07 en `plan.md`). Lo que cambia de un negocio a otro (sus datos, su paleta, sus unidades y su formato regional) se guarda en su base y se configura desde la aplicación.
-- Envío o certificación electrónica de facturas ante el SAR.
-- Aplicación móvil nativa.
-- Varias sucursales o bodegas y varias monedas a la vez (cada negocio elige una sola moneda para mostrar sus montos).
-- Planillas y nómina.
-- Conciliación bancaria y pasarelas de pago.
+| Qué | Estado desde el 29-dic-2026 |
+|---|---|
+| Multi-tenant (varias empresas en una sola base) | **Sigue fuera.** Cada negocio tiene su propia instancia (Vercel + Supabase), con el mismo código ([ADR 002](decisiones/002-una-instancia-por-cliente.md), decisión D-07 en `plan.md`). Se revisa cerca de las 10 instancias ([ADR 009](decisiones/009-alcance-despues-de-la-1-0.md)) |
+| Envío o certificación electrónica de facturas ante el SAR | **Cambia: se prepara, pero no se construye todavía.** El Acuerdo 739-2026 rige desde el 6-ene-2027, con un calendario gradual que el SAR no ha publicado para las facturas. El documento fiscal de la fase B1 nace con campos para la autorización, la firma, el XML y el estado de transmisión; el envío se construye cuando exista la especificación técnica |
+| Aplicación móvil nativa | **Sigue fuera.** La aplicación instalable cubre el uso en el celular |
+| Varias sucursales o bodegas | **Cambia: se diseña desde el núcleo y se activa cuando un cliente lo pida.** El kardex de la fase D nace con almacén, y la facturación de la fase B1 con establecimiento y punto de emisión ([ADR 008](decisiones/008-diseno-para-escalar.md)) |
+| Varias monedas contables a la vez | **Sigue fuera.** Cada negocio elige una sola moneda para mostrar sus montos |
+| Planillas y nómina | **Cambia en parte:** solo una *planilla contable*, que registra y contabiliza montos calculados fuera, en la fase F y a pedido. El cálculo legal (IHSS, RAP, INFOP, ISR) sigue fuera |
+| Conciliación bancaria | **Cambia: entra al plan** (fase E), simple |
+| Pasarelas de pago | **Sigue fuera** |
 
 ## 7. Criterios de éxito del proyecto
 

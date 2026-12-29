@@ -1,0 +1,157 @@
+# Fase A, fase 2 (base): ensayo de la migración sobre una copia armada como desarrollo y producción (29-dic-2026)
+#
+# Por qué un ensayo: la base de desarrollo (ANDELIZA DEMO) no respondió. andeliza-erp.vercel.app/salud devolvió
+# {"ok":false,"base_de_datos":"sin conexión"} y el pooler de Supabase contestó «tenant/user ... not found» en los
+# puertos 6543 y 5432. Queda pendiente aplicar en desarrollo cuando se reactive (los comandos están al final).
+#
+# La copia: PostgreSQL 15.20 local, base andeliza_ensayo, armada A MANO como se instalaron las bases reales hasta la
+# semana 10: migraciones 01-11, db/functions.sql y db/seguridad.sql de la etiqueta semana-10, y db/seed.sql del
+# repositorio (negocio «SportCenter Demo»). Nombre sin _test: la herramienta exige --confirmar, como en una base real.
+
+## 0. La copia antes de migrar
+  ✓ db/migrations/01_schema_inicial.sql (de semana-10, a mano)
+  ✓ db/migrations/02_migracion_fase2.sql (de semana-10, a mano)
+  ✓ db/migrations/03_migracion_fase3.sql (de semana-10, a mano)
+  ✓ db/migrations/04_migracion_fase4.sql (de semana-10, a mano)
+  ✓ db/migrations/05_migracion_fase7.sql (de semana-10, a mano)
+  ✓ db/migrations/06_migracion_fase6.sql (de semana-10, a mano)
+  ✓ db/migrations/07_migracion_fase6.5.sql (de semana-10, a mano)
+  ✓ db/migrations/08_migracion_fase6.5_categorias.sql (de semana-10, a mano)
+  ✓ db/migrations/09_migracion_semana6.sql (de semana-10, a mano)
+  ✓ db/migrations/10_migracion_semana9_telegram.sql (de semana-10, a mano)
+  ✓ db/migrations/11_migracion_semana9_duenos.sql (de semana-10, a mano)
+  ✓ db/functions.sql (de semana-10, a mano)
+  ✓ db/seguridad.sql (de semana-10, a mano)
+  ✓ db/seed.sql (de semana-10, a mano)
+Base de ensayo lista: {"negocio":"SportCenter Demo","tablas":27,"ventas":4,"partidas":29,"inicio":"2026-08-31"}
+
+## 1. Primer ensayo: estado, protecciones de --confirmar y --aplicar sin línea base (antes del fix cabe4bb)
+$ npm run migrar -- --url-env ENSAYO_URL                      # 1. estado, solo lectura
+Base: «SportCenter Demo» (andeliza_ensayo) — todavía sin registro de migraciones
+Migraciones versionadas:
+  · migrations/01_schema_inicial.sql: pendiente
+  · migrations/02_migracion_fase2.sql: pendiente
+  · migrations/03_migracion_fase3.sql: pendiente
+  · migrations/04_migracion_fase4.sql: pendiente
+  · migrations/05_migracion_fase7.sql: pendiente
+  · migrations/06_migracion_fase6.sql: pendiente
+  · migrations/07_migracion_fase6.5.sql: pendiente
+  · migrations/08_migracion_fase6.5_categorias.sql: pendiente
+  · migrations/09_migracion_semana6.sql: pendiente
+  · migrations/10_migracion_semana9_telegram.sql: pendiente
+  · migrations/11_migracion_semana9_duenos.sql: pendiente
+  · migrations/12_fase_a_parametros.sql: pendiente
+Repetibles:
+  · funciones/05_parametros.sql: pendiente
+  · funciones/10_facturacion.sql: pendiente
+  · funciones/20_ventas.sql: pendiente
+  · funciones/30_contabilidad.sql: pendiente
+  · funciones/40_ingresos_gastos.sql: pendiente
+  · funciones/50_compras.sql: pendiente
+  · funciones/60_cxc_cxp.sql: pendiente
+  · funciones/70_seguridad_usuarios.sql: pendiente
+  · seguridad.sql: pendiente
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar            # 2. sin --confirmar
+Base: «SportCenter Demo» (andeliza_ensayo)
+La base es «SportCenter Demo» y no es de pruebas: para escribir en ella agrega --confirmar "SportCenter Demo".
+(salida 1)
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "JCL Sport"   # 3. nombre equivocado
+Base: «SportCenter Demo» (andeliza_ensayo)
+--confirmar dice «JCL Sport», pero la base es «SportCenter Demo». No se tocó nada.
+(salida 1)
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"   # 4. sin línea base: la 01 chocaría
+Base: «SportCenter Demo» (andeliza_ensayo)
+migrations/01_schema_inicial.sql: relation "usuarios" already exists
+  No quedó nada de este archivo (ni su registro). Los archivos anteriores de esta corrida sí quedaron aplicados.
+(salida 1)
+   → La 01 falló en su primer CREATE TABLE y su transacción no dejó nada (conteos de las 27 tablas iguales).
+     El mensaje no decía qué hacer: se agregó la protección del commit cabe4bb.
+
+## 2. Ensayo completo con el código final, sobre una copia nueva
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"      # sin línea base
+Base: «SportCenter Demo» (andeliza_ensayo)
+La base «SportCenter Demo» ya tiene 27 tablas y no tiene registro de migraciones: si se instaló a mano, marca primero la línea base (--linea-base 11). No se tocó nada.
+(salida 1)
+
+$ npm run migrar -- --url-env ENSAYO_URL --linea-base 11 --confirmar "SportCenter Demo"
+Base: «SportCenter Demo» (andeliza_ensayo)
+Línea base registrada: 11 migraciones (migrations/01_schema_inicial.sql a migrations/11_migracion_semana9_duenos.sql). No se ejecutó ninguna.
+(salida 0)
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"
+Base: «SportCenter Demo» (andeliza_ensayo)
+  ✓ migrations/12_fase_a_parametros.sql (210 ms)
+  ✓ funciones/05_parametros.sql (5 ms)
+  ✓ funciones/10_facturacion.sql (2 ms)
+  ✓ funciones/20_ventas.sql (4 ms)
+  ✓ funciones/30_contabilidad.sql (7 ms)
+  ✓ funciones/40_ingresos_gastos.sql (2 ms)
+  ✓ funciones/50_compras.sql (1 ms)
+  ✓ funciones/60_cxc_cxp.sql (3 ms)
+  ✓ funciones/70_seguridad_usuarios.sql (6 ms)
+  ✓ seguridad.sql (19 ms)
+Listo: 1 migraciones y 9 repetibles aplicados.
+(salida 0)
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"      # otra vez
+Base: «SportCenter Demo» (andeliza_ensayo)
+La base ya estaba al día: no se aplicó nada.
+(salida 0)
+
+$ npm run migrar -- --url-env ENSAYO_URL                                               # estado final
+Base: «SportCenter Demo» (andeliza_ensayo)
+Migraciones versionadas:
+  ✓ migrations/01_schema_inicial.sql: aplicada (línea base)
+  ✓ migrations/02_migracion_fase2.sql: aplicada (línea base)
+  ✓ migrations/03_migracion_fase3.sql: aplicada (línea base)
+  ✓ migrations/04_migracion_fase4.sql: aplicada (línea base)
+  ✓ migrations/05_migracion_fase7.sql: aplicada (línea base)
+  ✓ migrations/06_migracion_fase6.sql: aplicada (línea base)
+  ✓ migrations/07_migracion_fase6.5.sql: aplicada (línea base)
+  ✓ migrations/08_migracion_fase6.5_categorias.sql: aplicada (línea base)
+  ✓ migrations/09_migracion_semana6.sql: aplicada (línea base)
+  ✓ migrations/10_migracion_semana9_telegram.sql: aplicada (línea base)
+  ✓ migrations/11_migracion_semana9_duenos.sql: aplicada (línea base)
+  ✓ migrations/12_fase_a_parametros.sql: aplicada
+Repetibles:
+  ✓ funciones/05_parametros.sql: al día
+  ✓ funciones/10_facturacion.sql: al día
+  ✓ funciones/20_ventas.sql: al día
+  ✓ funciones/30_contabilidad.sql: al día
+  ✓ funciones/40_ingresos_gastos.sql: al día
+  ✓ funciones/50_compras.sql: al día
+  ✓ funciones/60_cxc_cxp.sql: al día
+  ✓ funciones/70_seguridad_usuarios.sql: al día
+  ✓ seguridad.sql: al día
+
+## 3. Los datos antes y después
+Tablas: 27 antes, 30 después. Nuevas: migraciones_aplicadas (21 filas), parametros (2 filas), parametros_definicion (2 filas)
+Filas que cambiaron en las 27 tablas de antes: permisos 28 -> 30, roles_permisos 62 -> 66
+  (permisos +2: parametros.ver y parametros.editar; roles_permisos +4: admin y contador, dos cada uno)
+Inicio de la contabilidad: 2026-08-31 -> 2026-08-31 (igual)
+Suma del Debe / Haber: 276275.00/276275.00 -> 276275.00/276275.00 (igual)
+Stock total de productos: 415.00 -> 415.00 (igual)
+
+## 4. Funciones, triggers y vistas: la copia migrada contra una instalación desde cero (npm run test:db)
+ensayo  (línea base + aplicar): 64 funciones, 7 triggers, 2 vistas, sha256 3ae55fc5b524e8c2
+limpia (instalación desde cero): 64 funciones, 7 triggers, 2 vistas, sha256 3ae55fc5b524e8c2
+IDÉNTICAS
+
+## 5. La aplicación (esta rama) contra la copia migrada, en un navegador (Playwright), sin Telegram ni Supabase
+GET /salud -> {"ok":true,"base_de_datos":"conectada"}
+Administrador: /configuracion/parametros muestra ISV general y especial
+Registró 19 % desde el 01/01/2027 en la tasa especial: el 18 % se cerró el 31/12/2026
+Anuló el 19 %: el 18 % volvió a quedar sin fecha de fin
+Configuración, impuesto por defecto: ["Exento (0 %)","ISV: tasa general (15 %)","ISV: tasa especial (18 %)"]
+Contador: el menú Configuración lleva a /configuracion/parametros; pestañas visibles: ["Parámetros"]
+Contador: /configuracion/usuarios -> 403
+   Capturas: parametros-vigentes.png, parametros-registrar.png, parametros-historial.png, parametros-anulado.png,
+   configuracion-tasas.png y parametros-contador.png (cuentas de ejemplo de db/seed.sql en la base local).
+
+## 6. Pendiente: aplicar en desarrollo cuando la base responda
+   npm run migrar -- --sesion                                                 # estado: debe decir «ANDELIZA DEMO»
+   npm run migrar -- --sesion --linea-base 11 --confirmar "<nombre que muestre el estado>"
+   npm run migrar -- --sesion --aplicar --confirmar "<nombre que muestre el estado>"

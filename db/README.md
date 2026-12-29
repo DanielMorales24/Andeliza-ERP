@@ -13,48 +13,95 @@ Andeliza se instala **una vez por cliente** (decisión D-07): el mismo código, 
 
 **Nunca se cargan los dos seeds en la misma base.** `seed-produccion.sql` no hace nada si la base ya tiene usuarios, así que no puede pisar una base de desarrollo ni una instancia en uso.
 
-## Orden de ejecución
+## La herramienta de migraciones (Fase A, ADR 006)
 
-| Orden | Archivo | Qué hace | ¿Se puede repetir? |
-|---|---|---|---|
-| 1 | `migrations/01_schema_inicial.sql` | Esquema de la Fase 1: 17 tablas de acceso, catálogo, ventas, compras, finanzas simples y configuración | No: es la creación inicial |
-| 2 | `migrations/02_migracion_fase2.sql` | Facturación interna (`tipo_documento`, prefijo y contador de comprobantes internos) | Sí |
-| 3 | `migrations/03_migracion_fase3.sql` | POS: `clave_cliente` para que un cobro repetido no duplique la venta, e índices | Sí |
-| 4 | `migrations/04_migracion_fase4.sql` | Contabilidad por partida doble, abonos, pagos y las vistas `v_cxc` y `v_cxp` | Sí |
-| 5 | `migrations/05_migracion_fase7.sql` | Roles y permisos, `usuarios.rol_id`, contraseñas con bcrypt, bloqueo por intentos, versión de sesión, cambio obligatorio y recuperación | Sí |
-| 6 | `migrations/06_migracion_fase6.sql` | Estadísticas: el índice `idx_ventas_usuario` y 10 funciones de solo lectura | Sí |
-| 7 | `migrations/07_migracion_fase6.5.sql` | Preparación para producción: formato regional, paleta, elecciones del catálogo maestro y asistente inicial (14 columnas en `configuracion_negocio`, 1 en `usuarios`, 4 `CHECK` y la función `completar_onboarding`) | Sí |
-| 8 | `migrations/08_migracion_fase6.5_categorias.sql` | Categorías nuevas: las cuentas 6106 (servicios), 6107 (impuestos) y 4206 (comisiones), y `registrar_gasto` y `registrar_ingreso` validando contra el plan de cuentas | Sí |
-| 9 | `migrations/09_migracion_semana6.sql` | Semana 6: método de pago de cada venta (Caja o Bancos), anulación de facturas sin borrar nada (`anular_venta`), consumo de los kits en `detalle_venta`, métodos activos del negocio y el permiso `facturas.anular` | Sí |
-| 10 | `migrations/10_migracion_semana9_telegram.sql` | Semana 9: la tabla `telegram_suscriptores` para los avisos por Telegram ([ADR 004](../docs/decisiones/004-notificaciones-telegram.md)), con RLS y sin permisos para la Data API | Sí |
-| 11 | `migrations/11_migracion_semana9_duenos.sql` | Semana 9: el chat de Telegram de cada administrador para las alertas de ventas, y el código de un solo uso para vincularlo ([ADR 005](../docs/decisiones/005-alertas-duenos-telegram.md)): cuatro columnas en `usuarios` | Sí |
-| 12 | `functions.sql` | Las 41 funciones y triggers: venta, numeración, partida doble, cobros, pagos, anulación de facturas, login, usuarios, roles y permisos | Sí: todo es `CREATE OR REPLACE` |
-| 13 | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba) | `seed.sql` solo una vez; `seed-produccion.sql` sí (no repite nada) |
+Desde la Fase A, **toda base se instala y se actualiza con una sola herramienta**: `db/migrar.js` (`npm run migrar`). La usan las pruebas, la CI, desarrollo y cada instancia. Las decisiones están en el [ADR 006](../docs/decisiones/006-herramienta-de-migraciones.md); el orden de un despliegue y qué hacer si algo falla, en [`docs/operacion.md`](../docs/operacion.md#3-publicar-una-versión).
 
-Después de la cadena la base tiene **27 tablas y 2 vistas**.
+**Qué aplica, en este orden:**
 
-> **Importante para el repositorio.** Hasta la Fase 6.5 (semana 5) la carpeta `migrations/` solo tenía 01 a 04 y `functions.sql` era el de la Fase 4. Con eso una instalación desde cero **no funcionaba**: `seed.sql` fallaba (`column "rol_id" of relation "usuarios" does not exist`) y la base quedaba sin usuarios, sin roles y sin función de inicio de sesión. Desde esta entrega están todas las migraciones y el `functions.sql` de la Fase 7, que es el mismo que ya corre en la base de desarrollo.
+| Tipo | Archivos | Cuándo se aplica |
+|---|---|---|
+| Versionadas | `migrations/NN_nombre.sql`, por número (2 antes que 10; admite 100 y más) | Una sola vez. Si un archivo ya aplicado cambia, la herramienta se detiene sin aplicar nada |
+| Repetibles | `funciones/*.sql`, en orden de nombre | Cuando cambia su contenido (todo es `CREATE OR REPLACE`) |
+| Repetible final | `seguridad.sql` | Al final, cada vez que algo cambió, y cuando cambia él mismo |
+
+**Cómo se usa** (desde la raíz del proyecto):
+
+```bash
+npm run migrar                                                  # estado, solo lectura: no crea nada
+npm run migrar -- --aplicar --confirmar "Nombre del negocio"     # aplica lo pendiente
+npm run migrar -- --linea-base 11 --confirmar "Nombre del negocio"   # una sola vez, en una base instalada a mano
+```
+
+- **La URL sale de `DATABASE_URL`** (o de otra variable con `--url-env NOMBRE`). La herramienta nunca la imprime.
+- **Necesita una sesión propia** para su candado: la conexión directa o el pooler en modo sesión (puerto 5432). Con la URL del pooler en modo transacción (6543, la de Vercel), agrega `--sesion`: usa el mismo host con el puerto 5432.
+- **En una base que no es de pruebas exige `--confirmar`** con el nombre exacto del negocio que muestra el estado. Así no se migra la base equivocada por un `.env` confundido.
+- **Cada archivo corre en su transacción, junto con su registro** en `migraciones_aplicadas`. Si falla a la mitad, no queda nada de ese archivo; los anteriores de la misma corrida quedan aplicados y la corrida se detiene.
+- **Desde la migración 12, los archivos no traen `BEGIN` ni `COMMIT`:** los pone la herramienta. Las 01 a 11 los traen y se ejecutan tal cual.
+
+**Reglas para escribir una migración nueva:**
+
+1. **Número siguiente al último**, nunca uno intermedio.
+2. **Aditiva:** el código publicado tiene que seguir funcionando con ella aplicada, porque se aplica **antes** de publicar el código. `npm run test:compat` lo comprueba con las pruebas del código publicado.
+3. **Una tabla nueva trae RLS y `REVOKE`** para `anon` y `authenticated`, como la 10 y la 12. `seguridad.sql` lo repite al final de cada corrida.
+4. **Una migración aplicada no se edita.** Para corregirla se escribe otra.
+5. **Las funciones van en `funciones/`**, no en la migración. Una función que se elimina o cambia de firma necesita su `DROP` en una migración.
+
+## Orden de instalación de una base nueva
+
+`npm run migrar -- --aplicar` instala todo en este orden. Después va el seed, a mano.
+
+| Orden | Archivo | Qué hace |
+|---|---|---|
+| 1 | `migrations/01_schema_inicial.sql` | Esquema de la Fase 1: 17 tablas de acceso, catálogo, ventas, compras, finanzas simples y configuración |
+| 2 | `migrations/02_migracion_fase2.sql` | Facturación interna (`tipo_documento`, prefijo y contador de comprobantes internos) |
+| 3 | `migrations/03_migracion_fase3.sql` | POS: `clave_cliente` para que un cobro repetido no duplique la venta, e índices |
+| 4 | `migrations/04_migracion_fase4.sql` | Contabilidad por partida doble, abonos, pagos y las vistas `v_cxc` y `v_cxp` |
+| 5 | `migrations/05_migracion_fase7.sql` | Roles y permisos, `usuarios.rol_id`, contraseñas con bcrypt, bloqueo por intentos, versión de sesión, cambio obligatorio y recuperación |
+| 6 | `migrations/06_migracion_fase6.sql` | Estadísticas: el índice `idx_ventas_usuario` y 10 funciones de solo lectura |
+| 7 | `migrations/07_migracion_fase6.5.sql` | Preparación para producción: formato regional, paleta, elecciones del catálogo maestro y asistente inicial |
+| 8 | `migrations/08_migracion_fase6.5_categorias.sql` | Las cuentas 6106, 6107 y 4206, y `registrar_gasto` y `registrar_ingreso` validando contra el plan de cuentas |
+| 9 | `migrations/09_migracion_semana6.sql` | Método de pago de cada venta, anulación de facturas (`anular_venta`), consumo de los kits y el permiso `facturas.anular` |
+| 10 | `migrations/10_migracion_semana9_telegram.sql` | La tabla `telegram_suscriptores` ([ADR 004](../docs/decisiones/004-notificaciones-telegram.md)) |
+| 11 | `migrations/11_migracion_semana9_duenos.sql` | El chat de Telegram de cada administrador para las alertas de ventas ([ADR 005](../docs/decisiones/005-alertas-duenos-telegram.md)) |
+| 12 | `migrations/12_fase_a_parametros.sql` | Fase A: parámetros legales y del negocio con historial (`parametros_definicion`, `parametros`), los permisos `parametros.ver` y `parametros.editar` y las tasas del ISV con su fuente ([ADR 007](../docs/decisiones/007-parametros-con-historial.md)) |
+| — | `funciones/05_parametros.sql` … `funciones/70_seguridad_usuarios.sql` | Las funciones por módulo: parámetros, facturación, ventas, contabilidad, ingresos y gastos, compras, CxC y CxP, y seguridad de usuarios. Hasta la Fase A estaban todas en `functions.sql` |
+| — | `seguridad.sql` | RLS en todas las tablas, vistas con `security_invoker`, sin permisos para la Data API y funciones que solo ejecuta su dueño |
+| Después | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba). Se corre a mano, en el SQL Editor |
+
+Después de la cadena la base tiene **30 tablas y 2 vistas**: las 27 de antes, `parametros_definicion`, `parametros` y `migraciones_aplicadas`.
 
 ## Instalación de una instancia nueva (producción)
 
-1. **Crea un proyecto nuevo de Supabase** para el cliente. En *SQL Editor* ejecuta, uno por uno y en orden, los archivos 1 a 12 de la tabla y al final `seed-produccion.sql` (antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal: si no, la política de contraseñas detiene el seed y no se crea ningún usuario). Cada migración trae su `BEGIN` y su `COMMIT`. El seed también: si algo falla no deja nada a medias.
-2. **El seed comprueba sus requisitos.** Se detiene con un mensaje claro si falta la migración 07 (`Falta la migración 07…`) o `functions.sql` (`Falta functions.sql…`), y avisa sin cambiar nada si la base ya tiene usuarios.
-3. **Qué queda cargado.** El negocio se llama `JCL Sport`, con el logo genérico `/img/logo.png`, zona `America/Tegucigalpa`, 30 días de crédito, la contabilidad sin iniciar, sin CAI y con "unidad" y "par" como unidades de venta. RTN, dirección, teléfono y correo quedan vacíos: los llena el administrador en el asistente. Hay dos usuarios con el rol `admin` de fábrica: `admin` (*Administrador del Sistema*, con el asistente pendiente) y `soporte` (*Administrador de Soporte*, sin él). Los dos con la contraseña temporal que pusiste en lugar del marcador y con el cambio obligatorio. Y nueve categorías: Camisetas, Pantalones, Calzado, Balones, Accesorios, Gorras, Medias, Sudaderas y Conjuntos.
-4. **Seguridad: la contraseña temporal nunca se sube al repositorio.** Se pone solo en la copia local con la que se ejecuta el seed. Entra con `soporte` y con `admin` y cámbialas **antes** de dar a conocer la dirección de la instancia.
-5. **Conecta el proyecto de Vercel** con las variables de esta base y despliega. Comprueba `/salud`.
-6. **El administrador del cliente** entra, cambia su contraseña y completa el asistente: datos, logo, colores y, si quiere, unidades de venta y su primer vendedor.
+1. **Crea un proyecto nuevo de Supabase** para el cliente. Pon su cadena de conexión (la directa, o la del pooler en modo sesión) en una variable de tu terminal, por ejemplo `MIGRAR_CLIENTE_URL`, nunca en el repositorio, y ejecuta `npm run migrar -- --aplicar --url-env MIGRAR_CLIENTE_URL --confirmar "base postgres"`. Una base vacía se llama así porque todavía no tiene negocio.
+2. **Ejecuta el seed** en el SQL Editor: `seed-produccion.sql`. Antes, en una copia local, reemplaza el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal; si no, la política de contraseñas detiene el seed. Trae su `BEGIN` y su `COMMIT`. Se detiene con un mensaje claro si falta la migración 07 o las funciones, y avisa sin cambiar nada si la base ya tiene usuarios.
+3. **Qué queda cargado.** El negocio se llama `JCL Sport`, con el logo genérico, zona `America/Tegucigalpa`, 30 días de crédito, la contabilidad sin iniciar, sin CAI y con "unidad" y "par" como unidades de venta. Hay dos usuarios con el rol `admin` de fábrica: `admin` (con el asistente pendiente) y `soporte` (sin él), los dos con la contraseña temporal y el cambio obligatorio. Y nueve categorías.
+4. **Seguridad: la contraseña temporal nunca se sube al repositorio.** Entra con `soporte` y con `admin` y cámbialas **antes** de dar a conocer la dirección de la instancia.
+5. **Conecta el proyecto de Vercel** con las variables de esta base y despliega. Comprueba `/salud`: si a la base le faltara una migración, responde 500 con el campo `esquema`.
+6. **El administrador del cliente** entra, cambia su contraseña y completa el asistente.
 
 Para otro cliente, copia `seed-produccion.sql`, cambia el nombre del negocio y, como siempre, pon su contraseña temporal solo en la copia local.
 
 ## Base de desarrollo nueva
 
-Ejecuta los archivos 1 a 12 y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`. Ninguna tiene el asistente pendiente, así que entran directo al sistema.
+`npm run migrar -- --aplicar --confirmar "base postgres"` y después `seed.sql`. Las cuentas de ejemplo son `admin` / `admin123`, `vendedor` / `vendedor123`, `contador` / `contador123` y `supervisor` / `supervisor123`.
 
-## Base que ya está en una fase anterior
+## Base que ya existe y todavía no usa la herramienta (desarrollo, JCL Sport, Las Flores)
 
-Ejecuta solo las migraciones que falten, en orden, y luego `functions.sql` completo. **El orden entre el SQL y el código depende de la migración.** Las aditivas (02 a 04 y 06 a 08) solo agregan tablas, columnas o funciones y el código anterior sigue funcionando con ellas: el SQL va **antes** del `git push`. La 05 es la excepción: cambia las contraseñas y quita `usuarios.rol`, así que ahí va primero el código (ver su sección).
+Se instalaron a mano hasta la migración 11. Una sola vez, en cada una:
 
-Al correr `functions.sql` en una base que ya tiene datos, la contabilidad se inicia sola con el estado de ese día: inventario y ventas pendientes contra capital. Caja y Bancos arrancan en cero.
+1. **Copia de seguridad** (sección 8 de [`operacion.md`](../docs/operacion.md#8-respaldos)).
+2. **`npm run migrar`** muestra el nombre del negocio y todo como pendiente.
+3. **`npm run migrar -- --linea-base 11 --confirmar "<nombre>"`** registra 01 a 11 sin ejecutarlas. Antes comprueba que la base tenga las tablas que esas migraciones crean.
+4. **`npm run migrar -- --aplicar --confirmar "<nombre>"`** aplica la 12, todas las funciones (por primera vez desde la herramienta) y `seguridad.sql`. Es seguro: las funciones son las mismas que ya tenía la base, salvo la corrección de la Fase A en el vencimiento del CAI, y ya no traen el inicio automático de la contabilidad.
+
+## Base al día con la herramienta
+
+`npm run migrar -- --aplicar --confirmar "<nombre>"` aplica lo que falte, en orden, **antes** de publicar el código ([`operacion.md`](../docs/operacion.md#3-publicar-una-versión)).
+
+## Historia: cómo se aplicaron las migraciones 05 a 11
+
+Las secciones siguientes describen cómo se aplicó cada migración **antes de la herramienta**, a mano en el SQL Editor, con sus verificaciones. Se conservan como registro. Donde dicen «no vuelvas a correr `functions.sql`», la regla de hoy es más simple: las funciones están en `funciones/` y la herramienta las aplica cuando cambian, sin el inicio automático de la contabilidad que tenía `functions.sql`.
 
 ## Categorías nuevas de gasto e ingreso: migración 08 (base que ya tiene la 07)
 

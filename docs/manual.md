@@ -103,7 +103,7 @@ El sistema trabaja de dos maneras:
 - **Sin CAI.** Cada venta emite un **comprobante interno** numerado (INT-000001, INT-000002…). Sirve para llevar orden desde el primer día, pero no es válido para crédito fiscal.
 - **Con CAI del SAR.** Cada venta usa el siguiente número del rango autorizado. El sistema controla el rango y la fecha límite. Si el CAI venció o se agotó, deja de facturar a propósito, para que el negocio no emita facturas inválidas, y lo avisa con tiempo en el panel de inicio.
 
-Los datos del CAI se cargan en **Configuración → Negocio**, en la sección **Facturación**. Antes de usar el sistema para facturar con CAI, pida a su contador que revise el formato de la factura.
+Los datos del CAI se cargan en **Configuración → Negocio**, en la sección **Facturación**. El impuesto del CAI se elige de una lista con las tasas vigentes (exento, 15 % y 18 %), que salen de **Configuración → Parámetros** (ver [5.4](#54-actualizar-una-tasa-legal-parámetros)): ya no se escribe a mano. Antes de usar el sistema para facturar con CAI, pida a su contador que revise el formato de la factura.
 
 ### 2.3 Crear un usuario o ajustar lo que puede hacer un rol
 
@@ -145,6 +145,8 @@ Con **Exportar PDF** descarga un reporte para imprimir o enviar, y con **Exporta
 ### 2.6 Revisar quién hizo qué
 
 **Configuración → Auditoría** muestra los últimos movimientos del sistema: inicios de sesión, intentos fallidos, accesos no permitidos, ventas, anulaciones y cambios de configuración, con la persona, la fecha y la dirección desde donde se hizo. Este registro no se puede modificar ni borrar, ni siquiera el administrador.
+
+Los cambios de una tasa legal o de un parámetro del negocio también quedan aquí, y además en el historial de **Configuración → Parámetros** ([5.4](#54-actualizar-una-tasa-legal-parámetros)).
 
 ### 2.7 Recibir en Telegram un aviso de cada venta
 
@@ -289,6 +291,25 @@ En una instalación nueva, en **Finanzas → Resumen**, presione **Iniciar conta
 En Andeliza **nada se borra**. Un ingreso, un gasto, un abono, un pago o un asiento equivocado se **anula** con un motivo: el sistema registra el asiento contrario y los dos quedan en el libro diario. Así los libros siempre cuadran y se puede ver qué se corrigió, cuándo y quién lo hizo.
 
 ![El libro diario muestra el asiento de una factura](evidencias/semana-6/libro-diario-de-una-factura.png)
+
+### 5.4 Actualizar una tasa legal (Parámetros)
+
+Los valores que fija la ley, como las tasas del ISV, y los que decide el negocio están en **Configuración → Parámetros**. El contador y el administrador pueden verlos y cambiarlos; a otro rol se le puede dar ese permiso en **Roles y permisos** (fila *Parámetros legales y del negocio*). Si usted es contador, en el menú **Configuración** verá solo esta pestaña.
+
+Cada parámetro muestra su **valor vigente**, desde cuándo rige y su **fuente legal** (el acuerdo, el decreto o el artículo). Con **Ver historial** aparecen todos los valores que tuvo, quién los registró y cuándo.
+
+**Cuando cambia una tasa:**
+
+1. Presione **Registrar valor nuevo** en el parámetro.
+2. Escriba el valor como se lee (por ejemplo, `15` para 15 %) y la fecha **desde la que rige**. Puede ser una fecha pasada, si la ley lo dice.
+3. Escriba la **fuente**: en un parámetro legal es obligatoria.
+4. Presione **Registrar**. El valor anterior se cierra solo el día antes de la fecha nueva y queda en el historial.
+
+**Si se equivocó:** en el historial, presione **Anular** en el valor equivocado y escriba el motivo. El valor anterior vuelve a regir en ese período, y después puede registrar el correcto. Como en todo el sistema, nada se borra.
+
+**Lo que no cambia:** las facturas ya emitidas guardan la tasa que usaron. Un cambio de tasa vale para lo que se emita desde su fecha.
+
+> Las tasas del ISV (15 % general y 18 % para bebidas alcohólicas, tabaco y boletos aéreos de primera clase) vienen cargadas desde el 1 de enero de 2014, con su fuente. Pida a su contador que las revise: la fuente se tomó de textos no oficiales.
 
 ---
 

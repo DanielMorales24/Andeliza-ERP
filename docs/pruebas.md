@@ -70,7 +70,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, incluido el asistente de cobro; caché del Service Worker y sin conexión) | 4 |
 | `tests/e2e/asistente-cobro.spec.js` | Extremo a extremo | Flujo central, dinero y mercado (semana 10: los cuatro caminos del asistente de cobro comprobados en la base, el cliente ya suscrito con Telegram simulado, el teclado, la clave del cobro y el celular) | 8 |
 
-**En total: 243 unitarias, 233 de integración y 18 de extremo a extremo** (antes del asistente de cobro eran 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 476 de Jest corren en poco más de un minuto en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 18 E2E en algo más de un minuto.
+**En total: 260 unitarias, 279 de integración y 18 de extremo a extremo** desde la Fase A (al cerrar la semana 10 eran 243, 233 y 18; antes del asistente de cobro, 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 539 de Jest corren en menos de un minuto y medio en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 18 E2E en algo más de un minuto.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -197,7 +197,7 @@ Las pruebas **borran y vuelven a crear** su base en cada corrida. Correrlas cont
 
 **Cómo se garantiza**, en capas:
 
-1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con las mismas migraciones 01 → 11, `functions.sql` y `seguridad.sql` que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
+1. **Una base propia.** Se llama `andeliza_test`, vive en la máquina (o en el contenedor del pipeline) y se arma desde cero con la misma herramienta de migraciones (`db/migrar.js`, Fase A: migraciones versionadas, `db/funciones/` y `seguridad.sql`) que producción, más los datos inventados de `tests/fixtures/datos-prueba.sql`.
 2. **Guardas antes de tocar nada** (`tests/soporte/guardas.js`). Las pruebas se detienen si `DATABASE_URL` menciona Supabase, si el servidor no es `localhost` o si el nombre de la base no termina en `_test`. Antes de borrar, la propia base confirma con `current_database()` que es de pruebas. Las guardas tienen sus propias pruebas unitarias.
 3. **El `.env` nunca se lee en pruebas.** Con `NODE_ENV=test`, `app.js` no carga `.env` (donde puede estar la URL de producción). Las variables salen del pipeline, de `.env.test` (que está en `.gitignore`) o de `.env.test.example`. Las credenciales de Supabase Storage se fuerzan a vacío.
 4. **En el pipeline la base es un contenedor desechable** (`postgres:15`) que se crea y se destruye en cada ejecución. El workflow no tiene secretos ni URL de Supabase.
@@ -327,6 +327,24 @@ El detalle está en [`mutaciones.txt`](evidencias/semana-9/mutaciones.txt).
 - la alerta sin cron no confirma, comprueba una vez por cada petición que falla, no respeta los 30 minutos o duplica la del cron;
 - cualquier error cuenta como base caída, o `db.js` no avisa.
 
+**Fase A (cimientos): 17 de 17, después de reforzar una prueba.** Mismo método: un cambio por vez, la prueba que debería detectarlo y el archivo restaurado byte a byte. La primera ronda detectó **14 de 15**:
+
+- **M3, no detectada:** quitar el `BEGIN` que envuelve cada migración nueva. PostgreSQL ejecuta igual un archivo de varias sentencias como una transacción implícita, y la prueba solo cubría un fallo dentro del archivo, no el hueco entre el archivo y su fila del registro. Se agregó una prueba que hace fallar el registro y comprueba que el archivo tampoco queda; con ella, M3 se detecta.
+- **M15 se colgó:** una migración que rompe la compatibilidad hizo fallar 233 de las 476 pruebas del código publicado, pero Jest no terminó porque quedaron conexiones abiertas. Se detuvo a mano, y desde entonces `npm run test:compat` corre con `--forceExit`.
+
+La segunda ronda repitió M3 y sumó dos mutaciones para los fixes del ensayo de la fase 2: la protección de la línea base (M16) y el estado «Programado» (M17). Las reglas rotas a propósito:
+
+- la herramienta no se detiene si una migración aplicada cambió, no toma el candado, aplica un archivo sin su transacción, no repite `seguridad.sql` o aplica encima de una base instalada a mano;
+- las funciones vuelven a iniciar la contabilidad solas;
+- el CAI vence, o cuenta sus días, con la fecha de la sesión y no la de Honduras;
+- `seguridad.sql` vuelve a bloquear las vistas;
+- un parámetro nuevo no cierra el anterior, uno legal no exige fuente, el trigger deja editarlo, anular no devuelve la vigencia o un valor futuro no se ve como programado;
+- la tasa de Configuración acepta cualquier número;
+- `/salud` no ve un repetible que falta;
+- una migración renombra una columna que usa el código publicado (`npm run test:compat` la detecta).
+
+El detalle está en [`evidencias/fase-a/mutaciones.txt`](evidencias/fase-a/mutaciones.txt).
+
 ## 6. Cómo correrlas en local
 
 **Necesitas:** Node.js 20 o superior, PostgreSQL 15 o superior corriendo en `localhost:5432` y una base vacía llamada `andeliza_test`.
@@ -344,6 +362,7 @@ npm run test:unit           # solo unitarias (no necesitan base)
 npm run test:integration    # solo integración
 npm run test:e2e            # extremo a extremo (Playwright arranca el servidor en el puerto 3100)
 npm run test:db             # solo reconstruye la base de pruebas, para revisarla a mano
+npm run test:compat         # Fase A: las pruebas del código publicado (última etiqueta) contra la base de esta rama
 ```
 
 No hace falta preparar la base a mano: cada archivo de integración y el servidor E2E la reconstruyen solos (tarda menos de medio segundo). Si una prueba E2E falla, Playwright guarda la traza en `test-results/` (`npx playwright show-trace <archivo>`).
@@ -377,7 +396,7 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 2. `npm ci` con el lockfile, y `npm audit --omit=dev --audit-level=high` (semana 8): falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
 3. Revisa la sintaxis de todos los archivos `.js`.
 4. Comprueba con las guardas que la base es local y de pruebas.
-5. Levanta `postgres:15` como servicio y aplica con `psql` todas las migraciones en orden (hoy 01 → 11), `functions.sql` y `seguridad.sql`, igual que se hace en Supabase.
+5. Levanta `postgres:15` como servicio e instala la base con la herramienta de migraciones (`npm run migrar -- --aplicar`, dos veces: la segunda debe decir «ya estaba al día»), igual que en cada instancia. Desde la Fase A, un segundo trabajo corre las pruebas de la última etiqueta contra la base que deja la rama (`npm run test:compat`).
 6. `npm test` (unitarias e integración).
 7. Instala Chromium y corre `npm run test:e2e`.
 8. Si algo falla, guarda el reporte de Playwright como artefacto durante 7 días.

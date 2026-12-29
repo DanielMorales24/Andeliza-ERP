@@ -8,7 +8,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 - **El servidor decide.** Cada ruta pasa por `requirePermiso(modulo, accion)` y responde **403 (Acceso denegado)** si falta el permiso. Ocultar un botón o un menú es comodidad, no seguridad: escribir la dirección a mano no sirve.
 - **Los permisos se leen en cada petición**, no al iniciar sesión. Si el administrador cambia un permiso, desactiva a alguien o cambia su rol, el efecto es inmediato aunque la persona tenga la sesión abierta.
 - **El rol `admin` es especial**: tiene todos los permisos (también los que se agreguen en el futuro) y no se puede editar, renombrar, desactivar ni eliminar. Así nunca se pierde el acceso al sistema. Además, el sistema no deja desactivar ni quitarle el rol al último administrador activo.
-- **Configuración es solo del administrador.** Sus permisos no se pueden dar a otro rol: lo impide la interfaz, la función SQL `guardar_permisos_rol` y un trigger en la tabla `roles_permisos`.
+- **Configuración es solo del administrador.** Sus permisos no se pueden dar a otro rol: lo impide la interfaz, la función SQL `guardar_permisos_rol` y un trigger en la tabla `roles_permisos`. Los **parámetros** (Fase A, [ADR 007](decisiones/007-parametros-con-historial.md)) son un módulo aparte, `parametros`, cuyos permisos sí se pueden dar a cualquier rol: en una empresa mediana, quien actualiza las tasas es el contador.
 - **Crear, editar y eliminar exigen también "ver"** en ese módulo. La matriz lo aplica sola al activar o quitar interruptores y la base de datos lo vuelve a comprobar.
 - **"Eliminar" significa desactivar o reactivar**: en Andeliza nada se borra, se desactiva (así se conserva el historial).
 
@@ -44,6 +44,8 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Configuración | Crear (`configuracion.crear`) | Crear usuarios y roles | ✔ | — | — | — |
 | Configuración | Editar (`configuracion.editar`) | Editar el negocio, los usuarios, los roles y sus permisos | ✔ | — | — | — |
 | Configuración | Eliminar (`configuracion.eliminar`) | Eliminar roles | ✔ | — | — | — |
+| Parámetros (Fase A) | Ver (`parametros.ver`) | Ver los parámetros legales y del negocio, con su historial y su fuente | ✔ | — | — | ✔ |
+| Parámetros (Fase A) | Editar (`parametros.editar`) | Registrar un valor nuevo de un parámetro o anular uno registrado por error | ✔ | — | — | ✔ |
 | | | **Total de permisos** | **28** | **23** | **6** | **5** |
 
 ### Resumen por módulo
@@ -61,13 +63,14 @@ V = ver · C = crear · E = editar · X = eliminar (desactivar) · P = solo las 
 | Finanzas y reportes | VCEX | VCEX | — | VCEX |
 | Estadísticas | V | V | — | — |
 | Configuración | VCEX | — | — | — |
+| Parámetros legales y del negocio | VE | — | — | VE |
 
 Interpretación de cada rol:
 
 - **admin:** control total, incluida la configuración, los usuarios y los roles.
 - **supervisor:** inventario, finanzas y estadísticas, y también el punto de venta, clientes, proveedores y facturas (los necesita para trabajar con el inventario y las finanzas). **No entra a Configuración.**
 - **vendedor:** punto de venta y clientes (ver, crear y editar). Ve y descarga **solo las facturas que él mismo emitió**.
-- **contador:** finanzas y reportes completos, y **todas las facturas** (solo lectura). No vende ni toca el inventario.
+- **contador:** finanzas y reportes completos, **todas las facturas** (solo lectura) y, desde la Fase A, los **parámetros legales y del negocio** (ver y registrar valores, por ejemplo una tasa del ISV). No vende ni toca el inventario. En el menú, *Configuración* lo lleva directo a *Parámetros*.
 
 > Estos permisos son los "de fábrica". El administrador puede ajustar los de `supervisor`, `vendedor` y `contador`, y crear roles nuevos, desde **Configuración → Roles y permisos**.
 
@@ -97,6 +100,8 @@ Interpretación de cada rol:
 | `POST /configuracion/usuarios`, `POST /configuracion/roles` | `configuracion.crear` |
 | `PUT`/`PATCH` de negocio, facturación, usuarios, roles y permisos, y generar código de recuperación | `configuracion.editar` |
 | `DELETE /configuracion/roles/:id` | `configuracion.eliminar` |
+| `GET /configuracion/parametros`, `GET /configuracion/parametros/datos` | `parametros.ver` |
+| `POST /configuracion/parametros`, `POST /configuracion/parametros/:id/anular` | `parametros.editar` |
 | `/login`, `/logout`, `/recuperar` | Públicas (la recuperación exige el código del administrador) |
 | `GET /perfil`, `GET /perfil/actividad` | Cualquier usuario con sesión, sin permiso de módulo (es la información de la propia persona) |
 | `/cambiar-contrasena` | Cualquier usuario con sesión, y es la única ruta (además de salir) que se permite con una contraseña provisional |

@@ -111,12 +111,10 @@ Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, un
    npm install
    ```
 
-2. **Crear la base de datos.** En un proyecto nuevo de Supabase abre *SQL Editor* y ejecuta en este orden:
+2. **Crear la base de datos.** Desde la Fase A, la base se instala con la herramienta de migraciones ([ADR 006](docs/decisiones/006-herramienta-de-migraciones.md)):
 
-   1. `db/migrations/01_schema_inicial.sql` a `db/migrations/11_migracion_semana9_duenos.sql` (once archivos, en orden)
-   2. `db/functions.sql`
-   3. `db/seguridad.sql`, que cierra la Data API de Supabase (semana 8)
-   4. Un solo seed, según el camino:
+   1. En un proyecto nuevo de Supabase, copia la cadena de conexión directa (o la del pooler en modo sesión) en `DATABASE_URL` y ejecuta `npm run migrar -- --aplicar --confirmar "base postgres"`. Aplica en orden las migraciones de `db/migrations/`, las funciones de `db/funciones/` y `db/seguridad.sql`, que cierra la Data API de Supabase. Con la URL del pooler en modo transacción (6543), agrega `--sesion`.
+   2. Un solo seed, en el *SQL Editor*, según el camino:
       - **Desarrollo local:** `db/seed.sql`, con datos de prueba completos (productos, clientes, proveedores, ventas y contabilidad).
       - **Instalación de un cliente:** `db/seed-produccion_*.sql`, con lo mínimo para que su administrador entre y configure el negocio con el asistente. En `db/` hay tres para elegir:
         - `db/seed-produccion.sql`: plantilla estándar (cualquier rubro).
@@ -147,11 +145,11 @@ Necesitas Node.js 24, Git y una cuenta gratuita de Supabase. Para publicarlo, un
 
 6. **Publicar en Vercel.** Importa el repositorio, agrega las cuatro variables de entorno y despliega. `vercel.json` ya incluye las vistas, los archivos públicos y `pdfkit` en el paquete. Comprueba con `/salud` (base de datos) y `/salud?pdf=1` (generación de PDF). La verificación completa después de cada despliegue está en [docs/operacion.md](docs/operacion.md#4-verificar-una-instancia).
 
-**Actualizar una base que ya está en la Fase 4.** La Fase 7 cambia las contraseñas a bcrypt y quita `usuarios.rol`, así que el orden importa: primero se hace `git push` y, cuando Vercel marque el despliegue como listo, se ejecutan, en este orden, `db/migrations/05_migracion_fase7.sql` y `db/functions.sql`. Los pasos, la verificación y qué hacer si algo falla están en [db/README.md](db/README.md).
+**Actualizar una base existente.** `npm run migrar` muestra qué tiene aplicado; `npm run migrar -- --aplicar --confirmar "<nombre del negocio>"` aplica lo que falte, **antes** de publicar el código. Una base instalada a mano antes de la Fase A necesita una vez la línea base (`--linea-base 11`). Los pasos están en [db/README.md](db/README.md) y el orden de un despliegue en [docs/operacion.md](docs/operacion.md#3-publicar-una-versión).
 
 ### Instalar la instancia de un cliente nuevo
 
-1. **Crea un proyecto nuevo de Supabase** para el cliente y ejecuta la cadena del paso 2 con `db/seed-produccion.sql`. El seed comprueba que la migración 07 y `functions.sql` ya estén, y no hace nada si la base ya tiene usuarios.
+1. **Crea un proyecto nuevo de Supabase** para el cliente, instala la base con la herramienta (paso 2) y ejecuta `db/seed-produccion.sql`. El seed comprueba que la migración 07 y las funciones ya estén, y no hace nada si la base ya tiene usuarios.
 2. **Crea un proyecto nuevo de Vercel** conectado a este mismo repositorio, con sus cuatro variables de entorno (la `DATABASE_URL` de la base nueva y un `SESSION_SECRET` propio).
 3. **La contraseña temporal.** `db/seed-produccion.sql` trae el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR`: reemplázalo en una copia local por una contraseña temporal antes de ejecutarlo (sin reemplazarlo, el seed se detiene). **Antes de compartir la dirección**, entra con `soporte` y con `admin` y cambia las dos. El sistema obliga a hacerlo.
 4. **El administrador del cliente** ve al entrar el asistente de configuración inicial: datos del negocio, logo, paleta de colores y, si quiere, unidades de venta y su primer vendedor. `soporte` no lo ve.
@@ -200,8 +198,9 @@ andeliza-erp/
 │   └── bitacora/              Una bitácora por semana
 ├── db/
 │   ├── migrations/            01 a 11: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
-│   ├── functions.sql          Funciones y triggers (se puede repetir)
-│   ├── seguridad.sql          Cierra la Data API de Supabase (después de functions.sql)
+│   ├── migrar.js              Herramienta de migraciones: npm run migrar (Fase A, ADR 006)
+│   ├── funciones/             Funciones por módulo, repetibles (antes, functions.sql)
+│   ├── seguridad.sql          Cierra la Data API de Supabase (repetible, siempre al final)
 │   ├── exportar-esquema-universidad.sql   Genera docs/db-export.json en el formato de la entrega
 │   ├── exportar-esquema.js    Exporta la estructura completa (llaves, índices, funciones) a JSON
 │   ├── seed.sql               Datos de prueba (desarrollo)
@@ -249,7 +248,8 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Esquema de la base en JSON](docs/db-export.json) y [orden de instalación de la base](db/README.md)
 - [Evidencias](docs/evidencias/): capturas, resultados de pruebas y respaldos de cada semana
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
-- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 10](docs/bitacora/semana-10.md)
+- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 10](docs/bitacora/semana-10.md); después de la versión 1.0, una por sesión de trabajo, empezando por la [Fase A (cimientos)](docs/bitacora/2026-12-29-fase-a-cimientos.md)
+- [Análisis de brechas y plan hacia un ERP profesional](docs/erp-analisis.md) (post-1.0) y las [decisiones de arquitectura](docs/decisiones/README.md), del ADR 001 al 009
 
 ## Seguridad y límites conocidos
 
@@ -258,7 +258,7 @@ Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avan
 - **Seguridad revisada contra OWASP (semana 8).** Cabeceras de seguridad, validación estricta de imágenes, política de privacidad en `/privacidad` y auditoría comprobada; el detalle y la deuda están en [docs/seguridad.md](docs/seguridad.md).
 - **Sin token CSRF por formulario.** La cookie de sesión es `HttpOnly` y `SameSite=Lax`, y las acciones de las pantallas son `fetch` con JSON. Un token por formulario está pendiente.
 - **El bloqueo por intentos fallidos es por cuenta, no por IP.** Un atacante que pruebe muchos usuarios distintos no se frena con eso. Las contraseñas ya se guardan con bcrypt, las cuentas se bloquean 15 minutos tras 5 intentos fallidos y todo acceso denegado queda en la auditoría (detalle en [docs/permisos.md](docs/permisos.md)).
-- **La Data API de Supabase se cierra con `db/seguridad.sql`** (semana 8): RLS en todas las tablas sin políticas, sin permisos para `anon` y `authenticated`. Solo el servidor habla con la base, con credenciales en variables de entorno, y la clave secreta nunca llega al navegador. Hay que ejecutarlo en cada base y repetirlo cada vez que se vuelva a correr `functions.sql` ([docs/seguridad.md](docs/seguridad.md)).
+- **La Data API de Supabase se cierra con `db/seguridad.sql`** (semana 8): RLS en todas las tablas sin políticas, sin permisos para `anon` y `authenticated`. Solo el servidor habla con la base, con credenciales en variables de entorno, y la clave secreta nunca llega al navegador. Desde la Fase A lo aplica la herramienta de migraciones al final de cada corrida en la que algo cambió ([docs/seguridad.md](docs/seguridad.md)).
 - **Tailwind se carga por CDN.** Es una decisión pragmática. Compilar el CSS para producción queda pendiente.
 - **La aplicación instalable no vende sin internet** (semana 9). Sin conexión muestra una pantalla propia, y su caché guarda solo archivos públicos: nunca páginas con ventas, clientes ni cuentas ([docs/seguridad.md](docs/seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista)).
 - **El tipo de cambio es de referencia.** Viene de un servicio público y no es la tasa oficial del Banco Central. Si el servicio falla, el panel sigue igual, sin la tarjeta.

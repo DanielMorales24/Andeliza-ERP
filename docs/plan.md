@@ -13,7 +13,7 @@ El piso de app completa es el conjunto mínimo de capacidades que hace que la ap
 | 1 | Acceso con identidad y roles | Inicio de sesión con administrador y vendedor. El menú y las rutas cambian según el rol | HU-01, HU-03 | ✔ |
 | 2 | Datos persistentes en la nube con esquema versionado | PostgreSQL en Supabase y scripts numerados en `db/migrations` | `db/` | ✔ |
 | 3 | Un flujo principal completo de punta a punta | Catálogo, venta, factura con CAI o interna, cobro o crédito, partida contable y reporte | HU-10 a HU-23 | ✔ |
-| 4 | Las reglas críticas están protegidas | Stock, numeración fiscal y partida doble se aplican en la base, dentro de transacciones | `db/functions.sql` | ✔ |
+| 4 | Las reglas críticas están protegidas | Stock, numeración fiscal y partida doble se aplican en la base, dentro de transacciones | `db/functions.sql` (desde la Fase A, `db/funciones/`) | ✔ |
 | 5 | Publicada en una URL pública con HTTPS | Despliegue en Vercel con cada `git push` | README | ✔ |
 | 6 | Errores y validaciones manejados | Mensajes claros, páginas 403, 404 y 500, y validación en servidor y navegador | `utils/validar.js` | ✔ |
 | 7 | Usable en computadora y en celular | Tablas en escritorio y tarjetas en móvil | Vistas EJS | ✔ |
@@ -151,7 +151,7 @@ El proyecto es individual y usa un método sencillo: **Kanban con iteraciones se
 
 1. Cumple todos sus criterios de aceptación.
 2. Se probaron los casos borde: datos vacíos, montos con demasiados decimales, stock insuficiente, doble clic y acceso de un rol sin permiso.
-3. Si cambia la base, hay una migración numerada y `db/functions.sql` sigue pudiendo repetirse.
+3. Si cambia la base, hay una migración numerada y las funciones de `db/funciones/` siguen pudiendo repetirse. Desde la Fase A, la herramienta (`npm run migrar`) la aplica en desarrollo antes de cerrar el bloque.
 4. Se ve bien en escritorio y en celular.
 5. Está desplegada y el README y los documentos reflejan el cambio.
 
