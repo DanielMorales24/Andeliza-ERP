@@ -1,5 +1,5 @@
-// npm run test:db — reconstruye la base de pruebas (migraciones 01 a 11, functions.sql y datos de prueba)
-// sin correr ninguna prueba. Sirve para revisar a mano en psql o en DBeaver lo que ven las pruebas.
+// npm run test:db — reconstruye la base de pruebas con la herramienta de migraciones (db/migrar.js) y los
+// datos de prueba, sin correr ninguna prueba. Sirve para revisar a mano en psql o en DBeaver lo que ven las pruebas.
 require('./entorno');
 const path = require('path');
 const { prepararBase, archivosDeInstalacion } = require('./base');
