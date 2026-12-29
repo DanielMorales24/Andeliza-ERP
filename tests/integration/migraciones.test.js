@@ -223,4 +223,16 @@ describe('el árbol real del repositorio', () => {
     expect(e.versionadas.every((v) => v.estado === 'aplicada')).toBe(true);
     expect(e.repetibles.every((x) => x.estado === 'al_dia')).toBe(true);
   });
+
+  // Si falla: la primera corrida de la herramienta en una base en uso (que reaplica todas las funciones)
+  // iniciaría la contabilidad sola, como hacía el bloque DO del viejo functions.sql.
+  test('reaplicar todas las funciones sobre una base con datos no inicia la contabilidad', async () => {
+    await B.prepararBase();
+    await q('UPDATE configuracion_negocio SET contabilidad_inicio = NULL');
+    expect(Number((await q('SELECT COUNT(*) AS n FROM productos'))[0].n)).toBeGreaterThan(0);
+    const partidas = Number((await q('SELECT COUNT(*) AS n FROM partidas'))[0].n);
+    for (const r of M.leerPlan().repetibles) await q(r.sql);
+    expect((await q('SELECT contabilidad_inicio FROM configuracion_negocio'))[0].contabilidad_inicio).toBeNull();
+    expect(Number((await q('SELECT COUNT(*) AS n FROM partidas'))[0].n)).toBe(partidas);
+  });
 });

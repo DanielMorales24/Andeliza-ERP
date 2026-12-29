@@ -6,7 +6,7 @@
 -- asistente de onboarding. Es la plantilla GENÉRICA: funciona para
 -- cualquier pyme y no asume un rubro específico.
 --
--- Orden: migraciones 01 a 08, después functions.sql y al final este archivo.
+-- Orden: primero la herramienta de migraciones (npm run migrar -- --aplicar, ADR 006) y al final este archivo.
 --
 -- Cuándo usar los ejemplos por cliente
 --   Si el cliente ya tiene un rubro definido y sus datos (nombre,
@@ -56,7 +56,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'hash_contrasena'
                   AND pronamespace = 'public'::regnamespace) THEN
-    RAISE EXCEPTION 'Falta functions.sql. Ejecútalo antes que este archivo.';
+    RAISE EXCEPTION 'Faltan las funciones del sistema: instala primero la base con la herramienta (npm run migrar -- --aplicar).';
   END IF;
 
   IF EXISTS (SELECT 1 FROM usuarios) THEN

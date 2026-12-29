@@ -105,7 +105,6 @@ function leerPlan(raiz = RAIZ_DB) {
     fs.readdirSync(dirFunciones).filter((n) => /\.sql$/i.test(n)).sort()
       .forEach((n) => repetibles.push(leerArchivo(raiz, `funciones/${n}`)));
   }
-  if (fs.existsSync(path.join(raiz, 'functions.sql'))) repetibles.push(leerArchivo(raiz, 'functions.sql'));
   if (fs.existsSync(path.join(raiz, ARCHIVO_SEGURIDAD))) {
     repetibles.push({ ...leerArchivo(raiz, ARCHIVO_SEGURIDAD), siempreAlFinal: true });
   }

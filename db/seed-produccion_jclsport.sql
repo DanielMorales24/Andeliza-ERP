@@ -4,7 +4,7 @@
 -- Para qué sirve: dejar una base recién creada lista para que el administrador del
 -- cliente entre y la configure con el asistente. NO es el seed de desarrollo (seed.sql).
 --
--- Orden: migraciones 01 a 08, después functions.sql y al final este archivo.
+-- Orden: primero la herramienta de migraciones (npm run migrar -- --aplicar, ADR 006) y al final este archivo.
 --
 -- Qué carga
 --   * Los datos del negocio: nombre 'JCL Sport' y el logo genérico. El RTN, la dirección,
@@ -37,7 +37,7 @@ BEGIN
     RAISE EXCEPTION 'Falta la migración 08. Ejecuta primero las migraciones 01 a 08.';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'hash_contrasena' AND pronamespace = 'public'::regnamespace) THEN
-    RAISE EXCEPTION 'Falta functions.sql. Ejecútalo antes que este archivo.';
+    RAISE EXCEPTION 'Faltan las funciones del sistema: instala primero la base con la herramienta (npm run migrar -- --aplicar).';
   END IF;
 
   IF EXISTS (SELECT 1 FROM usuarios) THEN
