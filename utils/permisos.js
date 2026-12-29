@@ -20,6 +20,7 @@ const MODULOS = {
   finanzas: 'Finanzas y reportes',
   estadisticas: 'Estadísticas',
   configuracion: 'Configuración',
+  parametros: 'Parámetros legales y del negocio',
 };
 
 // Columnas de la matriz. ver_propias = ver solo lo que la persona misma generó.

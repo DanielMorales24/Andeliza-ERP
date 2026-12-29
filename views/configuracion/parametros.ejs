@@ -1,0 +1,112 @@
+<script type="application/json" id="datos-pagina"><%- JSON.stringify(datos).replace(/</g, '\\u003c') %></script>
+<%- include('../partials/config_tabs', { seccion }) %>
+
+<div x-data="configParametros">
+  <p class="max-w-3xl text-sm text-gray-600">
+    Los valores que fija la ley o que decide el negocio. Un cambio nunca reemplaza al anterior: se registra un valor nuevo
+    con la fecha desde la que rige y su fuente, y el anterior queda en el historial. Cada factura guarda el valor que usó,
+    así un cambio no altera lo que ya se emitió.
+  </p>
+
+  <template x-for="grupo in grupos" :key="grupo.modulo">
+    <section class="mt-6" :aria-labelledby="'g-' + grupo.modulo">
+      <h2 :id="'g-' + grupo.modulo" class="font-titulo text-lg font-semibold" x-text="grupo.nombre"></h2>
+      <div class="mt-3 space-y-3">
+        <template x-for="p in grupo.parametros" :key="p.clave">
+          <article class="rounded-lg border border-borde bg-white p-4" :aria-label="p.nombre">
+            <div class="flex flex-wrap items-start gap-3">
+              <div class="min-w-[220px] flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-semibold" x-text="p.nombre"></h3>
+                  <span class="rounded px-2 py-0.5 text-xs font-medium" :class="p.ambito === 'legal' ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'" x-text="p.ambito === 'legal' ? 'Legal' : 'Del negocio'"></span>
+                </div>
+                <p class="mt-1 text-sm text-gray-600" x-show="p.descripcion" x-text="p.descripcion"></p>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-semibold tabular-nums" x-text="p.vigente ? p.vigente.valorTexto : 'Sin valor vigente'" :class="p.vigente ? '' : 'text-red-700 text-base'"></p>
+                <p class="text-xs text-gray-500" x-show="p.vigente" x-text="p.vigente ? 'Vigente desde el ' + p.vigente.desde + (p.vigente.hasta ? ' hasta el ' + p.vigente.hasta : '') : ''"></p>
+              </div>
+            </div>
+            <p class="mt-2 text-xs text-gray-600" x-show="p.vigente && p.vigente.fuente"><span class="font-medium">Fuente:</span> <span x-text="p.vigente ? p.vigente.fuente : ''"></span></p>
+            <p class="mt-1 text-xs text-gray-500" x-show="p.vigente && p.vigente.notas" x-text="p.vigente ? p.vigente.notas : ''"></p>
+
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-secundario h-10 px-4 text-sm" @click="alternar(p.clave)" :aria-expanded="abierto === p.clave"
+                      x-text="(abierto === p.clave ? 'Ocultar historial' : 'Ver historial') + ' (' + p.historial.length + ')'"></button>
+              <button type="button" class="btn btn-primario h-10 px-4 text-sm" x-show="d.puedeEditar && p.editable" @click="abrirFormulario(p)">Registrar valor nuevo</button>
+            </div>
+
+            <!-- Registrar un valor nuevo -->
+            <form x-show="formulario && formulario.clave === p.clave" x-cloak @submit.prevent="registrar()" class="mt-4 rounded-lg border border-borde bg-fondo p-4" :aria-label="'Valor nuevo de ' + p.nombre">
+              <div x-show="errF" x-cloak role="alert" class="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errF"></div>
+              <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label :for="'v-' + p.clave" class="etiqueta" x-text="p.tipo === 'porcentaje' ? 'Valor nuevo (%)' : 'Valor nuevo'"></label>
+                  <input :id="'v-' + p.clave" class="campo tabular-nums" x-model="formulario.valor" inputmode="decimal" maxlength="20" autocomplete="off" required>
+                </div>
+                <div>
+                  <label :for="'d-' + p.clave" class="etiqueta">Rige desde</label>
+                  <input :id="'d-' + p.clave" class="campo" type="date" x-model="formulario.vigente_desde" required>
+                </div>
+                <div class="sm:col-span-2">
+                  <label :for="'f-' + p.clave" class="etiqueta" x-text="p.ambito === 'legal' ? 'Fuente legal (acuerdo, decreto o artículo)' : 'Fuente o motivo (opcional)'"></label>
+                  <input :id="'f-' + p.clave" class="campo" x-model="formulario.fuente" maxlength="500" autocomplete="off" :required="p.ambito === 'legal'">
+                </div>
+                <div class="sm:col-span-2">
+                  <label :for="'n-' + p.clave" class="etiqueta">Notas (opcional)</label>
+                  <input :id="'n-' + p.clave" class="campo" x-model="formulario.notas" maxlength="1000" autocomplete="off">
+                </div>
+              </div>
+              <p class="mt-2 text-xs text-gray-500">El valor que rige en esa fecha se cierra el día anterior. Si fue un error, después se puede anular desde el historial.</p>
+              <div class="mt-3 flex justify-end gap-2">
+                <button type="button" class="btn btn-secundario h-10 px-4" @click="formulario = null">Cancelar</button>
+                <button type="submit" class="btn btn-primario h-10 px-5" :disabled="guardando" x-text="guardando ? 'Guardando…' : 'Registrar'"></button>
+              </div>
+            </form>
+
+            <!-- Historial -->
+            <div x-show="abierto === p.clave" x-cloak class="mt-4 overflow-x-auto">
+              <table class="w-full min-w-[640px] text-left text-sm">
+                <caption class="sr-only" x-text="'Historial de ' + p.nombre"></caption>
+                <thead class="bg-fondo text-xs uppercase tracking-wide text-gray-500">
+                  <tr><th class="px-3 py-2 font-medium">Valor</th><th class="px-3 py-2 font-medium">Desde</th><th class="px-3 py-2 font-medium">Hasta</th><th class="px-3 py-2 font-medium">Fuente</th><th class="px-3 py-2 font-medium">Registró</th><th class="px-3 py-2 font-medium">Estado</th></tr>
+                </thead>
+                <tbody class="divide-y divide-borde">
+                  <template x-for="h in p.historial" :key="h.id">
+                    <tr :class="h.anulado ? 'text-gray-400' : ''">
+                      <td class="px-3 py-2 font-medium tabular-nums" :class="h.anulado ? 'line-through' : ''" x-text="h.valorTexto"></td>
+                      <td class="whitespace-nowrap px-3 py-2 tabular-nums" x-text="h.desde"></td>
+                      <td class="whitespace-nowrap px-3 py-2 tabular-nums" x-text="h.hasta || 'Sin fecha de fin'"></td>
+                      <td class="px-3 py-2 text-xs" x-text="h.fuente || '—'"></td>
+                      <td class="px-3 py-2 text-xs"><span x-text="h.registradoPor"></span><br><span class="text-gray-500" x-text="h.registradoEn"></span></td>
+                      <td class="px-3 py-2 text-xs">
+                        <template x-if="h.anulado"><span>Anulado: <span x-text="h.anuladoMotivo"></span> (<span x-text="h.anuladoPor"></span>, <span x-text="h.anuladoEn"></span>)</span></template>
+                        <template x-if="!h.anulado">
+                          <div>
+                            <span x-text="h.vigente ? 'Vigente' : 'Histórico'" :class="h.vigente ? 'font-semibold text-green-800' : ''"></span>
+                            <button type="button" class="ml-2 text-red-700 underline" x-show="d.puedeEditar && p.editable && anulando !== h.id" @click="anulando = h.id; motivo = ''; errA = ''">Anular</button>
+                            <form x-show="anulando === h.id" x-cloak @submit.prevent="anular(h.id)" class="mt-2 flex flex-wrap items-center gap-2">
+                              <label :for="'m-' + h.id" class="sr-only">Motivo de la anulación</label>
+                              <input :id="'m-' + h.id" class="campo h-9 min-w-[200px] flex-1 text-xs" x-model="motivo" placeholder="Motivo (obligatorio)" maxlength="500" required>
+                              <button type="submit" class="btn btn-secundario h-9 px-3 text-xs" :disabled="guardando">Confirmar</button>
+                              <button type="button" class="h-9 px-2 text-xs underline" @click="anulando = null">Cancelar</button>
+                              <p x-show="errA" role="alert" class="w-full text-xs text-red-800" x-text="errA"></p>
+                            </form>
+                          </div>
+                        </template>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </template>
+      </div>
+    </section>
+  </template>
+
+  <p x-show="grupos.length === 0" x-cloak class="mt-6 rounded-lg border border-borde bg-white px-4 py-8 text-center text-sm text-gray-500">Todavía no hay parámetros definidos.</p>
+</div>
+
+<script src="<%= asset('/js/config-parametros.js') %>"></script>

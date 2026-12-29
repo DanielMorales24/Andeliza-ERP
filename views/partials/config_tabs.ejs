@@ -1,10 +1,12 @@
 <%
+  // Cada pestaña se muestra solo a quien puede abrirla (el servidor igual protege cada ruta)
   const pestanasConfig = [
-    { clave: 'negocio', ruta: '/configuracion', nombre: 'Negocio' },
-    { clave: 'usuarios', ruta: '/configuracion/usuarios', nombre: 'Usuarios' },
-    { clave: 'roles', ruta: '/configuracion/roles', nombre: 'Roles y permisos' },
-    { clave: 'auditoria', ruta: '/configuracion/auditoria', nombre: 'Auditoría' },
-  ];
+    { clave: 'negocio', ruta: '/configuracion', nombre: 'Negocio', permiso: ['configuracion', 'ver'] },
+    { clave: 'usuarios', ruta: '/configuracion/usuarios', nombre: 'Usuarios', permiso: ['configuracion', 'ver'] },
+    { clave: 'roles', ruta: '/configuracion/roles', nombre: 'Roles y permisos', permiso: ['configuracion', 'ver'] },
+    { clave: 'parametros', ruta: '/configuracion/parametros', nombre: 'Parámetros', permiso: ['parametros', 'ver'] },
+    { clave: 'auditoria', ruta: '/configuracion/auditoria', nombre: 'Auditoría', permiso: ['configuracion', 'ver'] },
+  ].filter(function (p) { return !locals.usuarioActual || locals.usuarioActual.tiene(p.permiso[0], p.permiso[1]); });
 %>
 <nav aria-label="Secciones de configuración" class="-mx-4 mb-5 overflow-x-auto border-b border-borde px-4 sm:-mx-6 sm:px-6">
   <ul class="flex min-w-max gap-1">

@@ -38,7 +38,8 @@ module.exports = {
     moneda: 'L',
     formatoFecha: 'DD/MM/YYYY',
     zonaHoraria: 'America/Tegucigalpa',
-    tasasImpuesto: 0.15,
+    // Las tasas de impuesto NO van aquí: son datos legales con historial y fuente, en la tabla parametros
+    // (Fase A, ADR 007). Configuración, Parámetros.
     paleta: 'azul-deportivo',
   },
 
@@ -181,15 +182,8 @@ module.exports = {
       { clave: 'NIT', nombre: 'NIT' },
     ],
 
-    // Tasas de impuesto sobre ventas, en porcentaje
-    tasasImpuesto: [
-      { valor: 0, nombre: 'Exento (0 %)' },
-      { valor: 12, nombre: 'IVA de Guatemala (12 %)' },
-      { valor: 13, nombre: 'IVA de El Salvador y Costa Rica (13 %)' },
-      { valor: 15, nombre: 'ISV de Honduras (15 %)' },
-      { valor: 16, nombre: 'IVA de México (16 %)' },
-      { valor: 18, nombre: 'ISV de Honduras para bebidas y tabaco (18 %)' },
-    ],
+    // Las tasas de impuesto sobre ventas salen de la tabla parametros (Fase A, ADR 007): models/parametros.js,
+    // tasasDeImpuestoVigentes(). Cada instancia siembra las de su país.
 
     // Paletas de la marca (decisión D-11). Todas cumplen las reglas de utils/colores.js:
     // texto blanco legible sobre el primario (WCAG AA, 4.5:1) y un acento que se distingue de él.

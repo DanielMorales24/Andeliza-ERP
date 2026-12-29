@@ -8,7 +8,7 @@ document.addEventListener('alpine:init', function () {
     return {
       d: { negocio: {}, maestro: { paletas: [], unidades: [], tiposVariante: [], categoriasGasto: [], tiposIngreso: [], metodosPago: [], monedas: [], formatosFecha: [], zonasHorarias: [], tasasImpuesto: [] }, usoUnidades: {} },
       paleta: '', paletaGuardada: '',
-      r: { moneda: '', formatoFecha: '', zonaHoraria: '', tasaImpuesto: 15 },
+      r: { moneda: '', formatoFecha: '', zonaHoraria: '', tasaImpuesto: null },
       c: { unidades: [], tiposVariante: [], opcionesVariante: {}, categoriasGasto: [], tiposIngreso: [], metodosPago: [] },
       guardandoP: false, guardandoR: false, guardandoC: false, errP: '', errR: '', errC: '',
 
