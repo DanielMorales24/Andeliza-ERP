@@ -20,6 +20,16 @@ Cada negocio tiene su propia instancia: un proyecto de Vercel y un proyecto de S
 | JCL Sport | `andeliza-jcl-sport.vercel.app` | Producción (comprobante interno) |
 | Las Flores | Su propio proyecto | Producción (factura con CAI del SAR) |
 
+**Rotación de bases: el plan free de Supabase permite 2 proyectos activos, y hay 3.** Por diseño, una base queda pausada:
+- cuando se trabaja en desarrollo, se pausa JCL Sport o Las Flores;
+- cuando se trabaja en producción, se pausa desarrollo.
+
+**Una base pausada no está rota.**
+- Su `/salud` responde `500 "sin conexión"`.
+- Si es JCL Sport o Las Flores, el workflow *Salud de producción* falla, y la alerta de Telegram también sale.
+- **Las bases inactivas generan alertas de salud esperadas.** Solo se reacciona si quien rota las bases avisa que es una caída real; por ejemplo, porque acaba de activar esa base y no responde.
+- Antes de migrar o verificar una base, hay que activarla.
+
 **En producción no se hacen ventas de prueba.** En Las Flores, una venta de prueba consume un número del rango CAI autorizado por el SAR, que no se puede devolver; en cualquier instancia deja un asiento contable que después hay que anular. Lo que exige cobrar, anular o subir archivos se prueba en desarrollo.
 
 ## 2. Variables de entorno
@@ -417,6 +427,15 @@ El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la direcci
 **Probarlo a mano:** `gh workflow run cron-salud.yml` y después `gh run watch`. En el resumen de la ejecución aparece el estado de cada instancia.
 
 **Estado (13 de diciembre de 2026): verificado y activo.** Ejecución manual exitosa, respondiendo 200 en ambas instancias. `CRON_SECRET` está configurado en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub.
+
+**Una ejecución en rojo puede ser la rotación de bases** (sección 1): la instancia cuya base está pausada falla a propósito. No es una alerta que requiera acción.
+
+## 13. Archivos locales que no van al repositorio
+
+**Los archivos de investigación (`reports/` y `research_notes/`) son locales y no van al repositorio.**
+- Se generaron en la fase A del análisis ERP: el informe consolidado con 377 URL y las notas por fabricante.
+- Están en `.gitignore`.
+- El resumen que sí se versiona está en [`docs/evidencias/erp-analisis/resumen-investigacion.md`](evidencias/erp-analisis/resumen-investigacion.md).
 
 **Qué significa una ejecución en rojo:**
 

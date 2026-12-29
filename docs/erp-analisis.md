@@ -5,7 +5,7 @@
 - **Código auditado:** `main` en `e8cab6f` (27 tablas, migraciones 01 a 11, `db/functions.sql` de 1 639 líneas, controladores, modelos y rutas).
 - **Referencias:** documentación oficial de SAP Business One 10.0 (SP 2611), Oracle NetSuite (Service Descriptions v121526, vigente desde el 15-dic-2026), Microsoft Dynamics 365 Business Central (Licensing Guide de diciembre de 2026), Odoo 19.0 (contrastado con 18.0 y 20.0) y ERPNext v16. Para Honduras se distingue la fuente **oficial** de la **secundaria**.
 - **Actualizado el 29-dic-2026 al cerrar la Fase A** ([bitácora](bitacora/2026-12-29-fase-a-cimientos.md)): la herramienta de migraciones, las funciones por módulo, los parámetros con historial y la fecha de Honduras en el CAI ya existen. Lo que cambió del plan está marcado «Fase A».
-- **Material de respaldo:** las notas por fabricante están en `research_notes/ERPs de referencia para Andeliza/` y el informe consolidado, con las 377 URL citadas, en `reports/ERPs de referencia para Andeliza.md`.
+- **Material de respaldo:** el [resumen de la investigación](evidencias/erp-analisis/resumen-investigacion.md) (fabricantes, versiones, regla de las fuentes y la matriz de la normativa hondureña). Las notas completas por fabricante y el informe con las 377 URL son locales y no van al repositorio ([operación, sección 13](operacion.md#13-archivos-locales-que-no-van-al-repositorio)).
 
 **Convenciones**
 
