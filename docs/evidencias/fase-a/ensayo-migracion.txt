@@ -1,7 +1,8 @@
 # Fase A, fase 2 (base): ensayo de la migración sobre una copia armada como desarrollo y producción (29-dic-2026)
 #
 # Por qué un ensayo: la base de desarrollo (ANDELIZA DEMO) estaba pausada por la rotación del plan free de Supabase
-# (dos bases activas de tres; docs/operacion.md §1). Se aplica en desarrollo en su próxima ventana activa (comandos al final).
+# (dos bases activas de tres; docs/operacion.md §1), y una copia permite medir los datos antes y después sin tocar
+# ninguna base real.
 #
 # La copia: PostgreSQL 15.20 local, base andeliza_ensayo, armada A MANO como se instalaron las bases reales hasta la
 # semana 10: migraciones 01-11, db/functions.sql y db/seguridad.sql de la etiqueta semana-10, y db/seed.sql del
@@ -149,8 +150,3 @@ Contador: el menú Configuración lleva a /configuracion/parametros; pestañas v
 Contador: /configuracion/usuarios -> 403
    Capturas: parametros-vigentes.png, parametros-registrar.png, parametros-historial.png, parametros-anulado.png,
    configuracion-tasas.png y parametros-contador.png (cuentas de ejemplo de db/seed.sql en la base local).
-
-## 6. Pendiente: aplicar en desarrollo en su ventana activa
-   npm run migrar -- --sesion                                                 # estado: debe decir «ANDELIZA DEMO»
-   npm run migrar -- --sesion --linea-base 11 --confirmar "<nombre que muestre el estado>"
-   npm run migrar -- --sesion --aplicar --confirmar "<nombre que muestre el estado>"
