@@ -167,6 +167,7 @@ Todo en local con PostgreSQL 15.20 portable (EnterpriseDB, firma verificada), qu
   - la prueba de compatibilidad, que yo pedí;
   - el refuerzo de la prueba de M3;
   - tres arreglos encontrados en el ensayo: `--sesion`, la línea base obligatoria y el estado «Programado».
+  - al cerrar, que las pruebas de la herramienta borren sus carpetas temporales: quedaban 455 en la carpeta temporal del sistema (commit `ba3306d`).
 - **En `/salud`, el cuerpo sano no cambia**, para no romper el contrato que ya conocen el workflow y las pruebas.
 - **Las seis decisiones técnicas de arriba.**
 
