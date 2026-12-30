@@ -4,6 +4,7 @@
 const { Client } = require('pg');
 const B = require('../soporte/base');
 const H = require('../soporte/http');
+const { textoDe } = require('../soporte/pdf');
 
 const CAI = (n) => `AAAAA${n}-BBBBBB-CCCCCC-DDDDDD-EEEEEE-FF`;
 let admin;
@@ -362,9 +363,18 @@ describe('desde las pantallas', () => {
   });
 
   // Si falla: la reimpresión de una factura fiscal no sale, o la de una venta anterior a la Fase B1 deja de salir.
-  test('el PDF sale para la factura fiscal nueva y para la del formato anterior', async () => {
-    await activarCai();
-    const { venta_id: id } = await vender({ clienteId: cliente });
-    expect((await admin.get(`/facturas/${id}/pdf`)).headers['content-type']).toMatch(/pdf/);
+  test('el PDF de una factura de la sucursal sale de su documento fiscal; el total en letras, solo si se enciende', async () => {
+    await activarCai({ punto: puntoB, n: 2 });
+    const { venta_id: id } = await vender({ clienteId: cliente, opciones: { punto_emision_id: puntoB } });
+    const pdf = async () => { const r = await admin.get(`/facturas/${id}/pdf`).buffer().parse((res, listo) => { const t = []; res.on('data', (x) => t.push(x)); res.on('end', () => listo(null, Buffer.concat(t))); }); return textoDe(r.body); };
+    const doc = await documentoDe(id);
+    const t = await pdf();
+    expect(t).toContain(`No. ${doc.numero}`);
+    expect(t).toContain(`Rango autorizado: ${doc.rango_desde} al ${doc.rango_hasta}`);
+    expect(t).toContain(`${doc.emisor.establecimiento.nombre}: ${doc.emisor.establecimiento.direccion}`);
+    expect(t).toMatch(/Importe gravado 15 %\nL 100\.00\nISV 15 %\nL 15\.00\n/);
+    expect(t).not.toContain('Son: ');
+    await B.consulta("SELECT registrar_parametro('facturacion.imprimir_total_en_letras', 'true', hoy_negocio(), NULL, 'Prueba', NULL)");
+    expect(await pdf()).toContain('Son: CIENTO QUINCE LEMPIRAS CON 00/100');
   });
 });
