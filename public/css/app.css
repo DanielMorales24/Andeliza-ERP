@@ -52,6 +52,14 @@ textarea.campo { resize: vertical; min-height: 4.5rem; }
 .ins-bajo { background: #fffbeb; color: #b45309; }
 .ins-agotado { background: #fef2f2; color: #b91c1c; }
 
+/* Con qué factura sale la venta (Fase B1): el indicador de la barra, el carrito y el asistente de cobro. El texto dice
+   siempre lo mismo que el color, para quien no lo distingue. */
+.tipo-factura { display: inline-flex; align-items: center; gap: .375rem; padding: .375rem .625rem; border: 1px solid currentColor; border-radius: .5rem; font-size: .75rem; line-height: 1.25; }
+.tipo-fiscal { background: #ecfdf5; color: #047857; }
+.tipo-interna { background: #f3f4f6; color: #4b5563; }
+.tipo-elegida { background: #fffbeb; color: #92400e; }
+.tipo-bloqueada { background: #fef2f2; color: #b91c1c; }
+
 /* Interruptor (switch) sobre un checkbox */
 input.interruptor {
   appearance: none; -webkit-appearance: none; position: relative; flex: none; cursor: pointer;

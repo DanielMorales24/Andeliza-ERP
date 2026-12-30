@@ -78,8 +78,8 @@ test('un negocio que deja de estar registrado no cobra ISV, y vuelve a cobrarlo 
   await page.goto('/configuracion/facturacion');
   await cambiar('Registrar el negocio en el SAR');
   await expect(page.getByText(/está registrado en el SAR: cobra ISV/)).toBeVisible();
-  await page.getByLabel('Comprobantes internos').selectOption('no_incluir');
-  await page.locator('form').filter({ hasText: 'Comprobantes internos' }).getByRole('button', { name: 'Guardar' }).click();
+  await page.getByLabel('Facturas internas').selectOption('no_incluir');
+  await page.locator('form').filter({ hasText: 'Facturas internas' }).getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Cambios guardados')).toBeVisible();
   await page.goto('/pos');
   await expect(carrito(page).getByRole('button', { name: 'Cobrar L 100.00' })).toBeVisible();   // interna sin ISV

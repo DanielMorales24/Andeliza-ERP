@@ -3,6 +3,60 @@
 
 <div x-data="configFacturacion" @keydown.escape.window="cerrar()" class="grid items-start gap-6 xl:grid-cols-2">
 
+  <%# La guía (ADR 014): qué falta para dar facturas con CAI. Solo existe en un negocio registrado en el SAR; a los demás
+      no se les pide nada. El servidor la recalcula con cada cambio (utils/guiaFiscal.js). %>
+  <section x-show="guia.aplica" x-cloak class="rounded-lg border bg-white p-5 xl:col-span-2" :class="guia.completa ? 'border-emerald-300' : 'border-amber-300'" aria-labelledby="t-guia" data-guia>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="t-guia" class="font-titulo text-xl font-semibold" x-text="guia.completa ? 'Configuración fiscal completa — puedes emitir facturas fiscales' : 'Completa la configuración fiscal'"></h2>
+      <button type="button" class="btn-texto" x-show="guia.completa" :aria-expanded="verGuia ? 'true' : 'false'" aria-controls="guia-pasos" @click="verGuia = !verGuia" x-text="verGuia ? 'Ocultar los datos' : 'Ver los datos'"></button>
+      <p class="text-sm font-medium tabular-nums text-gray-600" x-show="!guia.completa" x-text="guia.listos + ' de ' + guia.total + ' datos'"></p>
+    </div>
+    <div x-show="!guia.completa">
+      <div class="mt-3 h-2 overflow-hidden rounded-full bg-fondo" role="progressbar" aria-label="Avance de la configuración fiscal" aria-valuemin="0" :aria-valuemax="guia.total" :aria-valuenow="guia.listos">
+        <div class="h-full rounded-full bg-primario transition-all" :style="'width: ' + (guia.total ? guia.listos / guia.total * 100 : 0) + '%'"></div>
+      </div>
+      <p class="mt-3 text-sm text-gray-600">Mientras falte algo, las ventas salen con factura interna. Puedes guardar un paso hoy y seguir otro día.</p>
+    </div>
+    <ol id="guia-pasos" class="mt-4 grid gap-4 lg:grid-cols-3" x-show="!guia.completa || verGuia">
+      <template x-for="(p, i) in guia.pasos" :key="p.clave">
+        <li class="flex flex-col rounded-lg border border-borde p-4" :data-paso-guia="p.clave">
+          <h3 class="flex items-center gap-2 font-semibold">
+            <span class="flex h-6 w-6 flex-none items-center justify-center rounded-full text-xs" :class="p.listo ? 'bg-emerald-600 text-white' : 'bg-fondo text-gray-700'" x-text="p.listo ? '✓' : i + 1" aria-hidden="true"></span>
+            <span x-text="p.titulo"></span>
+          </h3>
+          <ul class="mt-3 flex-1 space-y-2 text-sm">
+            <template x-for="x in p.datos" :key="x.clave">
+              <li class="flex gap-2" :data-dato="x.clave" :data-estado="x.estado">
+                <span class="w-4 flex-none text-center font-bold" :class="x.estado === 'listo' ? 'text-emerald-600' : 'text-amber-700'" x-text="x.estado === 'listo' ? '✓' : (x.estado === 'falta' ? '✗' : '?')" aria-hidden="true"></span>
+                <span class="min-w-0">
+                  <span class="font-medium" x-text="x.nombre"></span>
+                  <span x-show="x.estado !== 'listo'" class="text-amber-700" x-text="x.estado === 'falta' ? '· Falta' : '· Por confirmar'"></span>
+                  <span class="block break-words text-xs text-gray-600" x-show="x.detalle" x-text="x.detalle"></span>
+                </span>
+              </li>
+            </template>
+          </ul>
+          <template x-if="p.clave === 'negocio' && !p.listo"><a href="/configuracion" class="btn btn-secundario mt-4 h-10">Completar en Negocio</a></template>
+          <template x-if="p.clave === 'punto' && !p.listo">
+            <div class="mt-3">
+              <p class="text-xs text-gray-600">Son los dos primeros grupos del rango que autorizó el SAR. Si tu constancia dice otros, cámbialos antes de registrar el CAI.</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button type="button" class="btn btn-secundario h-10 flex-1 px-3" @click="editarPredeterminado('establecimiento')">Cambiar establecimiento</button>
+                <button type="button" class="btn btn-secundario h-10 flex-1 px-3" @click="editarPredeterminado('punto')">Cambiar punto</button>
+              </div>
+            </div>
+          </template>
+          <template x-if="p.clave === 'cai' && !p.listo">
+            <div class="mt-4">
+              <button type="button" class="btn btn-primario h-10 w-full" :disabled="!guia.pasos[0].listo" @click="abrirCai()">Registrar el CAI</button>
+              <p class="mt-2 text-xs text-gray-600" x-show="!guia.pasos[0].listo">Primero completa los datos del negocio: van impresos en cada factura.</p>
+            </div>
+          </template>
+        </li>
+      </template>
+    </ol>
+  </section>
+
   <!-- El régimen fiscal y las reglas del ISV -->
   <section class="rounded-lg border border-borde bg-white p-5 xl:col-span-2" aria-labelledby="t-isv">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -10,7 +64,7 @@
         <h2 id="t-isv" class="font-titulo text-xl font-semibold">Régimen fiscal e ISV</h2>
         <p class="mt-1 text-sm text-gray-600" data-regimen x-text="registrado
           ? 'El negocio está registrado en el SAR: cobra ISV según el impuesto de cada producto.'
-          : 'El negocio no está registrado en el SAR: no cobra ISV y todas sus ventas salen con comprobante interno.'"></p>
+          : 'El negocio no está registrado en el SAR: no cobra ISV y todas sus ventas salen con factura interna. No tiene que completar nada más.'"></p>
       </div>
       <button type="button" class="btn btn-secundario h-10 px-4" @click="abrirRegimen()">Cambiar régimen</button>
     </div>
@@ -22,7 +76,7 @@
         </select>
       </div>
       <div>
-        <label for="i-internas" class="etiqueta">Comprobantes internos</label>
+        <label for="i-internas" class="etiqueta">Facturas internas</label>
         <select id="i-internas" class="campo" x-model="fi.internas">
           <option value="incluir">Cobran ISV</option>
           <option value="no_incluir">No cobran ISV</option>
@@ -43,6 +97,10 @@
       <button type="button" class="btn btn-secundario h-10 px-4" x-show="registrado" @click="abrirCai()">Nuevo CAI</button>
     </div>
     <p class="mt-1 text-sm text-gray-600" x-text="modoTexto"></p>
+    <div x-show="!registrado" class="mt-4 rounded-lg bg-fondo px-4 py-3 text-sm text-gray-600">
+      <p>Es opcional. Si el negocio se registra en el SAR, aquí se le guía paso a paso para dar facturas con CAI.</p>
+      <button type="button" class="btn btn-secundario mt-3 h-10 px-4" @click="abrirRegimen()">Activar la facturación con CAI</button>
+    </div>
 
     <ul class="mt-4 space-y-3">
       <template x-for="k in cais" :key="k.id">
@@ -61,7 +119,7 @@
           </div>
         </li>
       </template>
-      <li x-show="cais.length === 0 && registrado" class="rounded-lg border border-borde px-4 py-6 text-center text-sm text-gray-500">Todavía no hay ningún CAI: las ventas salen con comprobante interno.</li>
+      <li x-show="cais.length === 0 && registrado" class="rounded-lg border border-borde px-4 py-6 text-center text-sm text-gray-500">Todavía no hay ningún CAI: las ventas salen con factura interna.</li>
     </ul>
   </section>
 
@@ -161,7 +219,7 @@
           <div>
             <label for="c-proximo" class="etiqueta">Próximo número a emitir</label>
             <input id="c-proximo" class="campo tabular-nums" x-model="fc.primer_numero" maxlength="19" autocomplete="off" aria-describedby="a-proximo">
-            <p id="a-proximo" class="mt-1 text-xs text-gray-500">Solo si ya se usaron números de este CAI en otro sistema o en talonario. Vacío: el inicio del rango.</p>
+            <p id="a-proximo" class="mt-1 text-xs text-gray-500">Solo si ya se usaron números de este CAI en otro sistema o en talonario. Es el que sigue al último número usado. Vacío: el inicio del rango.</p>
           </div>
           <div>
             <label for="c-fecha" class="etiqueta">Fecha límite de emisión</label>

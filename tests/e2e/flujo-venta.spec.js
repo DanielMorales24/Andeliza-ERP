@@ -37,7 +37,7 @@ test('el administrador cobra una venta en efectivo, ve el comprobante y el stock
   // Comprobar: el comprobante en pantalla
   const comprobante = A.comprobante(page);
   await expect(comprobante).toBeVisible();
-  await expect(comprobante.getByText('Comprobante interno')).toBeVisible();
+  await expect(comprobante.getByText('Factura interna')).toBeVisible();
   await expect(comprobante.getByText(/^No\. INT-\d+$/)).toBeVisible();
   await expect(comprobante.getByText('Pagó con Efectivo')).toBeVisible();
   await expect(comprobante.getByRole('link', { name: 'Imprimir PDF' })).toBeVisible();

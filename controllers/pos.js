@@ -14,8 +14,8 @@ const Telegram = require('../services/telegramService');
 const Avisos = require('../services/avisosService');
 const { enSegundoPlano } = require('../utils/segundoPlano');
 
-// Con qué se factura, y si la persona puede elegir: el selector «fiscal o interna» solo existe con un CAI
-// activo y para quien tiene el permiso (Fase B1)
+// Con qué se factura, y si la persona puede elegir. El indicador «con qué factura sale» está siempre en la caja; es
+// además un selector con un CAI activo y para quien tiene el permiso, que de fábrica es todo el que cobra (ADR 014)
 async function facturacionPara(usuario) {
   const f = await Fiscal.modoFacturacion();
   return { ...f, puedeElegir: f.modo === 'sar' && usuario.tiene('pos', 'factura_interna') };
@@ -44,6 +44,7 @@ async function index(req, res, next) {
         facturas: req.user.tieneAlguno([['facturas', 'ver'], ['facturas', 'ver_propias']]) && config.funcionalidades.facturas === true,
         crearCliente: req.user.tiene('clientes', 'crear'),
         cobrar: req.user.tiene('pos', 'crear'),
+        configurar: req.user.tiene('configuracion', 'ver'),
       },
     };
     res.render('pos/index', { titulo: 'Punto de venta', datos });
@@ -160,7 +161,7 @@ async function cobrar(req, res, next) {
     // necesita su permiso solo cuando hay un CAI: sin él, todas las ventas son internas.
     const eleccion = V.texto(b.tipo_factura) ? V.eleccion(b.tipo_factura, 'El tipo de factura', ['fiscal', 'interna']) : null;
     if (eleccion === 'interna' && !req.user.tiene('pos', 'factura_interna') && (await Fiscal.modoFacturacion()).modo === 'sar') {
-      return res.status(403).json({ error: 'Tu rol no puede dar un comprobante interno cuando el negocio factura con CAI.' });
+      return res.status(403).json({ error: 'Tu rol no puede dar una factura interna cuando el negocio factura con CAI.' });
     }
 
     // «Notificar por Telegram» (Semana 9, ADR-004): no cambia la venta, solo si se avisa al cliente

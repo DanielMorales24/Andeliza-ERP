@@ -27,6 +27,8 @@ document.addEventListener('alpine:init', function () {
       pendiente: false,
       notificar: false,    // «Notificar por Telegram» (Semana 9, ADR-004): desmarcada en cada venta nueva
       metodo: '',          // método de pago de la venta de contado
+      menuTipo: false,          // las opciones del indicador «con qué factura sale»
+      enlaceCobro: null,        // dónde se arregla el error del cobro, si el servidor lo dice
       tipoFactura: 'interna',   // 'fiscal' con un CAI activo; la persona puede cambiarlo si tiene el permiso
       exonerada: false,         // el comprador está exonerado del ISV (art. 11.4): pide al menos uno de los tres números
       exo: { orden_compra: '', constancia: '', registro_sag: '' },
@@ -316,17 +318,40 @@ document.addEventListener('alpine:init', function () {
         this.d.facturacion = f;
         if (cambio) this.tipoFactura = this.tipoInicial();
       },
-      get etiquetaFacturacion() {
+      // Lo que dicen el indicador de arriba, el carrito y el asistente de cobro: qué se emite, con qué número y,
+      // si la factura fiscal no va a poder salir, por qué (d.facturacion.bloqueo, models/fiscal.js)
+      get nombreTipo() { return this.tipoFactura === 'fiscal' ? 'Factura fiscal (CAI)' : 'Factura interna'; },
+      get numeroTipo() {
         const f = this.d.facturacion;
         if (!f) return '';
-        if (this.tipoFactura === 'interna') return 'Comprobante interno ' + (f.modo === 'sar' ? f.siguienteInterna : f.siguiente);
-        if (f.sinCai) return 'El punto ' + f.punto + ' no tiene un CAI activo: no se puede dar factura';
-        if (f.dias < 0) return 'El CAI venció: no se puede dar factura';
-        return 'Factura ' + f.siguiente + (f.restantes <= 5 ? ' (quedan ' + f.restantes + ')' : '');
+        if (this.tipoFactura === 'fiscal') return f.siguiente || '';
+        return f.modo === 'sar' ? f.siguienteInterna : f.siguiente;
       },
-      get avisoFacturacion() {
+      get fiscalBloqueada() { return this.tipoFactura === 'fiscal' && !!(this.d.facturacion || {}).bloqueo; },
+      get avisoTipo() {
         const f = this.d.facturacion;
-        return !!f && this.tipoFactura === 'fiscal' && (f.sinCai || f.restantes <= 5 || f.dias < 0);
+        if (!f || this.tipoFactura !== 'fiscal') return '';
+        if (f.bloqueo) return f.bloqueo + ' No se puede dar factura fiscal.';
+        return f.restantes <= 5 ? 'Quedan ' + f.restantes + ' números del CAI.' : '';
+      },
+      // Verde: fiscal. Rojo: fiscal que se va a rechazar. Ámbar: interna elegida pudiendo dar fiscal. Gris: solo interna
+      get tonoTipo() {
+        if (this.tipoFactura === 'fiscal') return this.fiscalBloqueada ? 'tipo-bloqueada' : 'tipo-fiscal';
+        return this.d.facturacion && this.d.facturacion.modo === 'sar' ? 'tipo-elegida' : 'tipo-interna';
+      },
+      get opcionesDeTipo() {
+        const f = this.d.facturacion;
+        if (!f || f.modo !== 'sar') return [];
+        return [
+          { clave: 'fiscal', nombre: 'Factura fiscal (CAI)', detalle: f.bloqueo || 'La siguiente es ' + f.siguiente + '.' },
+          { clave: 'interna', nombre: 'Factura interna', detalle: 'La siguiente es ' + f.siguienteInterna + '. No es válida para crédito fiscal.' },
+        ];
+      },
+      elegirTipo(tipo, enfocar) {
+        this.tipoFactura = tipo;
+        this.menuTipo = false;
+        this.cambioDatos();
+        if (enfocar) this.$nextTick(() => document.getElementById('pos-tipo').focus());
       },
       // Una exoneración es de un cliente con nombre y siempre va en factura fiscal
       get puedeExonerar() { return this.d.isv.regimen === 'registrado' && this.tipoFactura === 'fiscal' && !!this.cliente; },
@@ -537,7 +562,9 @@ document.addEventListener('alpine:init', function () {
       abrirCobro() {
         if (!this.carrito.length || this.cobrando) return;
         if (!this.avisoPosible) this.notificar = false;
+        this.menuTipo = false;
         this.errorCobro = '';
+        this.enlaceCobro = null;
         this.dirPaso = 'adelante';
         this.paso = 'forma';
         this.mcobro = true;
@@ -620,6 +647,7 @@ document.addEventListener('alpine:init', function () {
       async cobrar() {
         if (this.cobrando || !this.carrito.length) return;
         this.errorCobro = '';
+        this.enlaceCobro = null;
         this.cobrando = true;
         // Mismo cobro reintentado = misma clave: el servidor devuelve la venta que ya existe en vez de crear otra.
         // Se guarda ANTES de enviar: si la red se cae o la página se recarga a medio cobro, el reintento la reusa.
@@ -654,6 +682,7 @@ document.addEventListener('alpine:init', function () {
           this.errorCobro = e.red
             ? 'No se pudo confirmar la venta por la conexión. Revisa tu internet y vuelve a tocar Cobrar: no se duplicará.'
             : e.message;
+          this.enlaceCobro = e.enlace || null;
           if (!e.red) this.refrescarCatalogo(true);
         } finally {
           this.cobrando = false;

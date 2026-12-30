@@ -58,7 +58,11 @@
       window.location.href = '/login';
       throw new Error((datos && datos.error) || 'Tu sesión expiró.');
     }
-    if (!respuesta.ok) throw new Error((datos && datos.error) || 'No se pudo completar la acción.');
+    if (!respuesta.ok) {
+      const err = new Error((datos && datos.error) || 'No se pudo completar la acción.');
+      if (datos && datos.enlace) err.enlace = datos.enlace;   // { href, texto }: dónde se arregla
+      throw err;
+    }
     return datos;
   };
 

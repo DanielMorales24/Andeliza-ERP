@@ -8,6 +8,45 @@
      @keydown.window="if ($event.key === '/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) { $event.preventDefault(); document.getElementById('pos-buscar').focus(); }"
      @visibilitychange.document="alVolver()">
 
+  <%# Indicador del tipo de factura (Fase B1, ADR 014): arriba a la derecha y siempre a la vista, en cualquier pantalla. Quien
+      cobra sabe qué va a emitir antes de cobrar. Con un CAI activo es también el selector; sin él, solo informa. %>
+  <template x-teleport="#cabecera-accion">
+    <div class="relative" x-show="d.facturacion" :inert="mcobro" @click.outside="menuTipo = false" @keydown.escape.stop="menuTipo = false; $refs.botonTipo.focus()">
+      <button type="button" x-ref="botonTipo" id="pos-tipo" class="tipo-factura" :class="tonoTipo" data-indicador-tipo
+              x-show="d.facturacion && d.facturacion.puedeElegir" aria-controls="pos-tipo-opciones" :aria-expanded="menuTipo ? 'true' : 'false'"
+              @click="menuTipo = !menuTipo; if (menuTipo) $nextTick(() => $refs.opcionesTipo.querySelector('[aria-checked=true]').focus())">
+        <span class="max-w-[5.5rem] text-left leading-tight sm:max-w-none">
+          <span class="sr-only">Esta venta sale con</span>
+          <span class="block font-semibold" x-text="nombreTipo"></span>
+          <span class="hidden text-[.6875rem] tabular-nums sm:block" x-text="numeroTipo || 'No se puede emitir'"></span>
+        </span>
+        <svg class="h-4 w-4 flex-none transition-transform" :class="menuTipo ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <p class="tipo-factura" :class="tonoTipo" x-show="d.facturacion && !d.facturacion.puedeElegir" data-indicador-tipo>
+        <span class="max-w-[5.5rem] leading-tight sm:max-w-none">
+          <span class="sr-only">Esta venta sale con</span>
+          <span class="block font-semibold" x-text="nombreTipo"></span>
+          <span class="hidden text-[.6875rem] tabular-nums sm:block" x-text="numeroTipo || 'No se puede emitir'"></span>
+        </span>
+      </p>
+
+      <div x-ref="opcionesTipo" id="pos-tipo-opciones" x-show="menuTipo" x-cloak
+           class="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-borde bg-white p-3 shadow-lg">
+        <p id="pos-tipo-titulo" class="px-1 text-sm font-semibold">¿Con qué factura sale esta venta?</p>
+        <div class="mt-2 space-y-2" role="radiogroup" aria-labelledby="pos-tipo-titulo">
+          <template x-for="o in opcionesDeTipo" :key="o.clave">
+            <button type="button" role="radio" class="cobro-opcion !p-3" :aria-checked="tipoFactura === o.clave ? 'true' : 'false'" :tabindex="tipoFactura === o.clave ? 0 : -1"
+                    @click="elegirTipo(o.clave, true)" @keydown="teclaOpcion($event)" @elegir-opcion="tipoFactura = o.clave; cambioDatos()">
+              <span class="cobro-marca" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+              <span class="min-w-0 flex-1 text-sm"><span class="block font-semibold" x-text="o.nombre"></span><span class="block text-xs text-gray-600" x-text="o.detalle"></span></span>
+            </button>
+          </template>
+        </div>
+        <p class="mt-2 px-1 text-xs text-gray-600">Vale solo para esta venta: la siguiente vuelve a empezar como factura fiscal.</p>
+      </div>
+    </div>
+  </template>
+
   <!-- ====================== CATÁLOGO ====================== -->
   <section aria-label="Catálogo de productos" class="min-w-0" :inert="mcobro">
 
@@ -244,17 +283,15 @@
 
         <!-- Totales y cobro -->
         <footer class="border-t border-borde bg-white px-4 pb-4 pt-3" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px))">
-          <%# Fase B1: fiscal o interna. Solo con un CAI activo y el permiso pos.factura_interna; si no, no hay nada que elegir %>
-          <div class="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-fondo p-1 text-sm" role="radiogroup" aria-label="Tipo de comprobante" x-show="d.facturacion && d.facturacion.puedeElegir" x-cloak>
-            <template x-for="o in [['fiscal', 'Factura fiscal'], ['interna', 'Comprobante interno']]" :key="o[0]">
-              <button type="button" role="radio" :aria-checked="tipoFactura === o[0]" class="h-9 rounded-md px-2 font-medium transition"
-                      :class="tipoFactura === o[0] ? 'bg-white text-primario shadow-sm' : 'text-gray-600'" @click="tipoFactura = o[0]; cambioDatos()" x-text="o[1]"></button>
-            </template>
+          <%# Fase B1 (ADR 014): con qué factura sale esta venta. Es lo mismo que dice el indicador de arriba; aquí se repite
+              porque en el celular el carrito tapa la barra. Si la fiscal no puede salir, dice por qué y dónde se arregla. %>
+          <div class="tipo-factura mb-3 w-full flex-wrap justify-between" :class="tonoTipo" x-show="d.facturacion" data-tipo-carrito>
+            <p class="min-w-0"><span class="font-semibold" x-text="nombreTipo"></span> <span class="tabular-nums" x-show="numeroTipo" x-text="numeroTipo"></span></p>
+            <button type="button" class="font-semibold underline underline-offset-2 lg:hidden" x-show="d.facturacion && d.facturacion.puedeElegir"
+                    @click="elegirTipo(tipoFactura === 'fiscal' ? 'interna' : 'fiscal', false)" x-text="tipoFactura === 'fiscal' ? 'Cambiar a interna' : 'Cambiar a fiscal'"></button>
+            <p class="w-full" x-show="avisoTipo"><span x-text="avisoTipo"></span>
+              <a href="/configuracion/facturacion" class="font-semibold underline underline-offset-2" x-show="fiscalBloqueada && (d.permisos || {}).configurar">Completar la configuración fiscal</a></p>
           </div>
-          <p class="mb-2 flex items-center gap-1.5 text-xs" :class="avisoFacturacion ? 'text-amber-700' : 'text-gray-500'" x-show="etiquetaFacturacion">
-            <span class="inline-block h-1.5 w-1.5 rounded-full" :class="avisoFacturacion ? 'bg-amber-500' : (tipoFactura === 'interna' ? 'bg-gray-400' : 'bg-emerald-500')"></span>
-            <span x-text="etiquetaFacturacion"></span>
-          </p>
 
           <dl class="space-y-1 text-sm">
             <div class="flex justify-between"><dt class="text-gray-600">Subtotal</dt><dd class="tabular-nums" x-text="dinero(totales.subtotal)"></dd></div>
@@ -445,6 +482,9 @@
               <span class="font-semibold tabular-nums text-tinta" x-text="dinero(totales.total)"></span>
               <span x-text="'· ' + (cliente ? cliente.nombre : 'Consumidor Final')"></span>
             </p>
+            <template x-if="!exito && d.facturacion">
+              <p class="tipo-factura mt-2" :class="tonoTipo" data-tipo-cobro><span><span class="font-semibold" x-text="nombreTipo"></span> <span class="tabular-nums" x-text="numeroTipo || 'No se puede emitir'"></span></span></p>
+            </template>
           </div>
           <button type="button" @click="cerrarCobro()" class="-mr-2 -mt-1 rounded p-2 text-gray-500 hover:bg-black/5 hover:text-gray-800" aria-label="Cerrar">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -581,7 +621,10 @@
           </p>
         <% } %>
 
-        <div x-show="errorCobro && !exito" x-cloak role="alert" class="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errorCobro"></div>
+        <div x-show="errorCobro && !exito" x-cloak role="alert" class="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <span x-text="errorCobro"></span>
+          <a x-show="enlaceCobro" :href="enlaceCobro ? enlaceCobro.href : null" class="mt-1 block font-semibold underline underline-offset-2" x-text="enlaceCobro ? enlaceCobro.texto : ''"></a>
+        </div>
 
         <!-- Comprobante: la venta ya quedó registrada -->
         <template x-if="exito">
@@ -593,7 +636,7 @@
             </p>
 
             <div class="flex flex-wrap items-center justify-center gap-2">
-              <span class="insignia" :class="exito.tipo_documento === 'fiscal' ? 'ins-ok' : 'ins-bajo'" x-text="exito.tipo_documento === 'fiscal' ? 'Factura fiscal (CAI)' : 'Comprobante interno'"></span>
+              <span class="insignia" :class="exito.tipo_documento === 'fiscal' ? 'ins-ok' : 'ins-bajo'" x-text="exito.tipo_documento === 'fiscal' ? 'Factura fiscal (CAI)' : 'Factura interna'"></span>
               <span class="insignia" :class="exito.estado === 'C' ? 'ins-ok' : 'ins-bajo'" x-text="exito.estado === 'C' ? 'Pagada' : 'Pendiente de pago'"></span>
             </div>
             <p class="mt-3 font-titulo text-xl font-semibold tabular-nums" x-text="'No. ' + exito.numero_corto"></p>

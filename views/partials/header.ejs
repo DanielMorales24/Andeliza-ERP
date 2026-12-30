@@ -8,10 +8,13 @@
     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
 
-  <h1 class="font-titulo text-xl font-semibold"><%= titulo %></h1>
+  <h1 class="min-w-0 truncate font-titulo text-xl font-semibold"><%= titulo %></h1>
+
+  <%# Lugar para lo que una pantalla necesite tener siempre a la vista (x-teleport): el tipo de factura, en Vender %>
+  <div id="cabecera-accion" class="ml-auto flex-none"></div>
 
   <!-- Menú de perfil: lista flotante en pantallas grandes y hoja inferior en el celular -->
-  <div class="relative ml-auto" x-data="{ abierto: false }" @keydown.escape.window="abierto = false">
+  <div class="relative flex-none" x-data="{ abierto: false }" @keydown.escape.window="abierto = false">
     <button type="button" id="btn-perfil" @click="abierto = !abierto" :aria-expanded="abierto" aria-haspopup="menu" aria-controls="menu-perfil" aria-label="Menú de perfil"
             class="flex items-center gap-2 rounded-full p-1 pr-1 hover:bg-fondo focus:outline-none focus-visible:ring-2 focus-visible:ring-primario/50 md:pr-3">
       <span class="relative inline-flex h-9 w-9 items-center justify-center rounded-full bg-primario font-titulo text-lg font-semibold leading-none text-white">

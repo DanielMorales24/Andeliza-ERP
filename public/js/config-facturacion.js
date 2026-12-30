@@ -10,6 +10,8 @@ document.addEventListener('alpine:init', function () {
       fr: false,            // la ventana de cambiar el régimen
       regimenImpuesto: 'gravado_isv_general',
       cais: [],
+      guia: { aplica: false, completa: false, listos: 0, total: 0, faltan: [], pasos: [] },
+      verGuia: false,       // con todo completo, los datos se ven solo si se piden
       fc: null,             // el formulario del CAI
       establecimientos: [],
       ventana: null,        // 'establecimiento' o 'punto'
@@ -20,6 +22,7 @@ document.addEventListener('alpine:init', function () {
       init() {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
         this.cais = this.d.cais;
+        this.guia = this.d.guia;
         this.establecimientos = this.d.establecimientos;
         this.recibirIsv(this.d.isv);
       },
@@ -34,7 +37,9 @@ document.addEventListener('alpine:init', function () {
       async guardarIsv() {
         this.guardando = true;
         try {
-          this.recibirIsv((await api('/configuracion/isv', { method: 'PUT', body: this.fi })).isv);
+          const r = await api('/configuracion/isv', { method: 'PUT', body: this.fi });
+          this.guia = r.guia;
+          this.recibirIsv(r.isv);
           aviso('Cambios guardados');
         } catch (e) {
           aviso(e.message, 'error');
@@ -54,6 +59,7 @@ document.addEventListener('alpine:init', function () {
           const cuerpo = this.registrado ? { regimen: 'no_registrado' } : { regimen: 'registrado', impuesto: this.regimenImpuesto };
           const r = await api('/configuracion/regimen', { method: 'PUT', body: cuerpo });
           this.recibirIsv(r.isv);
+          this.guia = r.guia;
           this.fr = false;
           aviso('Régimen cambiado: ' + r.productos + ' productos actualizados');
         } catch (e) {
@@ -67,9 +73,9 @@ document.addEventListener('alpine:init', function () {
       get modoTexto() {
         const m = this.d.modo;
         if (!m) return '';
-        if (m.modo === 'interno') return 'Las ventas salen con comprobante interno. El siguiente es ' + m.siguiente + '.';
-        if (m.sinCai) return 'El punto predeterminado (' + m.punto + ') no tiene un CAI activo: la caja no puede dar facturas hasta que lo tenga.';
-        return 'Las ventas salen con factura del SAR. La siguiente es ' + m.siguiente + '.';
+        if (m.modo === 'interno') return 'Las ventas salen con factura interna. La siguiente es ' + m.siguiente + '.';
+        if (m.bloqueo) return m.bloqueo + ' La caja no puede dar facturas fiscales hasta que se registre uno; las internas sí salen.';
+        return 'Las ventas salen con factura fiscal, y la caja puede cambiar a interna. La siguiente es ' + m.siguiente + '.';
       },
       get puntos() {
         return this.establecimientos.filter(function (e) { return e.activo; })
@@ -88,7 +94,7 @@ document.addEventListener('alpine:init', function () {
           : { id: null, punto_emision_id: String(predeterminado.id), cai: '', rango_inicio: '', rango_fin: '', primer_numero: '', fecha_limite: '', pie_legal: '' };
         this.$nextTick(function () { document.getElementById('c-cai').focus(); });
       },
-      recibirCais(r) { this.cais = r.cais; this.d.modo = r.modo; },
+      recibirCais(r) { this.cais = r.cais; this.d.modo = r.modo; this.guia = r.guia; },
       async guardarCai() {
         this.err = '';
         this.guardando = true;
@@ -122,6 +128,12 @@ document.addEventListener('alpine:init', function () {
         if (this.v.id) return 'Editar ' + que;
         return this.ventana === 'punto' ? 'Nuevo punto de emisión en ' + this.v.establecimiento : 'Nuevo establecimiento';
       },
+      // Desde la guía: corregir el código del punto con el que se factura, o el de su establecimiento
+      editarPredeterminado(que) {
+        const e = this.establecimientos.find(function (x) { return x.puntos.some(function (p) { return p.predeterminado; }); });
+        if (que === 'establecimiento') this.abrir('establecimiento', e);
+        else this.abrir('punto', e.puntos.find(function (p) { return p.predeterminado; }), e);
+      },
       abrir(que, fila, establecimiento) {
         this.err = '';
         this.v = fila
@@ -143,6 +155,7 @@ document.addEventListener('alpine:init', function () {
         try {
           const r = await api(base + (this.v.id ? '/' + this.v.id : ''), { method: this.v.id ? 'PUT' : 'POST', body: cuerpo });
           this.establecimientos = r.establecimientos;
+          this.guia = r.guia;
           this.ventana = null;
           aviso('Cambios guardados');
         } catch (e) {
@@ -153,7 +166,9 @@ document.addEventListener('alpine:init', function () {
       },
       async pedir(ruta, metodo, mensaje) {
         try {
-          this.establecimientos = (await api(ruta, { method: metodo })).establecimientos;
+          const r = await api(ruta, { method: metodo });
+          this.establecimientos = r.establecimientos;
+          this.guia = r.guia;
           aviso(mensaje);
         } catch (e) {
           aviso(e.message, 'error');
