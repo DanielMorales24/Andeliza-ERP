@@ -51,6 +51,10 @@ Además, un valor futuro aparecía como histórico en la pantalla de parámetros
 
 **Qué verifiqué.** Revisé las pruebas, las mutaciones, la comparación de las funciones antes y después de dividirlas, el ensayo de la migración y la pantalla con el administrador y con el contador. La CI quedó en verde.
 
+## Migración a las tres bases
+
+Se aplicó la migración 12 a JCL Sport, Las Flores y desarrollo. Los conteos de ventas, clientes, productos, partidas, líneas y auditoría quedaron intactos. La balanza cuadra en las tres. La configuración fiscal de Las Flores, que todavía no tiene CAI cargado, no cambió. `/salud` responde 200 en las tres instancias, y las pruebas siguen en verde: 539 de Jest y 18 de E2E. La IA aplicó la migración con el MCP de Supabase; yo aprobé cada base antes de que escribiera.
+
 ## Lo que falta y deuda declarada
 
 - **Las migraciones se despliegan a mano**, con la herramienta.
