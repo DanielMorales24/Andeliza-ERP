@@ -5,6 +5,10 @@ const V = require('../utils/validar');
 const { sumarDias } = require('../utils/formato');
 const Contab = require('../models/contabilidad');
 const Cartera = require('../models/cartera');
+const Isv = require('../models/reporteIsv');
+const { LIMITE_CSV_BYTES } = require('../models/estadisticas');
+const Auditoria = require('../models/auditoria');
+const Csv = require('../utils/csv');
 const Negocio = require('../models/negocio');
 const Ventas = require('../models/ventas');
 const Mov = require('../models/movimientos');
@@ -156,8 +160,12 @@ async function enviarPdf(res, buffer, nombre, descargar) {
 
 async function reportes(req, res, next) {
   try {
-    const est = await Contab.estado();
-    res.render('finanzas/reportes', { titulo: 'Reportes', seccion: 'reportes', datos: { estado: est, inicioMes: est.hoy.slice(0, 8) + '01' } });
+    const [est, isvAplica, isvMeses] = await Promise.all([Contab.estado(), Isv.aplica(), Isv.meses()]);
+    const anterior = Isv.mesAnterior(est.hoy);
+    res.render('finanzas/reportes', {
+      titulo: 'Reportes', seccion: 'reportes',
+      datos: { estado: est, inicioMes: est.hoy.slice(0, 8) + '01', isvAplica, isvMeses, isvMes: isvMeses.includes(anterior) ? anterior : isvMeses[0] },
+    });
   } catch (err) { next(err); }
 }
 
@@ -198,7 +206,41 @@ async function pdfAntiguedad(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// Reporte mensual de ISV (Fase B1, ADR 016): el PDF resume por tasa; el CSV trae los documentos, uno por uno
+async function mesDeIsv(req) {
+  const mes = Isv.leerMes(req.query.mes, (await Contab.estado()).hoy);
+  if (!(await Isv.aplica())) throw new V.ErrorValidacion(Isv.NO_APLICA);
+  return mes;
+}
+
+async function pdfIsv(req, res, next) {
+  try {
+    const mes = await mesDeIsv(req);
+    const datos = { ...(await base()), ...(await Isv.reporte(mes)) };
+    await enviarPdf(res, await Pdf.isv(datos), `isv-${mes}`, req.query.descargar === '1');
+  } catch (err) { next(err); }
+}
+
+async function csvIsv(req, res, next) {
+  try {
+    const mes = await mesDeIsv(req);
+    const filas = await Isv.documentosCsv(mes);
+    const csv = Csv.generar(Isv.encabezadosCsv(res.locals.negocioActual.moneda), filas);
+    const bytes = Buffer.byteLength(csv, 'utf8');
+    if (bytes > LIMITE_CSV_BYTES) throw new V.ErrorValidacion('El mes tiene demasiados documentos para un solo archivo.');
+    await Auditoria.registrar({
+      usuarioId: req.user.id, accion: 'exportar_isv_csv', entidad: 'reportes',
+      descripcion: `Exportó a CSV el ISV de ${mes} (${filas.length} ${filas.length === 1 ? 'fila' : 'filas'})`, ip: req.ip,
+    });
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8', 'Content-Length': bytes,
+      'Content-Disposition': `attachment; filename="isv-${mes}.csv"`, 'Cache-Control': 'private, no-store',
+    });
+    res.send(csv);
+  } catch (err) { next(err); }
+}
+
 module.exports = {
   resumen, iniciar, conciliarInventario, saldoInicial, partidas, partidasDatos, balanzaDatos,
-  partidaManual, anularPartida, reportes, pdfEstadoResultados, pdfFlujoCaja, pdfBalanceGeneral, pdfAntiguedad, ORIGENES,
+  partidaManual, anularPartida, reportes, pdfEstadoResultados, pdfFlujoCaja, pdfBalanceGeneral, pdfAntiguedad, pdfIsv, csvIsv, ORIGENES,
 };

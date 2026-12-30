@@ -3,13 +3,14 @@
 
 <div x-data="{
   d: JSON.parse(document.getElementById('datos-pagina').textContent),
-  desde: '', hasta: '', fecha: '', tipo: 'ambos',
-  init() { this.desde = this.d.inicioMes; this.hasta = this.d.estado.hoy; this.fecha = this.d.estado.hoy; },
+  desde: '', hasta: '', fecha: '', tipo: 'ambos', mes: '',
+  init() { this.desde = this.d.inicioMes; this.hasta = this.d.estado.hoy; this.fecha = this.d.estado.hoy; this.mes = this.d.isvMes; },
+  nombreMes(m) { const t = new Date(m + '-15T12:00:00').toLocaleDateString('es-HN', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); },
   get periodoValido() { return !this.desde || !this.hasta || this.desde <= this.hasta; },
   enlace(base, extra) { return base + '?' + new URLSearchParams(extra).toString(); },
 }">
 
-  <p class="text-sm text-gray-600">Reportes contables en PDF, calculados con el libro diario. Se abren en otra pestaña y se pueden imprimir o descargar.</p>
+  <p class="text-sm text-gray-600">Reportes contables en PDF, calculados con el libro diario; el de ISV sale de las facturas y se compara con el libro. Se abren en otra pestaña y se pueden imprimir o descargar.</p>
   <p x-show="!d.estado.iniciada" x-cloak class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">La contabilidad todavía no ha empezado: los reportes saldrán vacíos. <a href="/finanzas" class="font-medium underline">Inícialas desde el Resumen</a>.</p>
 
   <div class="mt-4 grid gap-4 lg:grid-cols-2">
@@ -60,6 +61,20 @@
         <a :href="enlace('/finanzas/reportes/antiguedad-saldos.pdf', { tipo })" target="_blank" rel="noopener" class="btn btn-primario h-11 flex-1">Ver PDF</a>
         <a :href="enlace('/finanzas/reportes/antiguedad-saldos.pdf', { tipo, descargar: 1 })" class="btn btn-secundario h-11">Descargar</a>
       </div>
+    </article>
+
+    <article class="flex flex-col rounded-md border border-borde bg-white p-5">
+      <h2 class="font-titulo text-xl font-semibold">Reporte de ISV</h2>
+      <p class="mt-1 text-sm text-gray-600">El ISV cobrado en ventas menos el de las compras con crédito fiscal, por tasa, y su cuadre con el libro diario.</p>
+      <template x-if="d.isvAplica">
+        <div class="mt-4"><label class="etiqueta text-xs" for="r5-mes">Mes</label>
+          <select id="r5-mes" class="campo h-11 sm:w-64" x-model="mes"><template x-for="m in d.isvMeses" :key="m"><option :value="m" x-text="nombreMes(m)" :selected="m === mes"></option></template></select></div>
+      </template>
+      <div class="mt-auto flex gap-2 pt-4" x-show="d.isvAplica">
+        <a :href="enlace('/finanzas/reportes/isv.pdf', { mes })" target="_blank" rel="noopener" class="btn btn-primario h-11 flex-1">Ver PDF</a>
+        <a :href="enlace('/finanzas/reportes/isv.csv', { mes })" class="btn btn-secundario h-11">Documentos en CSV</a>
+      </div>
+      <p x-show="!d.isvAplica" x-cloak class="mt-4 rounded-md border border-borde bg-gray-50 px-4 py-3 text-sm text-gray-700">No aplica: el negocio no está registrado como contribuyente del ISV. El régimen se cambia en Configuración, Facturación.</p>
     </article>
   </div>
 </div>

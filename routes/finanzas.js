@@ -54,5 +54,7 @@ router.get('/reportes/estado-resultados.pdf', ...ver, F.pdfEstadoResultados);
 router.get('/reportes/flujo-caja.pdf', ...ver, F.pdfFlujoCaja);
 router.get('/reportes/balance-general.pdf', ...ver, F.pdfBalanceGeneral);
 router.get('/reportes/antiguedad-saldos.pdf', ...ver, F.pdfAntiguedad);
+router.get('/reportes/isv.pdf', ...ver, F.pdfIsv);
+router.get('/reportes/isv.csv', ...ver, F.csvIsv);
 
 module.exports = router;

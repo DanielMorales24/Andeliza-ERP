@@ -296,6 +296,69 @@ function antiguedad(d) {
   });
 }
 
+// ---------------------------------------------------------------------
+// ISV del mes (Fase B1): débito fiscal - crédito fiscal, por tasa, y el cuadre con el libro
+// ---------------------------------------------------------------------
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const nombreMes = (mes) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+
+// Tabla de una columna de texto y varias de montos
+function tablaMontos(c, titulo, columnas, filas, total) {
+  const { doc } = c; const w = 92; const x = (i) => M + c.W - (columnas.length - i) * w;
+  asegurar(c, 24 + 19 * Math.min(filas.length + 1, 4));
+  doc.rect(M, c.y, c.W, 22).fill(FONDO);
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(TINTA).text(titulo, M + 10, c.y + 6, { width: x(0) - M - 14, lineBreak: false, ellipsis: true });
+  doc.fontSize(8.5).fillColor(GRIS);
+  columnas.forEach((t, i) => doc.text(t, x(i), c.y + 7, { width: w - 8, align: 'right', lineBreak: false }));
+  c.y += 23;
+  const linea = (celdas, negrita, color) => {
+    asegurar(c, 20);
+    if (negrita) doc.moveTo(M, c.y).lineTo(M + c.W, c.y).lineWidth(0.6).stroke(GRIS);
+    doc.font(negrita ? 'Helvetica-Bold' : 'Helvetica').fontSize(9.5).fillColor(color || TINTA);
+    doc.text(celdas[0], M + 10, c.y + 5, { width: x(0) - M - 14, lineBreak: false, ellipsis: true });
+    celdas.slice(1).forEach((v, i) => doc.text(v, x(i), c.y + 5, { width: w - 8, align: 'right', lineBreak: false }));
+    c.y += 19;
+  };
+  filas.forEach((f) => linea(f.celdas, false, f.color));
+  if (total) linea(total, true);
+  c.y += 10;
+}
+
+function isv(d) {
+  const c = crear(d, 'Reporte de ISV');
+  return emitir(c, d, 'Reporte de ISV', () => {
+    encabezado(c, d, 'REPORTE DE ISV', nombreMes(d.mes).replace(/^./, (x) => x.toUpperCase()));
+    const tasa = (f) => (f.isv !== 0 || f.tasa > 0 ? `${f.nombre} (${Number((f.tasa * 100).toFixed(2))} %)` : f.nombre);
+    const suma = (lista) => lista.reduce((s, f) => s + Math.round(f.base * 100), 0) / 100;
+    const tabla = (titulo, lista, vacio, total, isvTotal) => tablaMontos(c, titulo, ['Base', 'ISV'],
+      lista.length ? lista.map((f) => ({ celdas: [tasa(f), monto(f.base), monto(f.isv)] })) : [{ celdas: [vacio, monto(0), monto(0)], color: GRIS }],
+      [total, monto(suma(lista)), monto(isvTotal)]);
+
+    tabla('VENTAS', d.ventas, 'Sin ventas en el mes', 'Total de ventas', d.totales.ventas);
+    tabla('COMPRAS CON CRÉDITO FISCAL', d.compras, 'Sin compras con crédito fiscal en el mes', 'Total de compras', d.totales.compras);
+
+    const aFavor = d.totales.neto < 0;
+    fila(c, 'total', aFavor ? 'ISV a favor del mes' : 'ISV por pagar del mes', dinero(Math.abs(d.totales.neto)), { fondo: aFavor ? VERDE : TINTA });
+    c.y += 6;
+
+    if (d.internasSinISV.cantidad > 0) {
+      const n = d.internasSinISV.cantidad;
+      nota(c, `Para revisar con el contador: ${n} ${n === 1 ? 'comprobante interno lleva' : 'comprobantes internos llevan'} productos gravados y se ${n === 1 ? 'cobró' : 'cobraron'} sin ISV, por ${dinero(d.internasSinISV.total)}. No ${n === 1 ? 'suma' : 'suman'} en este reporte.`, { fondo: '#fffbeb', borde: '#fde68a', color: AMBAR });
+    }
+
+    if (d.contabilidadDesde && d.contabilidadDesde <= d.hasta) {
+      c.y += 4;
+      tablaMontos(c, 'CUADRE CON EL LIBRO DIARIO', ['Documentos', 'Libro', 'Diferencia'],
+        d.cuadre.map((x) => ({ celdas: [`${x.codigo}  ${x.nombre}`, monto(x.documentos), monto(x.asientos), monto(x.diferencia)], color: x.diferencia === 0 ? undefined : ROJO })));
+      if (d.contabilidadDesde > d.desde) nota(c, `La contabilidad empezó el ${fecha(d.contabilidadDesde)}: el cuadre no incluye los documentos anteriores.`);
+      d.cuadre.filter((x) => x.otros !== 0).forEach((x) => nota(c, `La cuenta ${x.codigo} tuvo además otros movimientos en el mes, como pagos al SAR o asientos manuales, por ${monto(x.otros)}.`));
+      if (d.cuadre.some((x) => x.diferencia !== 0)) nota(c, 'El reporte NO cuadra con el libro diario. Revísalo con tu contador antes de declarar.', { fondo: '#fef2f2', borde: '#fecaca', color: ROJO });
+    } else {
+      nota(c, 'La contabilidad no estaba iniciada en este mes: no hay libro con que comparar.');
+    }
+    nota(c, 'Una anulación resta en el mes en que se anuló, no en el mes del documento. El reporte no incluye el ISV de los gastos ni la prorrata del crédito fiscal cuando hay ventas exentas: los agrega el contador al declarar.');
+  });
+}
 
 // ---------------------------------------------------------------------
 // Estadísticas de ventas (Fase 6). Los gráficos se dibujan aquí mismo con pdfkit (barras y anillos),
@@ -474,4 +537,4 @@ function estadisticas(d) {
   });
 }
 
-module.exports = { estadoResultados, flujoCaja, balanceGeneral, antiguedad, estadisticas };
+module.exports = { estadoResultados, flujoCaja, balanceGeneral, antiguedad, isv, estadisticas };
