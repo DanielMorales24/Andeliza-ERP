@@ -114,8 +114,8 @@ describe('la pantalla Configuración, Facturación', () => {
     const r = await admin.get('/configuracion/facturacion');
     expect(r.status).toBe(200);
     expect(r.text).toMatch(/Casa matriz/);
-    expect(r.text).toMatch(/Facturar con CAI del SAR/);
-    expect((await admin.get('/configuracion')).text).not.toMatch(/Facturar con CAI del SAR/);   // se mudó, no se duplicó
+    expect(r.text).toMatch(/Facturación con CAI/);
+    expect((await admin.get('/configuracion')).text).not.toMatch(/Facturación con CAI/);   // se mudó, no se duplicó
     expect((await supervisor.get('/configuracion/facturacion')).status).toBe(403);
     expect((await H.json.post(supervisor, '/configuracion/establecimientos', { codigo: '001', nombre: 'X', direccion: 'Y' })).status).toBe(403);
     expect((await H.json.post(supervisor, '/configuracion/puntos-emision', { establecimiento_id: 1, codigo: '002', nombre: 'X' })).status).toBe(403);

@@ -5,12 +5,19 @@
 --
 --   Usuarios (todos con la contraseña Pruebas.2026): admin, supervisor, vendedor, contador
 --   Productos: tres simples, uno con dos tallas, un kit (1 gorra + 2 medias) y uno para la prueba E2E
+--   Negocio registrado en el SAR (cobra ISV), sin CAI: cada prueba que lo necesita activa el suyo
 --   Contabilidad iniciada hace 30 días, con saldo inicial en Caja (10 000) y en Bancos (20 000)
 -- =====================================================================
 BEGIN;
 
 UPDATE configuracion_negocio SET
   nombre                = 'Negocio de Pruebas',
+  razon_social          = 'Negocio de Pruebas, S. de R. L.',
+  rtn                   = '08011999000001',
+  direccion             = 'Calle de prueba 1',
+  telefono              = '22220000',
+  correo                = 'pruebas@example.com',
+  regimen_fiscal        = 'registrado',
   zona_horaria          = 'America/Tegucigalpa',
   dias_credito          = 30,
   onboarding_completado = TRUE,

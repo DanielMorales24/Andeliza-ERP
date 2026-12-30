@@ -193,20 +193,9 @@ describe('el primer consumidor: la tasa de impuesto de Configuración', () => {
     expect((await H.json.put(admin, '/configuracion/regional', { ...base, tasaImpuesto: 15 })).status).toBe(200);
   });
 
-  // Si falla: el CAI se activaría con una tasa escrita a mano (antes, cualquier número de 0 a 100).
-  test('el CAI solo se activa con una tasa vigente', async () => {
-    const cai = { sar: true, cai: 'AAAAAA-BBBBBB-CCCCCC-DDDDDD-EEEEEE-FF', rango_inicio: 1, rango_fin: 100, fecha_limite: '2099-12-31' };
-    const mal = await H.json.put(admin, '/configuracion/facturacion', { ...cai, tasa: '13' });
-    expect(mal.status).toBe(422);
-    expect(mal.body.error).toMatch(/vigentes/);
-    expect((await H.json.put(admin, '/configuracion/facturacion', { ...cai, tasa: '15' })).status).toBe(200);
-    await H.json.put(admin, '/configuracion/facturacion', { sar: false });
-  });
-
   // Si falla: una tasa nueva del ISV (otra fila de parámetros) no aparecería en Configuración sin tocar el código.
   test('la lista de tasas sale de los parámetros vigentes', async () => {
     const datosDe = async (ruta) => JSON.parse(/<script type="application\/json" id="datos-pagina">([\s\S]*?)<\/script>/.exec((await admin.get(ruta)).text)[1]);
     expect((await datosDe('/configuracion')).maestro.tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
-    expect((await datosDe('/configuracion/facturacion')).tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
   });
 });

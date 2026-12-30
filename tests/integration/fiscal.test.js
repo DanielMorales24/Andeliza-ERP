@@ -1,6 +1,6 @@
 // Facturación fiscal (CAI). Fase A: el vencimiento del CAI se cuenta con la fecha de Honduras (hoy_negocio),
 // no con la de la sesión de PostgreSQL. En Supabase la sesión está en UTC: desde las 6 p. m. de Honduras,
-// CURRENT_DATE ya es mañana. La fase B1 agrega aquí la numeración de 16 dígitos.
+// CURRENT_DATE ya es mañana. La numeración de 16 dígitos (Fase B1) tiene su archivo: numeracion-sar.test.js.
 //
 // Para que la prueba no dependa de la hora en que corre, la sesión de la base se pone en una zona donde la
 // fecha SIEMPRE difiere de la de Honduras en este momento:
@@ -14,15 +14,16 @@ process.env.PGOPTIONS = `-c TimeZone=${SESION_ADELANTADA ? 'Etc/GMT-14' : 'Etc/G
 
 const B = require('../soporte/base');
 const db = require('../../db');
-const Negocio = require('../../models/negocio');
+const Fiscal = require('../../models/fiscal');
 
 async function caiQueVence(expresionFecha) {
-  await B.consulta('UPDATE configuracion_fiscal SET activo = FALSE');
-  await B.consulta(
-    `INSERT INTO configuracion_fiscal (cai, rango_inicio, rango_fin, numero_actual, fecha_limite, activo)
-     VALUES ('CAI-DE-PRUEBA-FICTICIO', 1, 100, 0, ${expresionFecha}, TRUE)`
-  );
+  // Fuera de las reglas (que no dejan activar un CAI vencido): el que vence con el tiempo ya estaba activo
+  await B.consulta(`SET session_replication_role = replica; DELETE FROM configuracion_fiscal;
+    INSERT INTO configuracion_fiscal (cai, punto_emision_id, rango_inicio, rango_fin, primer_numero, numero_actual, fecha_limite)
+    SELECT 'CAI-DE-PRUEBA-FICTICIO', punto_emision_id, 1, 100, 1, 0, ${expresionFecha} FROM configuracion_negocio;
+    SET session_replication_role = origin;`);
 }
+const siguienteNumero = () => B.valor("SELECT numero FROM obtener_siguiente_numero_fiscal((SELECT punto_emision_id FROM configuracion_negocio), '01')");
 
 beforeAll(async () => {
   await B.prepararBase();
@@ -45,17 +46,17 @@ describe('vencimiento del CAI', () => {
   test('un CAI vence según la fecha de Honduras, no la de la sesión', async () => {
     if (SESION_ADELANTADA) {
       await caiQueVence('hoy_negocio()');                               // vence hoy en Honduras: todavía sirve
-      expect(await B.valor('SELECT obtener_siguiente_numero_fiscal()')).toMatch(/^CAI-DE-PRUEBA-FICTICIO-0{7}1$/);
+      expect(await siguienteNumero()).toBe('000-001-01-00000001');
     } else {
       await caiQueVence('hoy_negocio() - 1');                           // venció ayer en Honduras
-      await expect(B.consulta('SELECT obtener_siguiente_numero_fiscal()')).rejects.toThrow(/ya venció/);
+      await expect(siguienteNumero()).rejects.toThrow(/ya venció/);
     }
   });
 
   // Si falla: Configuración avisa con un día de diferencia cuántos días le quedan al CAI.
   test('los días que le quedan al CAI se cuentan con la fecha de Honduras', async () => {
     await caiQueVence('hoy_negocio() + 10');
-    const modo = await Negocio.modoFacturacion();
+    const modo = await Fiscal.modoFacturacion();
     expect(modo.modo).toBe('sar');
     expect(Number(modo.dias)).toBe(10);
   });
