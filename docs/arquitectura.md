@@ -202,7 +202,7 @@ andeliza-erp/
 ├── views/                EJS: layouts, partials, una carpeta por módulo y la pantalla sin conexión
 ├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/, icons/, y en la raíz
 │                         sw.js, manifest.json (base del manifiesto dinámico), robots.txt y favicon.ico
-├── db/                   migrar.js (herramienta), migrations/ 01 a 12, funciones/ por módulo, seguridad.sql, exportar-esquema.js, seeds y su README
+├── db/                   migrar.js (herramienta), migrations/ 01 a 16, funciones/ por módulo, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
 ├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request; cron-salud.yml: la salud de producción cada 5 min
@@ -252,7 +252,7 @@ andeliza-erp/
 | Aislamiento entre clientes | Una base por cliente: un error de consulta no puede mostrar datos de otro negocio ([ADR 002](decisiones/002-una-instancia-por-cliente.md)). |
 | Despliegue sin interrupciones | Las migraciones aditivas se ejecutan antes del `git push` y el código anterior sigue funcionando con ellas; *Instant Rollback* de Vercel queda disponible. |
 | Mantenibilidad | Capas con responsabilidades claras, un archivo por módulo, nombres en español y documentación de cada decisión. |
-| Calidad comprobable | 494 pruebas automatizadas (243 unitarias, 233 de integración y 18 de extremo a extremo) sobre los focos de riesgo, contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request. Una prueba de mutaciones comprueba que detectan lo que dicen cuidar ([pruebas](pruebas.md)). |
+| Calidad comprobable | 693 pruebas automatizadas (289 unitarias, 380 de integración y 24 de extremo a extremo) sobre los focos de riesgo, contra una base real de PostgreSQL armada con las mismas migraciones, y un pipeline que las corre en cada Pull Request. Una prueba de mutaciones comprueba que detectan lo que dicen cuidar ([pruebas](pruebas.md)). |
 | Tolerancia a fallas externas (semana 9) | El servicio del tipo de cambio tiene tiempo límite, caché y un `try/catch` que devuelve `null`: si falla, el panel sale igual. Sin internet, el Service Worker muestra una pantalla propia en lugar del error del navegador. |
 | Accesibilidad (semana 9) | Cada campo de las pantallas principales tiene su `<label>` y los estados («Cobrando la venta…») se anuncian al lector de pantalla. Se comprueba en un navegador real. |
 | Privacidad en el dispositivo (semana 9) | La caché del navegador solo guarda lo público, con tres candados en `public/sw.js` ([seguridad](seguridad.md#semana-9-lo-nuevo-revisado-con-la-misma-lista)). |
@@ -263,4 +263,5 @@ andeliza-erp/
 - **El Service Worker no hace que se pueda vender sin internet.** Solo muestra una pantalla propia. Vender sin conexión exigiría guardar ventas en el dispositivo y sincronizarlas después, y está fuera del alcance ([visión](vision.md)).
 - **Sin protección CSRF con token.** La cookie `SameSite=Lax` cubre los casos comunes; el token sigue pendiente ([permisos](permisos.md)).
 - **Una migración por cada base.** Con más clientes, aplicar la misma migración en cada Supabase a mano se vuelve lento y propenso a olvidos; haría falta un script que las aplique a todas.
+- **La factura con CAI no se envía al SAR.** El documento fiscal ya guarda los campos de la transmisión, pero el sistema no transmite nada ([ADR 011](decisiones/011-documento-fiscal.md)).
 - **La anulación es total.** No hay devoluciones parciales ni notas de crédito fiscales ([ADR 003](decisiones/003-anulacion-por-contrapartida.md)).

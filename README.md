@@ -193,11 +193,11 @@ andeliza-erp/
 │   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
 │   ├── operacion.md           Publicar, verificar, vigilar y resolver incidentes en producción
 │   ├── resumen.md             El proyecto en una página
-│   ├── db-export.json         Esquema de la base en JSON: 27 tablas, sin datos (db/exportar-esquema-universidad.sql)
+│   ├── db-export.json         Esquema de la base en JSON: 27 tablas de la versión 1.0, sin datos (db/exportar-esquema-universidad.sql)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/
-│   ├── migrations/            01 a 11: de la Fase 1 a la semana 9 (la 05 es la Fase 7)
+│   ├── migrations/            01 a 16: de la Fase 1 a la Fase B1 (la 05 es la Fase 7)
 │   ├── migrar.js              Herramienta de migraciones: npm run migrar (Fase A, ADR 006)
 │   ├── funciones/             Funciones por módulo, repetibles (antes, functions.sql)
 │   ├── seguridad.sql          Cierra la Data API de Supabase (repetible, siempre al final)
@@ -248,8 +248,8 @@ Pantallas principales: `/` (panel de inicio), `/pos`, `/facturas`, `/inventario`
 - [Esquema de la base en JSON](docs/db-export.json) y [orden de instalación de la base](db/README.md)
 - [Evidencias](docs/evidencias/): capturas, resultados de pruebas y respaldos de cada semana
 - [Historias para GitHub Issues](github-issues/issues_mvp.md)
-- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 11](docs/bitacora/semana-11.md)
-- [Decisiones de arquitectura](docs/decisiones/README.md), del ADR 001 al 009
+- [Bitácoras semanales](docs/bitacora/), de la [semana 1](docs/bitacora/semana-1.md) a la [semana 12](docs/bitacora/semana-12.md)
+- [Decisiones de arquitectura](docs/decisiones/README.md), del ADR 001 al 017
 
 ## Seguridad y límites conocidos
 
@@ -267,14 +267,16 @@ Andeliza ERP está en desarrollo y hay decisiones tomadas a propósito para avan
 - **Contraseña temporal del seed de producción.** El repositorio solo trae un marcador; la contraseña se pone en una copia local al instalar y el sistema obliga a cambiarla. Hay que hacerlo antes de dar a conocer la dirección de la instancia.
 - **Facturación fiscal.** El sistema controla la numeración, el rango y la fecha límite del CAI e imprime los datos requeridos, pero no está certificado ni envía facturas al SAR. El formato debe validarse con un contador.
 - **Anulación de facturas.** Es total (no hay devoluciones parciales) y no emite una nota de crédito: el número de una factura con CAI anulada queda usado y, si ya se entregó al cliente, el contador decide cómo regularizarla.
-- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 494: 243 unitarias, 233 de integración y 18 de extremo a extremo. Cubren:
+- **Pruebas automatizadas acotadas a los focos de riesgo.** Son 693: 289 unitarias, 380 de integración y 24 de extremo a extremo. Cubren:
   - el dinero, las reglas de anulación, los permisos y el flujo de gastos;
   - el cobro en el punto de venta de punta a punta, y que un cobro cortado por la red no se duplique al recargar la página ni al cambiar el método de pago, tampoco con dos cobros a la vez;
   - desde la semana 9, la accesibilidad y la caché del Service Worker en el navegador, la exportación CSV, el tipo de cambio, los avisos por Telegram y el monitoreo;
   - desde la semana 10, los cuatro caminos del asistente de cobro del punto de venta, el teclado y el celular.
 
-  Las demás pantallas y el contenido de los PDF todavía se revisan a mano ([docs/pruebas.md](docs/pruebas.md)).
-- **Pendientes de producto.** Devoluciones y notas de crédito, y crédito fiscal sobre las compras.
+  - desde la Fase B1, la numeración del SAR, el ISV por tasa, las compras con CAI, el reporte de ISV y el texto de la factura fiscal.
+
+  Las demás pantallas y el diseño de los PDF todavía se revisan a mano ([docs/pruebas.md](docs/pruebas.md)).
+- **Pendientes de producto.** Devoluciones y notas de crédito, y el crédito fiscal de los gastos (el de las compras existe desde la Fase B1).
 
 ## Autor
 

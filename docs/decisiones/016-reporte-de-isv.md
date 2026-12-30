@@ -31,10 +31,11 @@ Un negocio registrado declara cada mes el ISV que cobró menos el que puede desc
 **Positivas**
 
 - Un error entre documentos y libro se ve en el mismo reporte, antes de declarar.
-- Un mes cerrado da siempre el mismo resultado.
+- Anular un documento o cambiar una tasa no altera un mes que ya se declaró.
 
 **Negativas y cómo se manejan**
 
 - **No incluye el ISV de los gastos ni la prorrata** del crédito fiscal cuando hay ventas exentas. El PDF lo advierte.
 - **El crédito fiscal cuenta en la fecha de la compra,** no en la de la factura del proveedor, para coincidir con su asiento.
+- **Una compra registrada con fecha de un mes anterior sí cambia ese mes,** igual que en el libro. Impedirlo es tarea del cierre de períodos, que todavía no existe.
 - **No es el formulario del SAR.** Da las cifras; la declaración la presenta el contador.

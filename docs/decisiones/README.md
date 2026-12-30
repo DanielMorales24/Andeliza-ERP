@@ -20,6 +20,7 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [014](014-facturacion-dual.md) | Factura fiscal y comprobante interno conviven, y la elección siempre es explícita | Vigente (Fase B1) |
 | [015](015-isv-de-compras-y-su-anulacion.md) | El ISV de una compra es crédito fiscal solo con la factura completa, y anular la deshace al costo con que entró | Vigente (Fase B1) |
 | [016](016-reporte-de-isv.md) | El reporte de ISV vive en Finanzas, y una anulación resta en el mes en que se anula | Vigente (Fase B1) |
+| [017](017-planilla-contable.md) | La planilla entra solo como registro contable, después del cierre de períodos | Propuesta |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

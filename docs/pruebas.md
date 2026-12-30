@@ -40,7 +40,9 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 
 | Archivo | Nivel | Foco principal | Pruebas |
 |---|---|---|---|
-| `tests/unit/totales.test.js` | Unitaria | Dinero | 6 |
+| `tests/unit/totales.test.js` | Unitaria | Dinero (ISV por tasa, precios con ISV incluido, ventas sin ISV) | 10 |
+| `tests/unit/pdf-fiscal.test.js` | Unitaria | Mercado (lo que imprime la factura, leído del PDF; el total en letras) | 21 |
+| `tests/unit/migrar.test.js`, `parametros.test.js`, `compatibilidad.test.js` | Unitaria | Reglas (herramienta de migraciones, parámetros y prueba de compatibilidad) | 12, 5 y 4 |
 | `tests/unit/validar.test.js` | Unitaria | Reglas | 12 |
 | `tests/unit/errores.test.js` | Unitaria | Reglas | 5 |
 | `tests/unit/guardas.test.js` | Unitaria | Aislamiento | 8 |
@@ -58,7 +60,15 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/seguridad.test.js` | Integración | Seguridad (cabeceras, token, privacidad, acceso, inyección, subida) | 29 |
 | `tests/integration/auditoria.test.js` | Integración | Seguridad (bitácora de auditoría) | 10 |
 | `tests/integration/usuarios.test.js` | Integración | Permisos (quinto flujo: alta de usuario y primer acceso) | 5 |
-| `tests/integration/api-supabase.test.js` | Integración | Seguridad (Data API de Supabase cerrada) | 6 |
+| `tests/integration/api-supabase.test.js` | Integración | Seguridad (Data API de Supabase cerrada) | 7 |
+| `tests/integration/migraciones.test.js`, `salud-esquema.test.js` | Integración | Esquema (la herramienta de migraciones y el aviso de `/salud`) | 18 y 5 |
+| `tests/integration/parametros.test.js`, `fiscal.test.js` | Integración | Reglas (parámetros con historial; vencimiento del CAI con la fecha de Honduras) | 17 y 3 |
+| `tests/integration/establecimientos.test.js` | Integración | Facturación (establecimientos y puntos de emisión) | 12 |
+| `tests/integration/numeracion-sar.test.js` | Integración | Facturación y concurrencia (16 dígitos, reglas del CAI, documento fiscal, fiscal o interna, 40 ventas a la vez) | 27 |
+| `tests/integration/impuestos.test.js`, `impuestos-app.test.js` | Integración | Dinero (ISV por línea y por tasa, régimen, exonerados, tope; la fórmula de JavaScript contra la de la base con ventas al azar) | 21 y 9 |
+| `tests/integration/compras.test.js` | Integración | Dinero (crédito fiscal, factura del proveedor y anulación de compras) | 16 |
+| `tests/integration/reporte-isv.test.js` | Integración | Dinero (el ISV del mes, sus anulaciones y el cuadre con el libro) | 11 |
+| `tests/integration/migracion-b1.test.js` | Integración | Esquema (una base con datos migra sin cambiar ni un centavo de sus ventas) | 7 |
 | `tests/integration/esquema.test.js` | Integración | Esquema exportado sin datos | 5 |
 | `tests/integration/pwa-seo.test.js` | Integración | Mercado (manifiesto, `sw.js`, `/offline`, metadatos, `robots.txt`, 404, `/salud`) | 22 |
 | `tests/integration/exportacion-externo.test.js` | Integración | Mercado (CSV por período y año fiscal, permisos, auditoría, peso; tipo de cambio en el panel) | 26 |
@@ -69,8 +79,9 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/e2e/cobro-sin-duplicados.spec.js` | Extremo a extremo | Flujo central y dinero (la clave del cobro sobrevive a recargar y a cambiar el método, el cliente o el crédito: sin ventas fantasma) | 5 |
 | `tests/e2e/accesibilidad.spec.js` | Extremo a extremo | Mercado (etiquetas en tres pantallas, incluido el asistente de cobro; caché del Service Worker y sin conexión) | 4 |
 | `tests/e2e/asistente-cobro.spec.js` | Extremo a extremo | Flujo central, dinero y mercado (semana 10: los cuatro caminos del asistente de cobro comprobados en la base, el cliente ya suscrito con Telegram simulado, el teclado, la clave del cobro y el celular) | 8 |
+| `tests/e2e/configuracion-facturacion.spec.js`, `impuestos.spec.js`, `compras.spec.js`, `reporte-isv.spec.js` | Extremo a extremo | Facturación e ISV (registrar un CAI y elegir el documento en la caja; régimen y venta exonerada; compra con CAI y su anulación; reporte de ISV) | 2, 2, 1 y 1 |
 
-**En total: 260 unitarias, 279 de integración y 18 de extremo a extremo** desde la Fase A (al cerrar la semana 10 eran 243, 233 y 18; antes del asistente de cobro, 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 539 de Jest corren en menos de un minuto y medio en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 18 E2E en algo más de un minuto.
+**En total: 289 unitarias, 380 de integración y 24 de extremo a extremo** desde la Fase B1 (al cerrar la Fase A eran 260, 279 y 18; al cerrar la semana 10 eran 243, 233 y 18; antes del asistente de cobro, 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 669 de Jest corren en unos dos minutos en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 24 E2E en unos dos minutos.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -345,6 +356,13 @@ La segunda ronda repitió M3 y sumó dos mutaciones para los fixes del ensayo de
 
 El detalle está en [`evidencias/fase-a/mutaciones.txt`](evidencias/fase-a/mutaciones.txt).
 
+**Fase B1 (facturación e ISV): 16 de 16, después de agregar una prueba.** Cada mutación se aplica en una copia del proyecto, con su propia base, y antes se corren las mismas pruebas sin daño como control.
+
+- **M8, no detectada en la primera ronda:** la factura mostraba la tasa de hoy en vez de la que quedó copiada en la venta. Ninguna prueba reimprimía una factura después de cambiar la tasa. Ahora hay una, y otra igual para el reporte de ISV.
+- Las reglas rotas a propósito cubren el régimen (`no gravado` en un negocio registrado), la numeración (el bloqueo del CAI, la fecha límite, el fin del rango, caer a interno sin CAI), el ISV (internas sin ISV, redondeo por línea, tope del consumidor final), las compras (acreditar sin derecho, anular con pagos, factura repetida), el orden de bloqueo de los productos y el reporte (el mes de una anulación, la tasa y las internas sin ISV).
+
+El detalle está en [`evidencias/semana-12/mutaciones.txt`](evidencias/semana-12/mutaciones.txt).
+
 ## 6. Cómo correrlas en local
 
 **Necesitas:** Node.js 20 o superior, PostgreSQL 15 o superior corriendo en `localhost:5432` y una base vacía llamada `andeliza_test`.
@@ -405,13 +423,13 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 
 ## 8. Qué no cubren todavía
 
-- **Pantallas fuera del flujo central.** Facturas, estadísticas (incluido el botón de exportar) y configuración no tienen E2E de interacción. Del acceso, el POS y el formulario de producto se prueba en el navegador la accesibilidad, no todo su uso. Están cubiertas sus rutas y sus reglas.
+- **Pantallas fuera del flujo central.** Facturas, estadísticas (incluido el botón de exportar) y la mayor parte de Configuración no tienen E2E de interacción (desde la Fase B1, *Facturación* sí). Del acceso, el POS y el formulario de producto se prueba en el navegador la accesibilidad, no todo su uso. Están cubiertas sus rutas y sus reglas.
 - **El proveedor real del tipo de cambio.** Las pruebas lo simulan para no depender de internet. Que el proveedor siga respondiendo con el mismo formato se ve en producción: si cambia, la tarjeta deja de aparecer y queda el aviso `[externo]` en los logs ([operación](operacion.md#9-registros-del-servidor)).
 - **La instalación de la aplicación.** Que Chrome ofrezca instalarla se comprueba a mano. Las pruebas verifican lo que la hace instalable: el manifiesto, los íconos con sus medidas y el Service Worker.
-- **El contenido de los PDF** (que diga «FORMA DE PAGO» o «ANULADA»). Se revisó a la vista en la semana 6, pero no hay una prueba automática.
+- **El diseño de los PDF.** Desde la Fase B1 las pruebas leen el texto de la factura y del reporte de ISV. Cómo se ven, y el contenido de los demás reportes, se revisa a la vista.
 - **Dependencia del CDN.** La E2E carga Tailwind y Alpine.js desde un CDN; si el CDN falla, la prueba puede fallar sin que el código esté mal. Por eso tiene un reintento en el pipeline, y compilar los estilos sigue en la deuda.
 - **Versiones de PostgreSQL.** El pipeline usa la 15, en local se probó con la 15 y la 16, y Supabase administra la suya. Si Supabase cambia de versión, conviene alinear la imagen del pipeline.
 - **Telegram de verdad.** Las pruebas simulan la Bot API. El 11 de diciembre se probó contra el bot real, con el servidor local: el webhook recibió actualizaciones simuladas y el bot respondió de verdad al chat del autor ([`telegram-prueba-real.txt`](evidencias/semana-9/telegram-prueba-real.txt)). Falta, en una instancia publicada con el webhook registrado, que Telegram llame al webhook, y comprobar que `waitUntil` de Vercel no corta el aviso.
 - **Las alertas a los administradores con el bot real.** Las pruebas simulan Telegram. La vinculación desde Mi perfil se revisó en Chromium (el enlace y que el vendedor no ve la sección), pero no con el bot de verdad.
 - **El aviso al cliente llega a Telegram.** Desde la semana 10 el navegador sí está cubierto: el servidor E2E corre con un bot ficticio y Telegram simulado (`tests/e2e/telegram-simulado.js`), y `asistente-cobro.spec.js` prueba que el paso de Telegram aparece solo con cliente y viene en «No», el cuerpo del cobro, el QR cuando el cliente no está suscrito y el aviso que sale al chat del cliente suscrito. Lo simulado es la entrega: las pruebas comprueban el mensaje que la aplicación pide enviar, a qué chat y con qué texto, no que Telegram lo entregue.
-- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Dos cobros con la **misma clave** a la vez sí están probados desde la semana 9 (`cobro-idempotente.test.js`).
+- **Concurrencia.** No hay pruebas de dos cajeros cobrando el último artículo al mismo tiempo; lo protege el `FOR UPDATE` de la base, pero no está probado. Desde la Fase B1 sí están probadas las ventas simultáneas en un punto de emisión, el último número del CAI, y las ventas, compras y anulaciones con los mismos productos en distinto orden. Dos cobros con la **misma clave** a la vez sí están probados desde la semana 9 (`cobro-idempotente.test.js`).

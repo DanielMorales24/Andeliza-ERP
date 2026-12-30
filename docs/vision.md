@@ -105,7 +105,7 @@ Son las suposiciones que, si resultan falsas, harían inviable el proyecto. Cada
 | Métodos de pago diferenciados (efectivo, tarjeta, transferencia) | **Existe desde la semana 6.** En la fase C pasan a ser un catálogo con su cuenta contable |
 | Ventas anuladas | **Existe desde la semana 6** ([ADR 003](decisiones/003-anulacion-por-contrapartida.md)) |
 | Devoluciones y notas de crédito | Plan post-1.0, fase E |
-| Crédito fiscal sobre las compras | Plan post-1.0, fase B2 |
+| Crédito fiscal sobre las compras | **Existe desde la fase B1**, para las compras de inventario con factura que trae CAI ([ADR 015](decisiones/015-isv-de-compras-y-su-anulacion.md)). El de los gastos queda para después |
 | Cierre de períodos contables | Plan post-1.0, fase C |
 | Modo sin conexión | Sigue fuera. La aplicación instalable de la semana 9 muestra una página sin conexión, pero no registra ventas sin internet |
 

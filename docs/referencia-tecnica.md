@@ -56,7 +56,7 @@ models/dashboard.js     Panel de inicio: ventas del día, cobranza, stock, factu
 public/js/iconos.js     Íconos de línea compartidos por el servidor (EJS) y el navegador (Alpine)
 public/js/estadisticas.js, dashboard.js   Filtros y gráficos de Chart.js
 views/                 EJS: layouts, partials y una carpeta por módulo
-db/                    migrar.js (herramienta de migraciones), migrations/ (01 a 12), funciones/ (por módulo), seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
+db/                    migrar.js (herramienta de migraciones), migrations/ (01 a 16), funciones/ (por módulo), seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
 docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs/decisiones/ guarda los ADR
 ```
 
@@ -78,18 +78,24 @@ docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs
 
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
-## Facturación: modo SAR o modo interno
+## Facturación: factura fiscal y comprobante interno (Fase B1)
 
-`crear_venta` decide solo el tipo de número:
+Lo que decide cada venta está en la base (`db/funciones/10_facturacion.sql`, `12_impuestos.sql` y `20_ventas.sql`). `crear_venta` recibe `p_opciones` con `tipo_documento`, `punto_emision_id` y `exoneracion`.
 
-- **Hay una `configuracion_fiscal` activa**: usa el CAI (`CAI-00000001`) y la venta queda con `tipo_documento = 'fiscal'`.
-  Si esa configuración está vencida o sin números, **bloquea** con un mensaje claro (no cae a interno por error).
-- **No hay ninguna activa**: usa numeración propia (`INT-000001`, `INT-000002`...) con `tipo_documento = 'interno'`,
-  sin bloquear la venta. El prefijo y el contador viven en `configuracion_negocio`.
+| Situación | Qué documento sale |
+|---|---|
+| Negocio **no registrado** en el SAR | Siempre interno (`INT-000001`), sin ISV. No se puede activar un CAI |
+| Negocio **registrado, sin CAI activo** | Siempre interno, con ISV o sin él según `isv_en_facturas_internas` |
+| Negocio **registrado, con CAI activo** | Fiscal, salvo que se pida interno (`pos.factura_interna`). Cada interno emitido así queda en la auditoría |
 
-Para un cliente sin SAR basta con no cargar la configuración fiscal (o dejarla inactiva:
-`UPDATE configuracion_fiscal SET activo = FALSE;`). El dashboard y el pie del carrito del POS muestran en qué modo está, y el POS
-avisa cuando quedan 5 números fiscales o menos.
+- **Número fiscal:** 16 dígitos, `establecimiento-punto-tipo-correlativo` (`000-001-01-00000123`). Hay un CAI activo por punto de emisión y tipo de documento. La fila del CAI se bloquea al tomar el número: dos ventas del mismo punto se turnan y las de otro punto no esperan. Las facturas anteriores conservan su número `CAI-00000001`.
+- **Un CAI vencido o agotado rechaza la venta.** Un punto sin CAI también, si el negocio ya factura con uno: nunca pasa a interno por su cuenta ([ADR 010](decisiones/010-numeracion-sar-y-cai.md)).
+- **`documentos_fiscales`** guarda la copia de lo que decía la factura al emitirse (emisor, receptor, CAI, rango y exoneración) y no se edita ([ADR 011](decisiones/011-documento-fiscal.md)).
+- **El ISV** sale del impuesto de cada producto y de la tasa vigente en Parámetros. Se redondea una vez por tasa, se reparte entre las líneas y queda copiado en `detalle_venta` y `venta_impuestos` ([ADR 013](decisiones/013-isv-por-linea-y-por-tasa.md)). `public/js/totales.js` hace la misma cuenta en la caja y en el servidor; si la base obtiene otro total, rechaza la venta y dice el nuevo.
+- **Precios con o sin ISV:** parámetro `ventas.precios_incluyen_isv`. Una instalación nueva empieza con el ISV incluido; una base con datos sigue como estaba.
+- **Exonerados y consumidor final (art. 11):** una venta exonerada exige factura fiscal, cliente con RTN y al menos uno de sus documentos. Una factura fiscal de más de `facturacion.tope_consumidor_final` (L 10,000) exige identificar al cliente.
+
+El dashboard y el pie del carrito muestran el próximo número, y el POS avisa cuando quedan 5 o menos.
 
 ## Imágenes de productos
 
@@ -175,8 +181,10 @@ por cliente o número. Carga de 50 en 50. Cada factura se puede ver o descargar 
 
 `services/pdfService.js` genera el PDF en memoria (Buffer) y lo responde directo: nada se escribe en el disco, como pide Vercel.
 
-- **Fiscal**: muestra el CAI, el rango autorizado, la fecha límite de emisión y el pie legal. El CAI se toma del propio número
-  de factura, así que reimprimir una factura vieja conserva su CAI aunque después se cambie la configuración fiscal.
+- **Fiscal** (Fase B1): sale de `documentos_fiscales`, con los datos del día de la emisión: razón social y nombre comercial,
+  casa matriz y establecimiento, CAI, rango completo, fecha límite, el importe y el ISV de cada tasa, los datos de la exoneración
+  y los ejemplares. El total en letras existe y viene apagado (`facturacion.imprimir_total_en_letras`), hasta que un contador
+  valide el formato. Una factura anterior a la Fase B1 se imprime como antes: su CAI sale de su propio número.
 - **Interno**: lleva la franja y el pie «COMPROBANTE INTERNO - No válido para crédito fiscal» y una marca de agua «NO FISCAL».
 - **Cotización**: no es documento fiscal, no consume stock ni números; vale 15 días (configurable).
 - **Forma de pago**: las ventas desde la Semana 6 muestran «FORMA DE PAGO» (Efectivo, Tarjeta…). Las anteriores no tienen el
@@ -214,9 +222,12 @@ Todo `/configuracion` exige permisos de `configuracion`, que son solo del rol `a
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|
-| `GET /configuracion` | `configuracion.ver` | Pestaña Negocio (datos, logo, interruptor del SAR) |
+| `GET /configuracion` | `configuracion.ver` | Pestaña Negocio (datos y logo) |
 | `PUT /configuracion/negocio` | `configuracion.editar` | Guarda nombre, RTN, dirección, teléfono, correo y logo (multipart; PNG o JPG hasta 3 MB) |
-| `PUT /configuracion/facturacion` | `configuracion.editar` | `sar`: true/false. Con true: `cai`, `rango_inicio`, `rango_fin`, `fecha_limite`, `tasa` (%), `pie_legal` |
+| `GET /configuracion/facturacion` | `configuracion.ver` | Pestaña Facturación (Fase B1): régimen, CAI, establecimientos y puntos de emisión |
+| `PUT /configuracion/regimen` · `/isv` | `configuracion.editar` | Cambia el régimen y el impuesto de todos los productos · el impuesto de los productos nuevos y si los internos cobran ISV |
+| `POST /configuracion/cai`, `PUT .../cai/:id`, `.../cai/:id/activo` | `configuracion.editar` | Registra un CAI, lo corrige mientras no tenga facturas, y lo activa o apaga |
+| `POST`, `PUT` y `DELETE` de `/configuracion/establecimientos` y `/configuracion/puntos-emision` | `crear`, `editar`, `eliminar` | Establecimientos y puntos de emisión. `PUT .../puntos-emision/:id/predeterminado` elige el que factura |
 | `GET /configuracion/usuarios`, `.../datos` | `configuracion.ver` | Lista de usuarios con rol, estado y último acceso |
 | `POST /configuracion/usuarios` | `configuracion.crear` | Cuerpo: `nombre`, `usuario`, `contrasena`, `rol_id`, `debe_cambiar` |
 | `PUT /configuracion/usuarios/:id` | `configuracion.editar` | Cambia nombre y rol |
@@ -434,10 +445,9 @@ Todas son opcionales: si no existen se usa el valor de la derecha.
 
 | Clave | Valor por defecto | Para qué sirve |
 |---|---|---|
-| `impuestoIncluidoEnPrecio` | `false` | `true` si los precios de venta ya incluyen el impuesto (se desglosa en lugar de sumarlo) |
 | `diasValidezCotizacion` | `15` | Días de vigencia que muestra la cotización |
 
-Desde la Fase 6.5 `unidadesDecimales` ya no existe: cada unidad del catálogo maestro dice si se vende en fracciones (`decimal: true`). La moneda, el formato de fecha, la zona horaria y la tasa de impuesto de `valoresPorDefecto` son solo los valores de fábrica: lo que rige es lo que el negocio eligió en su base (ver *client.config.js como catálogo maestro*).
+Desde la Fase 6.5 `unidadesDecimales` ya no existe: cada unidad del catálogo maestro dice si se vende en fracciones (`decimal: true`). La moneda, el formato de fecha y la zona horaria de `valoresPorDefecto` son solo los valores de fábrica: lo que rige es lo que el negocio eligió en su base (ver *client.config.js como catálogo maestro*). Desde la Fase B1, si los precios incluyen el ISV es un parámetro con historial (`ventas.precios_incluyen_isv`) y no una opción de este archivo.
 
 ## Finanzas y contabilidad (`/finanzas`, solo administrador)
 
@@ -458,8 +468,10 @@ arrancan en cero: con *Saldo inicial* se registra con cuánto dinero empezó el 
 | 1101 / 1102 | Caja general / Bancos | Activo |
 | 1201 | Cuentas por cobrar | Activo |
 | 1301 | Inventario de mercadería | Activo |
+| 1401 | Crédito fiscal del impuesto sobre ventas *(migración 15)* | Activo |
 | 2101 | Cuentas por pagar | Pasivo |
-| 2201 | Impuesto sobre ventas por pagar | Pasivo |
+| 2201 | Impuesto sobre ventas por pagar (tasa general) | Pasivo |
+| 2202 | Impuesto sobre ventas por pagar, tasa especial *(migración 15)* | Pasivo |
 | 3101 | Capital y aportes | Patrimonio |
 | 4101 | Ventas | Ingreso |
 | 4201 a 4205 | Intereses, alquileres, servicios, inversiones y otros ingresos | Ingreso |
@@ -483,7 +495,7 @@ El sistema ubica cada cuenta por su `clave` (no por el código), así que se pue
 | Abono de un cliente (o «Marcar pagada» en Facturas) | Caja o Bancos, según el método | Cuentas por cobrar |
 | Ingreso cobrado / por cobrar | Caja o Bancos / Cuentas por cobrar | Cuenta del ingreso |
 | Gasto pagado / por pagar | Cuenta del gasto | Caja o Bancos / Cuentas por pagar |
-| Compra pagada / por pagar | Inventario | Caja o Bancos / Cuentas por pagar |
+| Compra pagada / por pagar | Inventario · Crédito fiscal, si la factura trae CAI y el negocio está registrado | Caja o Bancos / Cuentas por pagar |
 | Pago a proveedor | Cuentas por pagar | Caja o Bancos |
 | Anulación de cualquiera (también de una factura) | (invierte la partida original) | |
 
@@ -498,7 +510,9 @@ El sistema ubica cada cuenta por su `clave` (no por el código), así que se pue
 ### Movimientos
 Ingresos varios, gastos y compras de inventario, cada uno con su condición (*Cobrado/Pagado* o *Por cobrar/Por pagar*).
 Una **compra** sube el stock (por variante si el producto las tiene) y recalcula el costo del producto con **promedio ponderado**.
-Se pueden anular ingresos y gastos que no tengan cobros o pagos; las compras no se anulan en esta fase (se corrige con un asiento manual).
+Se pueden anular ingresos, gastos y compras que no tengan cobros o pagos.
+
+**Compras con factura del proveedor (Fase B1, [ADR 015](decisiones/015-isv-de-compras-y-su-anulacion.md)).** Con «La factura tiene CAI», la compra guarda el número de 16 dígitos y el CAI del proveedor, y separa el ISV por tasa. El ISV escrito puede diferir del calculado hasta `compras.tolerancia_isv` (L 1.00). La misma factura de un proveedor no se registra dos veces. `anular_compra` saca las unidades al costo con que entraron y se rechaza si ya no están o si la compra tiene pagos. Los totales de *Movimientos* no suman lo anulado.
 
 **Gastos (semana 7).** En la pestaña *Gastos*, debajo de la condición se lee el saldo de un gasto por pagar («Saldo L 900.00 de L 1,500.00») o de qué cuenta salió uno pagado («Salió de Caja general»). Cada gasto tiene:
 
@@ -520,8 +534,11 @@ el Resumen ofrece **Conciliar inventario**: la diferencia va a *capital* (mercad
 | Flujo de caja | Saldo inicial + entradas − salidas = saldo final de Caja y Bancos, por tipo de operación |
 | Balance general | Activos = Pasivos + Patrimonio, con la verificación de que cuadra |
 | Antigüedad de saldos | Por cobrar y por pagar repartidos por días de atraso |
+| ISV del mes (Fase B1) | Base e ISV de ventas y de compras por tasa, el neto, los comprobantes internos gravados que se cobraron sin ISV y el cuadre con las cuentas 1401, 2201 y 2202. También en CSV, un documento por fila e impuesto |
 
 Los ingresos y gastos se reconocen cuando ocurren, no cuando se cobran o pagan: por eso la utilidad puede ser distinta del flujo de caja.
+
+El reporte de ISV sale de los documentos (`isv_documentos`) y se compara con el libro (`isv_cuadre`), en `db/funciones/62_reporte_isv.sql`. Una anulación resta en el mes en que se anula ([ADR 016](decisiones/016-reporte-de-isv.md)).
 
 ### Endpoints de la Fase 4
 | Método y ruta | Qué hace |
@@ -534,10 +551,11 @@ Los ingresos y gastos se reconocen cuando ocurren, no cuando se cobran o pagan: 
 | `POST /finanzas/cxc/abonos/:id/anular` · `/cxp/pagos/:id/anular` | Anula un abono o pago |
 | `GET /finanzas/movimientos` (y `/datos?tipo=`) | Ingresos, gastos y compras |
 | `POST /finanzas/ingresos` · `/gastos` · `/compras` | Registra con su condición de pago |
-| `POST /finanzas/ingresos/:id/anular` · `/gastos/:id/anular` | Anula |
+| `POST /finanzas/ingresos/:id/anular` · `/gastos/:id/anular` · `/compras/:id/anular` | Anula (una compra exige motivo) |
 | `GET /finanzas/partidas` (y `/datos`, `/balanza`) | Libro diario y balanza de comprobación |
 | `POST /finanzas/partidas` · `/partidas/:id/anular` | Asiento manual y su anulación |
-| `GET /finanzas/reportes/{estado-resultados,flujo-caja,balance-general,antiguedad-saldos}.pdf` | Reportes (`?descargar=1` para bajarlos) |
+| `GET /finanzas/reportes/{estado-resultados,flujo-caja,balance-general,antiguedad-saldos,isv}.pdf` | Reportes (`?descargar=1` para bajarlos). El de ISV recibe `mes=AAAA-MM` |
+| `GET /finanzas/reportes/isv.csv?mes=AAAA-MM` | Los documentos del reporte de ISV |
 
 Las rutas responden 404 si `funcionalidades.finanzas` está en `false`; las compras, si `compras` está en `false`.
 Ajustes en la base (`configuracion_negocio`): `zona_horaria` (para saber qué día es «hoy») y `dias_credito`.
@@ -580,7 +598,7 @@ El código no contiene nada propio de un negocio.
 | `tiposVariante` | Talla, color, equipo, material, acabado, capacidad, presentación | `tipos_variante_activos` |
 | `opcionesVariante` | Las opciones de cada tipo, por grupos: tallas XS a XXXL y 28 a 46, 15 colores, 6 equipaciones, materiales, acabados, capacidades y presentaciones | `opciones_variante_activas` |
 | `categoriasGasto` / `tiposIngreso` | 7 categorías de gasto y 6 tipos de ingreso, cada uno con su cuenta en el plan de cuentas. Vienen activos todos menos *comisiones*, que solo usan los negocios que cobran comisiones o referidos | `categorias_gasto_activas`, `tipos_ingreso_activos` |
-| `monedas`, `formatosFecha`, `zonasHorarias`, `tasasImpuesto` | L, $, Q, ₡ y C$; tres formatos; ocho zonas de Centroamérica y México; 0, 12, 13, 15, 16 y 18 % | `moneda`, `formato_fecha`, `zona_horaria`, `tasa_impuesto` |
+| `monedas`, `formatosFecha`, `zonasHorarias` | L, $, Q, ₡ y C$; tres formatos; ocho zonas de Centroamérica y México. Las tasas de impuesto no están aquí: salen de la tabla `parametros` | `moneda`, `formato_fecha`, `zona_horaria` |
 | `paletas` | Diez paletas validadas | `paleta_id`, `color_primario`, `color_acento` |
 | `metodosPago`, `documentosIdentidad` | Efectivo, transferencia, tarjeta y cheque; RTN, DNI, cédula, pasaporte y NIT | Todavía sin pantalla: quedan listos para HU-31 |
 
@@ -698,7 +716,7 @@ Para comparar con el usuario, el componente lee el del formulario (en *Recuperar
   su número usado; si ya se entregó al cliente, el contador decide si corresponde una nota de crédito ante el SAR.
 - Las ventas hechas antes de iniciar la contabilidad no tienen partida: al anularlas vuelve el stock, pero no hay asiento que
   revertir (la respuesta lo dice con `sin_partida`).
-- No hay crédito fiscal sobre las compras (las compras entran por su costo total).
+- El ISV de los gastos no se separa ni da crédito fiscal, y el crédito de las compras no se prorratea cuando también hay ventas exentas. El reporte de ISV lo advierte.
 - No hay cierre de períodos: las partidas anteriores a hoy se pueden registrar mientras no sean anteriores al inicio de la contabilidad.
 
 ## Pendiente antes de producción real

@@ -88,7 +88,7 @@ El administrador es la dueña o el dueño del negocio. Puede usar todos los mód
 
 La primera vez que el administrador entra a una instalación nueva, el sistema abre un **asistente de configuración** que lo guía paso a paso. Mientras el asistente esté pendiente, no se puede usar el resto del sistema.
 
-1. **Datos del negocio:** nombre, dirección, teléfono y correo.
+1. **Datos del negocio:** nombre, dirección, teléfono y correo, y si está **registrado en el SAR** para cobrar ISV. Si no está seguro, pregúntele a su contador antes de responder.
 2. **Logo del negocio:** una imagen PNG o JPG.
 3. **Colores del negocio:** elija una de las paletas. La pantalla muestra cómo se verá el sistema.
 4. **Gastos e ingresos,** unidades de venta y, si lo desea, su primer vendedor.
@@ -103,7 +103,31 @@ El sistema trabaja de dos maneras:
 - **Sin CAI.** Cada venta emite un **comprobante interno** numerado (INT-000001, INT-000002…). Sirve para llevar orden desde el primer día, pero no es válido para crédito fiscal.
 - **Con CAI del SAR.** Cada venta usa el siguiente número del rango autorizado. El sistema controla el rango y la fecha límite. Si el CAI venció o se agotó, deja de facturar a propósito, para que el negocio no emita facturas inválidas, y lo avisa con tiempo en el panel de inicio.
 
-Los datos del CAI se cargan en **Configuración → Negocio**, en la sección **Facturación**. El impuesto del CAI se elige de una lista con las tasas vigentes (exento, 15 % y 18 %), que salen de **Configuración → Parámetros** (ver [5.4](#54-actualizar-una-tasa-legal-parámetros)): ya no se escribe a mano. Antes de usar el sistema para facturar con CAI, pida a su contador que revise el formato de la factura.
+Todo esto se configura en **Configuración → Facturación**.
+
+![Configuración, Facturación: el régimen, los CAI y los puntos de emisión](evidencias/semana-12/configuracion-facturacion.png)
+
+**El régimen fiscal.** Dice si el negocio está registrado en el SAR para cobrar ISV:
+
+- **No registrado:** ninguna venta cobra ISV, todas salen con comprobante interno y no se puede activar un CAI.
+- **Registrado:** cada producto lleva su impuesto (gravado al 15 %, gravado al 18 %, exento, exonerado o alícuota cero) y se puede facturar con CAI.
+
+Con **Cambiar régimen** se pasa de uno a otro. El sistema pide el impuesto que tendrán los productos y lo aplica a todos; después se corrige el de los que sean distintos. Las facturas ya emitidas no cambian.
+
+**Registrar un CAI:**
+
+1. Presione **Nuevo CAI** y tenga a la mano la constancia del SAR.
+2. Elija el **punto de emisión** y copie el CAI, el rango autorizado (desde y hasta) y la fecha límite, tal como aparecen en la constancia.
+3. Si ya usó números de ese CAI en un talonario o en otro sistema, escriba el **próximo número a emitir**. Si no, déjelo vacío.
+4. Guarde y presione **Activar**.
+
+Después de la primera factura, los datos de un CAI ya no se pueden cambiar.
+
+**Establecimientos y puntos de emisión.** Una factura tiene 16 dígitos, por ejemplo `000-001-01-00000123`: el establecimiento, el punto de emisión, el tipo de documento y el correlativo. Los códigos los asigna el SAR. El sistema trae la casa matriz (000) con un punto (001). Si el negocio tiene otra sucursal o caja autorizada, agréguela aquí y presione **Usar por defecto** en la que va a facturar.
+
+**Los comprobantes internos y el ISV.** Un negocio registrado elige si sus comprobantes internos también cobran ISV. Pregúntele a su contador si puede emitirlos y en qué casos.
+
+> Antes de facturar a sus clientes con CAI, pida a su contador que revise el formato de la factura.
 
 ### 2.3 Crear un usuario o ajustar lo que puede hacer un rol
 
@@ -123,7 +147,7 @@ Hay tres reglas que el sistema cuida por usted: el rol de administrador no se pu
 ### 2.4 Registrar productos
 
 1. Vaya a **Inventario** y presione **Nuevo producto**.
-2. Escriba el nombre, la categoría, el precio de venta, el costo y las existencias. Puede agregar una foto.
+2. Escriba el nombre, la categoría, el precio de venta, el costo y las existencias. Puede agregar una foto. Si el negocio está registrado en el SAR, elija también el **impuesto** del producto.
 3. Si el producto viene en tallas, colores u otras opciones, agréguelas como **variantes**: cada variante lleva sus propias existencias.
 4. Si vende varios productos juntos como un paquete, créelo como **kit**: al venderlo, el sistema descuenta cada componente.
 
@@ -167,11 +191,19 @@ El vendedor atiende la caja. **Al entrar** llega directamente al **Punto de vent
 
 ![La Venta actual, con el cliente, los productos, los totales y el botón Cobrar](evidencias/semana-10/pos-asistente-01-carrito.png)
 
+**Factura fiscal o comprobante interno.** Si el negocio tiene un CAI activo, encima de los totales se elige qué documento recibe el cliente. Viene marcada la **Factura fiscal**. Si el negocio no tiene CAI, la elección no aparece y la venta sale con comprobante interno.
+
+![La elección entre factura fiscal y comprobante interno, con el ISV por tasa](evidencias/semana-12/pos-fiscal-o-interna.png)
+
 Se abre la ventana **Cobrar la venta**. Arriba muestra el total, el cliente y en qué paso va («Paso 1 de 3»). Pregunta una cosa a la vez:
 
 5. **¿Cómo paga el cliente?** Elija **Contado** si paga ahora el total, o **Crédito** si queda debiendo (ver [3.2](#32-vender-a-crédito)).
 
    ![Paso 1: Contado o Crédito](evidencias/semana-10/pos-asistente-02-paso1-contado-o-credito.png)
+
+   **Si el cliente está exonerado del ISV,** marque la casilla en este mismo paso y escriba al menos uno de sus documentos: la orden de compra exenta, la constancia de exonerado o el registro de la SAG. Hace falta una factura fiscal y un cliente con RTN. La venta sale sin ISV y los números se imprimen en la factura.
+
+   ![Un cliente exonerado, con su orden de compra exenta](evidencias/semana-12/cobro-cliente-exonerado.png)
 
 6. **¿Con qué paga?** Elija Efectivo, Tarjeta, Transferencia o Cheque, según los que use el negocio. Cada opción dice adónde entra el dinero: el efectivo, a **Caja**; los demás, a **Bancos**.
 
@@ -226,6 +258,8 @@ En **Facturas** el vendedor ve **solo las ventas que él mismo hizo**, con su es
 
 ### 3.6 Si se cortó el internet al cobrar
 
+**Ventas de más de L 10,000.** Una factura fiscal que pase de ese total necesita el nombre y la identificación del cliente. El sistema lo pide antes de cobrar: elija un cliente que tenga RTN o identidad.
+
 Si la conexión falla justo al presionar **Cobrar L …**, no se preocupe: la ventana de cobro muestra un aviso y el carrito queda guardado en el navegador. Cuando vuelva el internet, presione **Cobrar L …** otra vez. El sistema reconoce que es el mismo cobro y **no registra la venta dos veces**, aunque haya cambiado el método de pago, cerrado la ventana de cobro o recargado la página. Reintente desde el mismo equipo y el mismo navegador donde empezó.
 
 ---
@@ -239,7 +273,7 @@ El supervisor maneja la tienda y la bodega. **Al entrar** llega a **Inicio**. Pu
 - **Productos:** en **Inventario**, cree productos con **Nuevo producto**, edite precios, costos y existencias, y desactive los que ya no se venden (ver [2.4](#24-registrar-productos)).
 - **Categorías:** en **Categorías**, organice los productos para encontrarlos rápido en el punto de venta y en las estadísticas.
 - **Reposición:** el panel de **Inicio** indica cuántos artículos tienen existencias bajas, y en **Inventario** el filtro de estado los muestra.
-- **Compras a proveedores:** se registran en **Finanzas → Movimientos → Compras** con **Nueva compra**. Al registrarla, las existencias suben y la deuda con el proveedor queda en **Cuentas por pagar** si no se pagó de contado.
+- **Compras a proveedores:** se registran en **Finanzas → Movimientos → Compras** con **Nueva compra**. Al registrarla, las existencias suben y la deuda con el proveedor queda en **Cuentas por pagar** si no se pagó de contado. Si la compra trae factura con CAI, vea [5.5](#55-registrar-una-compra-con-factura-del-proveedor).
 
 ### 4.2 Atender las facturas
 
@@ -272,7 +306,7 @@ Finanzas tiene seis pestañas:
 | **Por pagar** | Las compras y los gastos pendientes de pago. Con **Registrar pago** se anota lo que el negocio pagó |
 | **Movimientos** | Los **Ingresos**, **Gastos** y **Compras** del negocio, con **Nuevo ingreso**, **Nuevo gasto** y **Nueva compra** |
 | **Libro diario** | Todos los asientos contables, en partida doble (Debe y Haber). Con **Registrar asiento** se anota un asiento manual |
-| **Reportes** | El estado de resultados, el flujo de caja, el balance general y la antigüedad de saldos, cada uno en PDF con **Descargar** |
+| **Reportes** | El estado de resultados, el flujo de caja, el balance general, la antigüedad de saldos y el ISV del mes, cada uno en PDF |
 
 ### 5.1 Empezar la contabilidad
 
@@ -288,7 +322,7 @@ En una instalación nueva, en **Finanzas → Resumen**, presione **Iniciar conta
 
 ### 5.3 Corregir un error
 
-En Andeliza **nada se borra**. Un ingreso, un gasto, un abono, un pago o un asiento equivocado se **anula** con un motivo: el sistema registra el asiento contrario y los dos quedan en el libro diario. Así los libros siempre cuadran y se puede ver qué se corrigió, cuándo y quién lo hizo.
+En Andeliza **nada se borra**. Un ingreso, un gasto, una compra, un abono, un pago o un asiento equivocado se **anula** con un motivo: el sistema registra el asiento contrario y los dos quedan en el libro diario. Así los libros siempre cuadran y se puede ver qué se corrigió, cuándo y quién lo hizo.
 
 ![El libro diario muestra el asiento de una factura](evidencias/semana-6/libro-diario-de-una-factura.png)
 
@@ -310,6 +344,40 @@ Cada parámetro muestra su **valor vigente**, desde cuándo rige y su **fuente l
 **Lo que no cambia:** las facturas ya emitidas guardan la tasa que usaron. Un cambio de tasa vale para lo que se emita desde su fecha.
 
 > Las tasas del ISV (15 % general y 18 % para bebidas alcohólicas, tabaco y boletos aéreos de primera clase) vienen cargadas desde el 1 de enero de 2014, con su fuente. Pida a su contador que las revise: la fuente se tomó de textos no oficiales.
+
+### 5.5 Registrar una compra con factura del proveedor
+
+Un negocio registrado en el SAR puede descontar de lo que debe el ISV que pagó en sus compras, si la factura del proveedor tiene CAI. Para eso el sistema necesita los datos de esa factura.
+
+1. Vaya a **Finanzas → Movimientos → Compras** y presione **Nueva compra**.
+2. Agregue los productos con su cantidad y su costo **sin ISV**.
+3. Marque **La factura tiene CAI: separar su ISV** y elija el proveedor.
+4. Escriba el número de la factura, de 16 dígitos, y el CAI.
+5. Compare el ISV con el de la factura. Si difiere en centavos, corríjalo: el sistema acepta hasta L 1.00 de diferencia.
+6. Presione **Registrar compra**.
+
+![Una compra con la factura del proveedor](evidencias/semana-12/compra-con-cai.png)
+
+Si la factura no tiene CAI, no marque la casilla y escriba el costo completo, como lo pagó.
+
+**Si la registró mal,** presione **Anular** en la compra y escriba el motivo. Los productos salen del inventario y se registra el asiento contrario; después puede registrar la factura otra vez. El sistema no deja anularla si ya tiene pagos (anúlelos primero) o si los productos ya se vendieron.
+
+### 5.6 El ISV del mes
+
+En **Finanzas → Reportes**, en **Reporte de ISV**, elija el mes. El sistema propone el último mes cerrado.
+
+- **Ver PDF** muestra lo vendido y lo comprado por tasa, el ISV por pagar o a favor, y si coincide con el libro diario.
+- **Documentos en CSV** descarga el detalle, documento por documento, para revisarlo en Excel.
+
+![El reporte de ISV en Finanzas, Reportes](evidencias/semana-12/reporte-isv.png)
+
+Al leerlo, tenga en cuenta lo siguiente:
+
+- **Una factura anulada resta en el mes en que se anuló,** no en el mes en que se emitió. Así, anular no cambia un mes que ya declaró.
+- **Una compra registrada con fecha de un mes anterior sí cambia ese mes.** Registre las compras antes de declarar.
+- **Los comprobantes internos que no cobraron ISV no suman.** Si llevan productos gravados, el PDF dice cuántos son y su total.
+- **No incluye el ISV de los gastos** ni el ajuste del crédito fiscal cuando el negocio también vende productos exentos. Agréguelos al preparar la declaración.
+- **Si el negocio no está registrado en el SAR,** el reporte no aplica y la pantalla lo indica.
 
 ---
 
@@ -427,7 +495,11 @@ Cada rol ve solo lo que le corresponde (ver [1.4](#14-qué-ve-cada-rol)). Si nec
 | Palabra | Qué significa |
 |---|---|
 | **CAI** | Código de Autorización de Impresión que entrega el SAR. Permite emitir facturas válidas dentro de un rango de números y hasta una fecha límite |
-| **Comprobante interno** | El documento que emite el sistema cuando el negocio no tiene CAI. Lleva numeración propia (INT-000001) y no es válido para crédito fiscal |
+| **Punto de emisión** | La caja o el lugar autorizado para facturar. Su código, que asigna el SAR, es parte del número de la factura |
+| **Comprobante interno** | El documento que emite el sistema cuando el negocio no tiene CAI, o cuando se elige en la caja. Lleva numeración propia (INT-000001) y no es válido para crédito fiscal |
+| **Exento** | Un producto que por ley no paga ISV |
+| **Exonerado** | Un cliente que no paga ISV y lo demuestra con sus documentos |
+| **Crédito fiscal** | El ISV que el negocio pagó en sus compras y puede descontar del que debe |
 | **Consumidor Final** | El cliente de una venta en la que no se registra el nombre del comprador |
 | **Kit** | Un paquete de varios productos que se vende como uno solo |
 | **Variante** | Una versión de un producto, por ejemplo una talla o un color, con sus propias existencias |

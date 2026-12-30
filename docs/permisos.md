@@ -19,6 +19,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Inicio (panel) | Ver (`dashboard.ver`) | Ver el panel de inicio | ✔ | ✔ | — | — |
 | Punto de venta | Ver (`pos.ver`) | Abrir el punto de venta y buscar productos | ✔ | ✔ | ✔ | — |
 | Punto de venta | Crear (`pos.crear`) | Cobrar ventas y hacer cotizaciones | ✔ | ✔ | ✔ | — |
+| Punto de venta | Comprobante interno (`pos.factura_interna`) | Dar un comprobante interno en vez de factura cuando el negocio tiene un CAI activo (Fase B1) | ✔ | ✔ | ✔ | — |
 | Inventario y categorías | Ver (`inventario.ver`) | Ver productos y categorías | ✔ | ✔ | — | — |
 | Inventario y categorías | Crear (`inventario.crear`) | Crear productos y categorías | ✔ | ✔ | — | — |
 | Inventario y categorías | Editar (`inventario.editar`) | Editar productos y categorías | ✔ | ✔ | — | — |
@@ -38,7 +39,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Finanzas y reportes | Ver (`finanzas.ver`) | Ver finanzas, cartera, libro diario y reportes | ✔ | ✔ | — | ✔ |
 | Finanzas y reportes | Crear (`finanzas.crear`) | Registrar ingresos, gastos, compras, abonos, pagos y asientos | ✔ | ✔ | — | ✔ |
 | Finanzas y reportes | Editar (`finanzas.editar`) | Conciliar el inventario con las existencias | ✔ | ✔ | — | ✔ |
-| Finanzas y reportes | Eliminar (`finanzas.eliminar`) | Anular ingresos, gastos, abonos, pagos y asientos | ✔ | ✔ | — | ✔ |
+| Finanzas y reportes | Eliminar (`finanzas.eliminar`) | Anular ingresos, gastos, compras, abonos, pagos y asientos | ✔ | ✔ | — | ✔ |
 | Estadísticas | Ver (`estadisticas.ver`) | Ver las estadísticas de ventas | ✔ | ✔ | — | — |
 | Configuración | Ver (`configuracion.ver`) | Ver la configuración, los usuarios, los roles y la auditoría | ✔ | — | — | — |
 | Configuración | Crear (`configuracion.crear`) | Crear usuarios y roles | ✔ | — | — | — |
@@ -46,7 +47,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Configuración | Eliminar (`configuracion.eliminar`) | Eliminar roles | ✔ | — | — | — |
 | Parámetros (Fase A) | Ver (`parametros.ver`) | Ver los parámetros legales y del negocio, con su historial y su fuente | ✔ | — | — | ✔ |
 | Parámetros (Fase A) | Editar (`parametros.editar`) | Registrar un valor nuevo de un parámetro o anular uno registrado por error | ✔ | — | — | ✔ |
-| | | **Total de permisos** | **28** | **23** | **6** | **5** |
+| | | **Total de permisos** | **29** | **24** | **7** | **5** |
 
 ### Resumen por módulo
 
@@ -91,15 +92,15 @@ Interpretación de cada rol:
 | `GET /facturas/:id/pdf` | `facturas.ver`, `facturas.ver_propias` o `pos.crear` (sin `facturas.ver`, solo la propia, y una ajena responde 404) |
 | `PATCH /facturas/:id/pagada` | `facturas.editar` (el cuerpo lleva `metodo_pago`; sin él, efectivo) |
 | `POST /facturas/:id/anular` | `facturas.anular` (la función `anular_venta` deja su propio registro en la auditoría) |
-| `GET /finanzas/*` (resumen, cartera, movimientos, libro diario, reportes PDF) | `finanzas.ver`. El enlace "Ver asiento contable" de Facturas (`/finanzas/partidas?venta=ID`) solo se muestra a quien lo tiene |
+| `GET /finanzas/*` (resumen, cartera, movimientos, libro diario, reportes en PDF y el CSV de ISV) | `finanzas.ver`. El enlace "Ver asiento contable" de Facturas (`/finanzas/partidas?venta=ID`) solo se muestra a quien lo tiene |
 | `POST` de iniciar, saldo inicial, ingresos, gastos, compras, abonos, pagos, asientos manuales | `finanzas.crear` |
 | `POST /finanzas/conciliar-inventario` | `finanzas.editar` |
-| `POST` de anular ingresos, gastos, abonos, pagos y asientos | `finanzas.eliminar` |
+| `POST` de anular ingresos, gastos, compras, abonos, pagos y asientos | `finanzas.eliminar` |
 | `GET /estadisticas`, `GET /estadisticas/datos`, `GET /estadisticas/reporte.pdf`, `GET /estadisticas/exportar` (CSV, semana 9) | `estadisticas.ver` |
 | `GET /configuracion/*` | `configuracion.ver` |
-| `POST /configuracion/usuarios`, `POST /configuracion/roles` | `configuracion.crear` |
-| `PUT`/`PATCH` de negocio, facturación, usuarios, roles y permisos, y generar código de recuperación | `configuracion.editar` |
-| `DELETE /configuracion/roles/:id` | `configuracion.eliminar` |
+| `POST /configuracion/usuarios`, `POST /configuracion/roles`, y crear un establecimiento o un punto de emisión | `configuracion.crear` |
+| `PUT`/`PATCH` de negocio, régimen fiscal, ISV, CAI (también registrarlo), establecimientos y puntos de emisión, usuarios, roles y permisos, y generar código de recuperación | `configuracion.editar` |
+| `DELETE /configuracion/roles/:id`, y borrar un establecimiento o un punto de emisión sin usar | `configuracion.eliminar` |
 | `GET /configuracion/parametros`, `GET /configuracion/parametros/datos` | `parametros.ver` |
 | `POST /configuracion/parametros`, `POST /configuracion/parametros/:id/anular` | `parametros.editar` |
 | `/login`, `/logout`, `/recuperar` | Públicas (la recuperación exige el código del administrador) |

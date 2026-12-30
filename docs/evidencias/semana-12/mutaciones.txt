@@ -1,0 +1,50 @@
+# Mutaciones de la Fase B1 (30-dic-2026)
+# id | resultado | regla rota | archivo mutado | pruebas | resultado de Jest
+# Control: las mismas pruebas sin ninguna mutación.
+# En la primera ronda M8 no fue detectada: se agregó la prueba «después de cambiar la tasa, la factura se reimprime con la que tenía».
+
+Control | EN VERDE | Sin mutar | — | tests/integration/impuestos.test.js | Tests:       21 passed, 21 total
+Control | EN VERDE | Sin mutar | — | tests/integration/numeracion-sar.test.js | Tests:       27 passed, 27 total
+Control | EN VERDE | Sin mutar | — | tests/integration/compras.test.js | Tests:       16 passed, 16 total
+Control | EN VERDE | Sin mutar | — | tests/integration/reporte-isv.test.js | Tests:       11 passed, 11 total
+M1 | DETECTADA | Un negocio registrado no usa «no gravado» | db/funciones/12_impuestos.sql | tests/integration/impuestos.test.js | Tests:       1 failed, 20 passed, 21 total
+      × «no gravado» es solo del negocio no registrado, y es lo único que ese negocio usa
+M2 | DETECTADA | La interna con «no incluir» no cobra ISV | db/funciones/20_ventas.sql | tests/integration/impuestos.test.js | Tests:       3 failed, 18 passed, 21 total
+      × con «no incluir», la interna no cobra ISV y la fiscal sí
+      × si los precios incluyen ISV, la interna sin ISV cobra el precio sin él
+      × coinciden al centavo en ventas al azar, con los cuatro modos de precio
+M3 | DETECTADA | El CAI se bloquea mientras se toma el número | db/funciones/10_facturacion.sql | tests/integration/numeracion-sar.test.js | Tests:       2 failed, 25 passed, 27 total
+      × 40 ventas simultáneas en el mismo punto: números seguidos, sin repetir ni saltar
+      × dos cajas que piden el último número: una lo recibe y la otra se rechaza
+M4 | DETECTADA | El día de la fecha límite todavía se factura | db/funciones/10_facturacion.sql | tests/integration/numeracion-sar.test.js | Tests:       1 failed, 26 passed, 27 total
+      × el día de la fecha límite todavía se puede facturar
+M5 | DETECTADA | El número siguiente al fin del rango se rechaza | db/funciones/10_facturacion.sql | tests/integration/numeracion-sar.test.js | Tests:       2 failed, 25 passed, 27 total
+      × con el rango agotado o la fecha límite vencida, la venta se rechaza y no queda nada a medias
+      × dos cajas que piden el último número: una lo recibe y la otra se rechaza
+M6 | DETECTADA | Sin CAI en el punto, la venta se rechaza: no cae a interna | db/funciones/20_ventas.sql | tests/integration/numeracion-sar.test.js | Tests:       2 failed, 25 passed, 27 total
+      × un punto sin CAI, en un negocio que factura con CAI, se rechaza: nunca pasa solo a interno
+      × con CAI activo lo normal es fiscal; interna solo si se pide; sin CAI, siempre interna
+M7 | DETECTADA | El ISV se redondea una vez por tasa, no por línea | db/funciones/12_impuestos.sql | tests/integration/impuestos.test.js | Tests:       2 failed, 19 passed, 21 total
+      × el ISV se redondea por tasa y se reparte entre las líneas sin perder un centavo
+      × coinciden al centavo en ventas al azar, con los cuatro modos de precio
+M8 | DETECTADA | La factura muestra la tasa copiada, no la de hoy | models/ventas.js | tests/integration/numeracion-sar.test.js | Tests:       1 failed, 26 passed, 27 total
+      × después de cambiar la tasa, la factura se reimprime con la que tenía
+M9 | DETECTADA | Un negocio no registrado no acredita ISV | db/funciones/50_compras.sql | tests/integration/compras.test.js | Tests:       1 failed, 15 passed, 16 total
+      × un negocio no registrado nunca acredita ISV, aunque la factura traiga CAI
+M10 | DETECTADA | Una compra con pagos vigentes no se anula | db/funciones/50_compras.sql | tests/integration/compras.test.js | Tests:       1 failed, 15 passed, 16 total
+      × con pagos vigentes no se anula: primero se anula el pago
+M11 | DETECTADA | Los productos se bloquean juntos y en orden | db/funciones/20_ventas.sql | tests/integration/numeracion-sar.test.js | Tests:       1 failed, 26 passed, 27 total
+      × ventas y anulaciones con los mismos productos en orden cruzado no se traban
+M12 | DETECTADA | Una anulación resta en el mes en que se anula | db/funciones/62_reporte_isv.sql | tests/integration/reporte-isv.test.js | Tests:       1 failed, 10 passed, 11 total
+      × una anulación resta en el mes en que se anula y no toca el mes de la venta o la compra
+M13 | DETECTADA | El reporte usa el ISV cobrado, no la tasa de hoy | db/funciones/62_reporte_isv.sql | tests/integration/reporte-isv.test.js | Tests:       3 failed, 8 passed, 11 total
+      × cambiar la tasa no cambia el reporte de lo ya vendido
+      × las internas cobradas sin ISV no suman y se informan aparte; las que lo cobraron sí suman
+      × el PDF avisa de las internas gravadas que se cobraron sin ISV
+M14 | DETECTADA | Las internas gravadas sin ISV no suman en el reporte | models/reporteIsv.js | tests/integration/reporte-isv.test.js | Tests:       2 failed, 9 passed, 11 total
+      × las internas cobradas sin ISV no suman y se informan aparte; las que lo cobraron sí suman
+      × el PDF avisa de las internas gravadas que se cobraron sin ISV
+M15 | DETECTADA | La factura de L 10,000 exactos no exige identificar al cliente | db/funciones/20_ventas.sql | tests/integration/impuestos.test.js | Tests:       1 failed, 20 passed, 21 total
+      × más de L 10 000 a consumidor final exige identificar al cliente, solo en la factura fiscal
+M16 | DETECTADA | La misma factura de un proveedor no se registra dos veces | db/funciones/50_compras.sql | tests/integration/compras.test.js | Tests:       1 failed, 15 passed, 16 total
+      × una factura no se registra dos veces; anulada, se puede registrar bien

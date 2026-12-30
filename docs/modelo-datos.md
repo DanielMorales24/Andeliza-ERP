@@ -13,6 +13,10 @@ Modelo relacional de Andeliza ERP en PostgreSQL (Supabase). Cubre las Fases 1 a 
 > **Semana 9 (migración 10).** Agrega la tabla `telegram_suscriptores` (`id`, `telefono` único, de 8 a 15 dígitos y con el código del país; `chat_id` único; `activo`; `creado_en`), con RLS y sin permisos para la Data API. No tiene claves foráneas: la unión con un cliente es por el número, comparado con `clientes.telefono` normalizado ([ADR 004](decisiones/004-notificaciones-telegram.md)). Con ella, la base tiene 27 tablas.
 >
 > **Semana 9 (migración 11).** Agrega 4 columnas a `usuarios`: `telegram_chat_id` (único), `telegram_vinculado_en`, `telegram_codigo_hash` (la huella SHA-256 del código de un solo uso para vincular) y `telegram_codigo_expira`, más un índice único parcial sobre la huella. Son las alertas de ventas a los administradores ([ADR 005](decisiones/005-alertas-duenos-telegram.md)). No agrega tablas.
+>
+> **Fase A (migración 12).** Agrega `parametros_definicion` y `parametros`: los valores legales y del negocio, con vigencia, fuente e historial ([ADR 007](decisiones/007-parametros-con-historial.md)). La herramienta de migraciones agrega `migraciones_aplicadas` ([ADR 006](decisiones/006-herramienta-de-migraciones.md)).
+>
+> **Fase B1 (migraciones 13 a 16).** Agrega seis tablas y las columnas de la facturación con CAI y del ISV. Están descritas en [Facturación e ISV](#facturación-e-isv-fase-b1). Contado sobre una base instalada con 01 a 16: **36 tablas**, **2 vistas**, **385 columnas** y **61 claves foráneas**.
 
 ## Decisiones de modelado
 
@@ -20,7 +24,7 @@ Modelo relacional de Andeliza ERP en PostgreSQL (Supabase). Cubre las Fases 1 a 
 - **Una instancia por cliente.** No hay `negocio_id` ni multi-tenant: cada negocio tiene su propia base en Supabase. Por eso `configuracion_negocio` tiene una sola fila (`id = 1`).
 - **Dinero en `NUMERIC(18,2)`**, nunca en decimales flotantes. Las cantidades usan `NUMERIC` para admitir kilos y metros.
 - **Se desactiva, no se borra.** Los catálogos usan `activo` para conservar el historial. Las claves foráneas de los documentos financieros usan `NO ACTION` para que no se pueda borrar algo que ya tiene movimientos.
-- **Facturación dual.** `ventas.tipo_documento` es `fiscal` (número con CAI desde `configuracion_fiscal`) o `interno` (INT-000001, cuando no hay CAI activo).
+- **Facturación dual.** `ventas.tipo_documento` es `fiscal` (16 dígitos, con el CAI de su punto de emisión) o `interno` (INT-000001, cuando no hay CAI activo o cuando se elige en la caja) ([ADR 014](decisiones/014-facturacion-dual.md)).
 - **Variantes y kits.** Un producto con variantes guarda su stock en `variantes_producto` (su `stock` propio queda en 0). Un kit (`es_compuesto`) descuenta el stock de sus `componentes_producto`.
 - **Costo congelado.** `detalle_venta.costo_unitario` guarda el costo al momento de vender, de ahí sale el costo de ventas aunque el costo del producto cambie después.
 - **Cobros que no se duplican.** `ventas.clave_cliente` es única cuando existe: reintentar un cobro devuelve la misma venta.
@@ -251,7 +255,8 @@ Lectura: `||` indica "exactamente uno", `|o` "cero o uno" (la clave foránea adm
 | Acceso y configuración | `usuarios`, `roles`, `permisos`, `roles_permisos`, `recuperacion_contrasena`, `configuracion_negocio`, `configuracion_fiscal`, `codigos_temporales`, `auditoria` |
 | Catálogo e inventario | `categorias`, `productos`, `variantes_producto`, `componentes_producto` |
 | Terceros | `clientes`, `proveedores` |
-| Ventas y facturación | `ventas`, `detalle_venta` |
+| Ventas y facturación | `ventas`, `detalle_venta`, `venta_impuestos`, `documentos_fiscales`, `tipos_documento_fiscal`, `establecimientos`, `puntos_emision` |
+| Impuestos y parámetros | `impuestos`, `parametros_definicion`, `parametros` |
 | Compras | `compras`, `detalle_compra` |
 | Ingresos, gastos y cartera | `ingresos`, `gastos`, `abonos_clientes`, `pagos_proveedores` |
 | Contabilidad (partida doble) | `plan_cuentas`, `partidas`, `partida_lineas` |
@@ -266,7 +271,7 @@ Lectura: `||` indica "exactamente uno", `|o` "cero o uno" (la clave foránea adm
 | `roles_permisos` | `rol_id, permiso_id` | `permiso_id` → `permisos` (CASCADE)<br>`rol_id` → `roles` (CASCADE) | — | Qué permisos tiene cada rol. Un trigger impide dar permisos de Configuración a otro rol que no sea admin. |
 | `recuperacion_contrasena` | `id` | `usuario_id` → `usuarios` (CASCADE) | — | Códigos temporales de recuperación de contraseña (un solo uso, 30 minutos). Guarda el hash del código, no el código. |
 | `configuracion_negocio` | `id` | — | CHECK `(id = 1)` | Datos del negocio, contadores internos y, desde la Fase 6.5, su formato regional, su paleta, lo que eligió del catálogo maestro y el estado del asistente inicial. Tabla de una sola fila. |
-| `configuracion_fiscal` | `id` | — | UNIQUE `activo (solo donde activo)`<br>CHECK `((numero_actual >= (rango_inicio - 1)) AND (numero_actual <= rango_fin))`<br>CHECK `(rango_fin >= rango_inicio)` | CAI del SAR con su rango autorizado, fecha límite y tasa de impuesto. |
+| `configuracion_fiscal` | `id` | — | UNIQUE `punto_emision_id, tipo_documento (solo donde activo)`<br>EXCLUDE rangos que se pisan en el mismo punto y tipo<br>CHECK `((numero_actual >= (rango_inicio - 1)) AND (numero_actual <= rango_fin))`<br>CHECK `(rango_fin >= rango_inicio)` | CAI del SAR de un punto de emisión, con su rango autorizado y su fecha límite. |
 | `codigos_temporales` | `id` | — | — | Tabla de la Fase 1 que hoy no usa ninguna pantalla: códigos temporales de un solo uso con vencimiento. No es la de recuperación de contraseña (esa es recuperacion_contrasena). |
 | `auditoria` | `id` | — | — | Bitácora de solo agregar: quién hizo qué, cuándo y desde dónde (inicios de sesión, usuarios, roles, finanzas, ventas). No se modifica ni se borra. |
 | `categorias` | `id` | — | UNIQUE `nombre` | Agrupan los productos. |
@@ -396,7 +401,7 @@ Datos del negocio, contadores internos y, desde la Fase 6.5, su formato regional
 | `numero_partida_actual` | `int` | No | `0` | — | Último número de partida usado (correlativo sin saltos). |
 | `moneda` | `varchar(5)` | No | `'L'` | CHECK (no vacía) | Símbolo de la moneda en que se muestran los montos. Sale del catálogo maestro (`client.config.js`). |
 | `formato_fecha` | `varchar(20)` | No | `'DD/MM/YYYY'` | CHECK (no vacío) | Cómo se muestran las fechas en pantallas y documentos. |
-| `tasa_impuesto` | `numeric(5,4)` | No | `0.15` | CHECK 0 a 1 | Tasa que se aplica sin CAI activo (comprobante interno). Con CAI manda la tasa del CAI. |
+| `tasa_impuesto` | `numeric(5,4)` | No | `0.15` | CHECK 0 a 1 | Tasa única anterior a la Fase B1. Solo la usa el código anterior: desde la migración 15 el ISV sale del impuesto de cada producto. |
 | `paleta_id` | `varchar(30)` | No | `'azul-deportivo'` | — | Paleta de colores elegida (catálogo maestro). |
 | `color_primario` | `varchar(7)` | No | `'#1E40AF'` | CHECK `#RRGGBB` | Color principal. Se copia desde la paleta del catálogo: nunca llega escrito desde el navegador. |
 | `color_acento` | `varchar(7)` | No | `'#F59E0B'` | CHECK `#RRGGBB` | Color de acento de la paleta. |
@@ -414,7 +419,7 @@ Restricciones de la tabla: CHECK `(id = 1)`. Desde la migración 07 también `ch
 
 ### `configuracion_fiscal`
 
-CAI del SAR con su rango autorizado, fecha límite y tasa de impuesto.
+CAI del SAR con su rango autorizado y su fecha límite. Desde la migración 14 pertenece a un punto de emisión y a un tipo de documento.
 
 | Columna | Tipo | Nulo | Por defecto | Restricciones | Descripción |
 |---|---|---|---|---|---|
@@ -424,14 +429,16 @@ CAI del SAR con su rango autorizado, fecha límite y tasa de impuesto.
 | `rango_fin` | `int` | No | — | — | Último número autorizado. |
 | `numero_actual` | `int` | No | — | — | Último número usado (arranca en rango_inicio - 1). |
 | `fecha_limite` | `date` | No | — | — | Fecha límite de emisión autorizada. Vencida, la facturación fiscal se bloquea. |
-| `tasa_impuesto` | `numeric(5,4)` | No | `0.1500` | — | Tasa de impuesto en decimal (0.1500 = 15 %). |
+| `tasa_impuesto` | `numeric(5,4)` | No | `0.1500` | — | Tasa única anterior a la Fase B1. El ISV ya no sale de aquí. |
 | `moneda` | `varchar(10)` | No | `'L'` | — | Símbolo de la moneda (L). |
 | `pie_legal` | `text` | Sí | — | — | Texto legal al pie de la factura. |
 | `activo` | `boolean` | No | `true` | — | TRUE para la configuración vigente. |
 
-Restricciones de la tabla: UNIQUE `activo (solo donde activo)`. CHECK `((numero_actual >= (rango_inicio - 1)) AND (numero_actual <= rango_fin))`. CHECK `(rango_fin >= rango_inicio)`.
+Desde la migración 14 también tiene `punto_emision_id`, `tipo_documento`, `primer_numero` (el primero que se usó en este sistema) y `creado_en`.
 
-El índice único parcial sobre `activo` garantiza que solo exista **una** configuración fiscal activa a la vez.
+Restricciones de la tabla: UNIQUE `punto_emision_id, tipo_documento (solo donde activo)`. CHECK `((numero_actual >= (rango_inicio - 1)) AND (numero_actual <= rango_fin))`. CHECK `(rango_fin >= rango_inicio)`.
+
+El índice único parcial garantiza un solo CAI activo por punto de emisión y tipo de documento, y una restricción de exclusión impide que dos CAI del mismo punto autoricen los mismos números. Un trigger congela sus datos después de la primera factura.
 
 ### `codigos_temporales`
 
@@ -787,12 +794,36 @@ Restricciones de la tabla: CHECK `((debe >= 0) AND (haber >= 0) AND ((debe > 0) 
 
 Triggers: `trg_partida_balanceada`, `trg_partida_lineas_inmutables`.
 
+### Facturación e ISV (Fase B1)
+
+Las tablas nuevas. La lista completa de columnas está en las migraciones 13 a 16.
+
+| Tabla | Qué guarda | Reglas |
+|---|---|---|
+| `establecimientos` | Código de tres dígitos, nombre y dirección de cada local autorizado. El `000` es la casa matriz | Código único. El que tiene el punto predeterminado no se desactiva |
+| `puntos_emision` | Los puntos de cada establecimiento: el segundo grupo del número de factura | Código único por establecimiento. Con facturas, su código no cambia |
+| `tipos_documento_fiscal` | Los tipos de documento del SAR. El `01` es la factura | Catálogo |
+| `documentos_fiscales` | La copia de cada factura con CAI al emitirse: emisor, receptor, CAI, rango, fecha límite y exoneración, y los campos de la transmisión electrónica | Uno por venta. No se edita ni se borra, salvo los datos de la transmisión |
+| `impuestos` | El catálogo: gravado a la tasa general o especial, exento, exonerado, alícuota cero y no gravado, con el parámetro de su tasa y sus cuentas de venta y de compra | Solo los gravados llevan tasa y cuentas |
+| `venta_impuestos` | Base e ISV de cada venta por impuesto | Al confirmar, suma exactamente lo mismo que la venta y que su detalle |
+
+Columnas nuevas en tablas que ya existían:
+
+| Tabla | Columnas |
+|---|---|
+| `configuracion_negocio` | `razon_social`, `regimen_fiscal` (`no_registrado` o `registrado`), `punto_emision_id`, `impuesto_defecto_id`, `isv_en_facturas_internas` |
+| `productos` | `impuesto_id`. En un negocio no registrado siempre es «no gravado», y en uno registrado nunca |
+| `ventas` | `punto_emision_id`, `configuracion_fiscal_id`, `precios_incluyen_isv` |
+| `detalle_venta` | `impuesto_id`, `tasa`, `base`, `impuesto`: copias del momento de la venta |
+| `compras` | `subtotal`, `impuesto`, `acredita_isv`, `numero_documento_proveedor`, `cai_proveedor`, `fecha_documento` y la constancia de anulación |
+| `detalle_compra` | `impuesto_id` (vacío en las compras anteriores), `tasa`, `base`, `impuesto` |
+
 ## Vistas
 
 | Vista | Qué muestra |
 |---|---|
 | `v_cxc` | Cuentas por cobrar: ventas pendientes (no anuladas, desde la migración 09) e ingresos por cobrar, con saldo (monto menos abonos activos), vencimiento, plazo estimado y días vencidos. |
-| `v_cxp` | Cuentas por pagar: compras y gastos pendientes, con la misma información. |
+| `v_cxp` | Cuentas por pagar: compras (no anuladas, desde la migración 16) y gastos pendientes, con la misma información. |
 
 ## Funciones y triggers
 
@@ -803,6 +834,7 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `actualizar_rol` | Edita un rol; los de fábrica no se renombran ni el admin se desactiva. |
 | `actualizar_usuario` | Cambia nombre y rol; nunca deja al sistema sin administrador activo. |
 | `anular_abono_cliente` | Anula un abono y reabre la deuda. |
+| `anular_compra` | Anula una compra sin pagos (Fase B1): saca las unidades al costo con que entraron, crea la contrapartida y deja la constancia en la auditoría. |
 | `anular_gasto` | Anula un gasto sin pagos. |
 | `anular_ingreso` | Anula un ingreso sin cobros. |
 | `anular_pago_proveedor` | Anula un pago y reabre la deuda. |
@@ -813,6 +845,7 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `bloquear_cambios_auditoria` | Trigger: la auditoría no se modifica ni se borra. |
 | `bloquear_cambios_partidas` | Trigger: impide modificar o borrar partidas y sus líneas. |
 | `cambiar_contrasena` | La persona cambia su propia contraseña (pide la actual). |
+| `cambiar_regimen_fiscal` | Cambia el régimen del negocio y el impuesto de todos sus productos en una sola operación (Fase B1). |
 | `cambiar_estado_usuario` | Activa o desactiva una cuenta; al desactivar cierra sus sesiones. |
 | `completar_auditoria` | Trigger: completa el nombre de quien actuó y una descripción. |
 | `completar_onboarding` | Cierra el asistente de configuración inicial (Fase 6.5): exige RTN, dirección, teléfono, correo, un logo propio y la paleta elegida; marca el negocio como configurado, apaga la marca de los usuarios y lo registra en la auditoría. |
@@ -825,7 +858,9 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `cuenta_metodo_pago` | Cuenta a la que entra un método de pago: `efectivo` → `caja`; `tarjeta`, `transferencia` y `cheque` → `bancos`. Rechaza cualquier otro. |
 | `cuenta_efectivo` | Valida que la cuenta sea Caja o Bancos. |
 | `cuenta_por_clave` | Id de una cuenta contable a partir de su clave estable. |
+| `desglosar_venta` | Calcula el ISV de una venta una vez por tasa y lo reparte entre sus líneas (Fase B1). |
 | `eliminar_rol` | Elimina un rol propio que no tenga usuarios. |
+| `emitir_documento_fiscal` | Guarda la copia de la factura al emitirse en `documentos_fiscales` (Fase B1). |
 | `estadisticas_dia_semana` | Ventas por día de la semana (1 lunes a 7 domingo) con el promedio por día. |
 | `estadisticas_kpis` | Indicadores del período: ventas, facturas, ticket, margen, productos distintos, fiscal e interno, crédito. |
 | `estadisticas_lineas` | Una fila por línea de venta del período con su neto, bruto (impuesto repartido), costo y si tiene costo. Es la base de las demás funciones de estadísticas. Desde la migración 09 deja fuera las facturas anuladas. |
@@ -841,12 +876,13 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `guardar_permisos_rol` | Reemplaza los permisos de un rol con las reglas de la matriz (admin intocable, Configuración solo del admin, crear/editar/eliminar exigen ver). |
 | `hash_contrasena` | Genera el hash bcrypt de una contraseña. |
 | `hoy_negocio` | Fecha de hoy en la hora del negocio. |
-| `obtener_siguiente_numero_fiscal` | Reserva el siguiente número del CAI vigente. Bloquea si el CAI venció o se agotó. |
-| `obtener_siguiente_numero_interno` | Reserva el siguiente comprobante interno (INT-000001) cuando no hay CAI activo. |
+| `isv_documentos` · `isv_cuadre` | El reporte de ISV: cada documento con su signo en el período, y la comparación con el libro por cuenta (Fase B1). |
+| `obtener_siguiente_numero_fiscal` | Reserva el siguiente número del CAI de un punto de emisión y tipo de documento. Rechaza si el CAI venció o se agotó. |
+| `obtener_siguiente_numero_interno` | Reserva el siguiente comprobante interno (INT-000001) cuando no hay CAI activo o se pidió un comprobante interno. |
 | `otros_administradores_activos` | Cuenta los administradores activos sin contar a uno, para no quedarse sin ninguno. |
 | `registrar_abono_cliente` | Registra un abono parcial o total y baja la deuda. |
 | `registrar_auditoria` | Anota una acción en la auditoría (la usan las demás funciones y el servidor). |
-| `registrar_compra` | Registra una compra: sube stock, recalcula el costo promedio y genera la partida. |
+| `registrar_compra` | Registra una compra: sube stock, recalcula el costo promedio y genera la partida. Desde la Fase B1 recibe la factura del proveedor y separa su ISV como crédito fiscal. |
 | `registrar_gasto` | Registra un gasto (pagado o por pagar) con su partida. Acepta cualquier categoría que tenga su cuenta `gasto_<categoria>` activa en el plan de cuentas. |
 | `registrar_ingreso` | Registra un ingreso (cobrado o por cobrar) con su partida. Acepta cualquier tipo que tenga su cuenta `ingreso_<tipo>` activa en el plan de cuentas. |
 | `registrar_pago_proveedor` | Registra un pago parcial o total a un proveedor. |
@@ -869,5 +905,8 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 - Un abono pertenece a una venta o a un ingreso, nunca a ambos. Un pago pertenece a una compra o a un gasto, nunca a ambos.
 - Un abono o pago no puede superar el saldo pendiente. La función bloquea la fila para que dos cobros simultáneos no se pasen del saldo.
 - Solo existe una fila de `configuracion_negocio` (`id = 1`).
+- Un número fiscal no se repite ni se salta: el CAI se bloquea al tomarlo, y si la venta falla el número vuelve.
+- El ISV de una venta coincide al centavo en `ventas`, `venta_impuestos` y `detalle_venta` (trigger diferido).
+- La misma factura de un proveedor no se registra dos veces, sin contar las compras anuladas.
 - El número de factura es único y un cobro repetido con la misma `clave_cliente` no crea otra venta.
 - Una venta no se borra para corregirla: se anula con `anular_venta`, que deja la venta, su detalle y su partida original intactos y agrega la contrapartida. Una factura se anula una sola vez, y no se anula mientras tenga abonos vigentes.
