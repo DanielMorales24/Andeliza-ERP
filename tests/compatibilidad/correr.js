@@ -4,8 +4,10 @@
 // código que sigue publicado funciona contra la base nueva? Para responderla:
 //   1. Se saca el código publicado a una carpeta aparte con git worktree. Se publica desde main: es la punta
 //      de origin/main, o el main anterior si ya se está parado en main (o lo que diga REF_COMPAT).
-//   2. Se le cambia una sola cosa: su prepararBase() arma la base con la herramienta y las migraciones de
-//      ESTE código (incluidas las nuevas y las funciones nuevas) y después carga SUS datos de prueba.
+//   2. Se le cambia una sola cosa: su prepararBase() arma la base como está en producción (con las migraciones
+//      publicadas), la migra con las de ESTE código (incluidas las funciones nuevas) y después carga SUS datos
+//      de prueba. El primer paso deja en el registro la versión publicada de cada función: sin él, el código
+//      publicado diría en /salud que la base está atrasada, algo que en una base real no pasa.
 //   3. Se corren SUS pruebas de Jest (unitarias y de integración), sin tocar ninguna.
 // Si pasan, el código viejo funciona contra la base nueva. La carpeta se borra al terminar.
 //
@@ -34,7 +36,7 @@ function referencia(git, env) {
   return git('rev-parse', 'HEAD') === publicado ? 'HEAD^1' : 'origin/main';
 }
 
-// El prepararBase() que se le pone al código viejo: el esquema de ESTE código, los datos de prueba del viejo
+// El prepararBase() que se le pone al código viejo: su esquema, migrado por ESTE código, y sus datos de prueba
 function baseAdaptada(raizNueva) {
   return `// Generado por tests/compatibilidad/correr.js: el código publicado contra la base que arma la herramienta nueva.
 const fs = require('fs');
@@ -50,6 +52,7 @@ async function prepararBase() {
     const { rows } = await c.query('SELECT current_database() AS base');
     if (!/_test$/.test(rows[0].base)) throw new Error('La base "' + rows[0].base + '" no es de pruebas: no se borra nada.');
     await c.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+    await Migrar.aplicar({ cliente: c, raiz: path.join(__dirname, '..', '..', 'db'), autor: 'publicado' });
     await Migrar.aplicar({ cliente: c, raiz: ${JSON.stringify(path.join(raizNueva, 'db'))}, autor: 'compatibilidad' });
     // Que no pase en vacío: la base tiene que tener la última migración del código NUEVO
     const ultima = Migrar.leerPlan(${JSON.stringify(path.join(raizNueva, 'db'))}).versionadas.slice(-1)[0].archivo;
