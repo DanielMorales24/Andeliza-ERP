@@ -24,6 +24,9 @@ UPDATE configuracion_negocio SET
   onboarding_paso       = 6
 WHERE id = 1;
 
+-- Los precios de estos productos son sin ISV (una base vacía nace con «incluido»)
+SELECT registrar_parametro('ventas.precios_incluyen_isv', 'false', hoy_negocio() - 400, NULL, 'Datos de prueba', NULL);
+
 INSERT INTO usuarios (nombre, usuario, contrasena, rol_id) VALUES
   ('Admin de Pruebas',      'admin',      hash_contrasena('Pruebas.2026'), (SELECT id FROM roles WHERE nombre = 'admin'      AND es_sistema)),
   ('Supervisor de Pruebas', 'supervisor', hash_contrasena('Pruebas.2026'), (SELECT id FROM roles WHERE nombre = 'supervisor' AND es_sistema)),

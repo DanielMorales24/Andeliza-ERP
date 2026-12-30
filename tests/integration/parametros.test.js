@@ -1,7 +1,7 @@
 // Parámetros legales y del negocio con historial (Fase A, ADR 007).
 // Primero las reglas en la base (registrar_parametro, anular_parametro, la restricción de exclusión y el
-// trigger de inmutabilidad), después la pantalla y sus permisos, y al final el primer consumidor: la tasa de
-// impuesto de Configuración solo acepta tasas vigentes. Cada prueba dice qué se rompe si falla.
+// trigger de inmutabilidad), después la pantalla y sus permisos, y al final quien los usa: el ISV
+// que cobra la caja. Cada prueba dice qué se rompe si falla.
 const B = require('../soporte/base');
 const H = require('../soporte/http');
 
@@ -183,19 +183,13 @@ describe('la pantalla y sus permisos', () => {
   });
 });
 
-describe('el primer consumidor: la tasa de impuesto de Configuración', () => {
-  // Si falla: se podría elegir una tasa que no es ley en Honduras (antes se aceptaban 12, 13 y 16 %).
-  test('el formato regional solo acepta las tasas vigentes', async () => {
-    const base = { moneda: 'L', formatoFecha: 'DD/MM/YYYY', zonaHoraria: 'America/Tegucigalpa' };
-    expect((await H.json.put(admin, '/configuracion/regional', { ...base, tasaImpuesto: 12 })).status).toBe(422);
-    expect((await H.json.put(admin, '/configuracion/regional', { ...base, tasaImpuesto: 18 })).status).toBe(200);
-    expect((await H.json.put(admin, '/configuracion/regional', { ...base, tasaImpuesto: 0 })).status).toBe(200);
-    expect((await H.json.put(admin, '/configuracion/regional', { ...base, tasaImpuesto: 15 })).status).toBe(200);
-  });
-
-  // Si falla: una tasa nueva del ISV (otra fila de parámetros) no aparecería en Configuración sin tocar el código.
-  test('la lista de tasas sale de los parámetros vigentes', async () => {
-    const datosDe = async (ruta) => JSON.parse(/<script type="application\/json" id="datos-pagina">([\s\S]*?)<\/script>/.exec((await admin.get(ruta)).text)[1]);
-    expect((await datosDe('/configuracion')).maestro.tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
+describe('quien usa los parámetros: el ISV de la caja', () => {
+  // Si falla: habría que tocar el código para que la caja cobre una tasa nueva.
+  test('una tasa registrada desde hoy llega a la caja sin tocar el código', async () => {
+    const tasaEnCaja = async () => (await H.json.get(vendedor, '/pos/catalogo')).body.isv.impuestos.find((i) => i.clave === 'gravado_isv_general').tasa;
+    expect(await tasaEnCaja()).toBe(0.15);
+    await B.consulta(`SELECT registrar_parametro(parametro_tasa, '0.12', hoy_negocio(), 'Reforma de prueba', NULL, $1)
+                        FROM impuestos WHERE clave = 'gravado_isv_general'`, [adminId]);
+    expect(await tasaEnCaja()).toBe(0.12);
   });
 });

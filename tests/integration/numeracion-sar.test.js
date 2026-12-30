@@ -110,7 +110,7 @@ describe('varias cajas a la vez', () => {
     try {
       const numeros = (await Promise.all(cajas.map(async (c, i) => {
         const suyos = [];
-        for (let j = 0; j < 5; j++) suyos.push((await c.query(VENTA, argumentos({ producto: i % 2 ? gorra : medias }))).rows[0].r.numero_factura);
+        for (let j = 0; j < 5; j++) suyos.push((await c.query(VENTA, argumentos(i % 2 ? { producto: gorra } : { producto: medias, subtotal: 50 }))).rows[0].r.numero_factura);
         return suyos;
       }))).flat().sort();
       expect(numeros).toEqual(Array.from({ length: 40 }, (_, i) => `000-001-01-${String(i + 1).padStart(8, '0')}`));
@@ -158,7 +158,7 @@ describe('varias cajas a la vez', () => {
     await activarCai({ inicio: 7, fin: 7 });
     const [a, b] = [await conexion(), await conexion()];
     try {
-      const r = await Promise.allSettled([a.query(VENTA, argumentos({ producto: gorra })), b.query(VENTA, argumentos({ producto: medias }))]);
+      const r = await Promise.allSettled([a.query(VENTA, argumentos({ producto: gorra })), b.query(VENTA, argumentos({ producto: medias, subtotal: 50 }))]);
       expect(r.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
       expect(r.find((x) => x.status === 'rejected').reason.message).toMatch(/Se agotó el rango/);
     } finally { await a.end(); await b.end(); }
@@ -193,18 +193,20 @@ describe('las reglas del CAI', () => {
 
   // Si falla: se activaría la facturación fiscal y la factura saldría sin un dato obligatorio (art. 10.1).
   test('para activar un CAI el negocio tiene que estar registrado y con sus datos completos', async () => {
-    const con = async (cambio, vuelta) => {
-      await B.consulta(`UPDATE configuracion_negocio SET ${cambio}`);
+    const conSql = async (cambio, vuelta) => {
+      await B.consulta(cambio);
       const error = await activarCai().then(() => 'se activó', (e) => e.message);
-      await B.consulta(`UPDATE configuracion_negocio SET ${vuelta}`);
+      await B.consulta(vuelta);
       return error;
     };
+    const con = (cambio, vuelta) => conSql(`UPDATE configuracion_negocio SET ${cambio}`, `UPDATE configuracion_negocio SET ${vuelta}`);
+    const regimen = (r) => `SELECT cambiar_regimen_fiscal('${r}', 'gravado_isv_general', (SELECT id FROM usuarios WHERE usuario = 'admin'), NULL)`;
     expect(await con('razon_social = NULL, correo = NULL', "razon_social = 'Negocio de Pruebas, S. de R. L.', correo = 'pruebas@example.com'")).toMatch(/Falta la razón social y el correo/);
     expect(await con("rtn = '123'", "rtn = '08011999000001'")).toMatch(/RTN de 14 dígitos/);
-    expect(await con("regimen_fiscal = 'no_registrado'", "regimen_fiscal = 'registrado'")).toMatch(/registrado en el SAR/);
+    expect(await conSql(regimen('no_registrado'), regimen('registrado'))).toMatch(/registrado en el SAR/);
     await activarCai();
     await expect(B.consulta('UPDATE configuracion_negocio SET direccion = NULL')).rejects.toThrow(/Falta la dirección/);
-    await expect(B.consulta("UPDATE configuracion_negocio SET regimen_fiscal = 'no_registrado'")).rejects.toThrow(/CAI activo/);
+    await expect(B.consulta(regimen('no_registrado'))).rejects.toThrow(/CAI activo/);
   });
 
   // Si falla: se factura con un CAI vencido, o con un documento que el sistema todavía no emite.
