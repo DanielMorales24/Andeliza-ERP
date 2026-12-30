@@ -25,19 +25,19 @@ const formatoCai = (f) => {
     usado: f.usado === true, anterior: f.punto_emision_id === null,   // registrado antes de la Fase B1: solo historial
   };
 };
-const estadoCais = async () => ({ ok: true, cais: (await Fiscal.listarCais()).map(formatoCai), modo: await Fiscal.modoFacturacion() });
+const estadoCais = async () => ({ ok: true, cais: (await Fiscal.listarCais()).map(formatoCai), modo: await Fiscal.modoFacturacion(), guia: await Fiscal.guia() });
 
 // El régimen y las reglas del ISV, con los impuestos que un producto podría llevar si el negocio se registra
 async function estadoIsv() {
   const r = await Impuestos.reglas();
-  return { ok: true, isv: { ...r, impuestos: r.impuestos.filter((i) => i.tipo !== 'no_gravado') } };
+  return { ok: true, isv: { ...r, impuestos: r.impuestos.filter((i) => i.tipo !== 'no_gravado') }, guia: await Fiscal.guia() };
 }
 
 const pagina = aprobar(async (req, res) => {
   const [efectivo, cais, establecimientos, isv] = await Promise.all([Negocio.obtener(), estadoCais(), Establecimientos.listar(), estadoIsv()]);
   res.render('configuracion/facturacion', {
     titulo: 'Configuración', seccion: 'facturacion',
-    datos: { cais: cais.cais, modo: cais.modo, establecimientos, isv: isv.isv, direccionNegocio: efectivo.direccion || '', hoy: hoyISO() },
+    datos: { cais: cais.cais, modo: cais.modo, guia: cais.guia, establecimientos, isv: isv.isv, direccionNegocio: efectivo.direccion || '', hoy: hoyISO() },
   });
 });
 
@@ -57,7 +57,7 @@ const guardarIsv = aprobar(async (req, res) => {
   const internas = V.eleccion(req.body.internas, 'El ISV de las facturas internas', ['incluir', 'no_incluir']);
   await Impuestos.guardarOpciones(porDefecto, internas);
   await auditar(req, 'actualizar_isv', 'configuracion_negocio', 1,
-    `Los productos nuevos nacen con «${actuales.impuestos.find((i) => i.clave === porDefecto).nombre}»; los comprobantes internos ${internas === 'incluir' ? 'cobran ISV' : 'no cobran ISV'}`);
+    `Los productos nuevos nacen con «${actuales.impuestos.find((i) => i.clave === porDefecto).nombre}»; las facturas internas ${internas === 'incluir' ? 'cobran ISV' : 'no cobran ISV'}`);
   res.json(await estadoIsv());
 });
 
@@ -122,7 +122,7 @@ const cambiarEstadoCai = aprobar(async (req, res) => {
 // ======================= ESTABLECIMIENTOS Y PUNTOS DE EMISIÓN =======================
 
 const idDeRuta = (req) => Number(req.params.id);
-const responder = async (res) => res.json({ ok: true, establecimientos: await Establecimientos.listar() });
+const responder = async (res) => res.json({ ok: true, establecimientos: await Establecimientos.listar(), guia: await Fiscal.guia() });
 const noEsta = (res, que) => res.status(404).json({ error: `No se encontró ${que}.` });
 
 function codigoSAR(valor, etiqueta) {

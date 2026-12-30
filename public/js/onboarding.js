@@ -1,7 +1,7 @@
 // Asistente de configuración inicial: lo que pasa en el navegador mientras se llena cada paso.
 // Todo se vuelve a validar en el servidor al continuar; esto solo guía a la persona.
 document.addEventListener('alpine:init', function () {
-  // Paso 2: datos del negocio. El botón Continuar se habilita cuando los cuatro son válidos.
+  // Paso 2: datos del negocio. El botón Continuar se habilita cuando todos son válidos.
   Alpine.data('onbDatos', function () {
     return {
       rtn: '', direccion: '', telefono: '', correo: '', regimen: '',
@@ -10,7 +10,8 @@ document.addEventListener('alpine:init', function () {
         this.regimen = elegido ? elegido.value : '';
         ['rtn', 'direccion', 'telefono', 'correo'].forEach((c) => { const el = this.$root.querySelector('[name="' + c + '"]'); if (el) this[c] = el.value; });
       },
-      get rtnOk() { return /^[\d\s-]+$/.test(this.rtn) && this.rtn.replace(/\D/g, '').length === 14; },
+      get rtnCompleto() { return /^[\d\s-]+$/.test(this.rtn) && this.rtn.replace(/\D/g, '').length === 14; },
+      get rtnOk() { return this.rtnCompleto || (this.regimen === 'no_registrado' && this.rtn.trim() === ''); },   // sin registro es opcional
       get direccionOk() { return this.direccion.trim().length >= 5; },
       get telefonoOk() { return /^[0-9+()\s-]+$/.test(this.telefono.trim()) && this.telefono.replace(/\D/g, '').length >= 8; },
       get correoOk() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.correo.trim()); },

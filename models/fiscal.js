@@ -1,6 +1,8 @@
 // El CAI y el documento fiscal (Fase B1). Las reglas (un CAI activo por punto, rangos que no se pisan, un CAI
 // usado no se cambia, qué datos necesita la factura) viven en la base: db/funciones/10_facturacion.sql.
 const db = require('../db');
+const { fecha } = require('../utils/formato');
+const { armarGuia } = require('../utils/guiaFiscal');
 
 const PREFIJO = "e.codigo || '-' || p.codigo || '-' || f.tipo_documento";
 
@@ -42,6 +44,7 @@ const cambiarEstadoCai = (id, activo) => uno('UPDATE configuracion_fiscal SET ac
 //   { modo: 'interno', siguiente }                                     sin CAI activo
 //   { modo: 'sar', punto, siguiente, restantes, fechaLimite, dias }    con CAI
 //   { modo: 'sar', punto, sinCai: true }                               hay CAI, pero no en este punto: no puede dar factura
+// Con CAI, `bloqueo` dice por qué la próxima factura fiscal se rechazaría (null si va a salir).
 async function modoFacturacion() {
   const r = await uno(
     `SELECT e.codigo || '-' || p.codigo AS punto, f.id, f.rango_fin - f.numero_actual AS restantes, f.fecha_limite, f.fecha_limite - hoy_negocio() AS dias,
@@ -58,7 +61,34 @@ async function modoFacturacion() {
   if (!r) return null;
   if (!r.con_cai) return { modo: 'interno', siguiente: r.siguiente_interna };
   const sar = { modo: 'sar', punto: r.punto, siguienteInterna: r.siguiente_interna };
-  return r.id === null ? { ...sar, sinCai: true } : { ...sar, siguiente: r.siguiente, restantes: r.restantes, fechaLimite: r.fecha_limite, dias: r.dias };
+  if (r.id === null) return { ...sar, sinCai: true, bloqueo: `El punto ${r.punto} no tiene un CAI activo.` };
+  const bloqueo = r.dias < 0 ? `El CAI venció el ${fecha(r.fecha_limite)}.` : r.restantes <= 0 ? 'El CAI ya usó todos sus números.' : null;
+  return { ...sar, siguiente: bloqueo ? null : r.siguiente, restantes: r.restantes, fechaLimite: r.fecha_limite, dias: r.dias, bloqueo };
+}
+
+// Qué tiene y qué le falta al negocio para dar facturas con CAI (utils/guiaFiscal.js). Se mira el CAI del punto
+// predeterminado: el activo o, si no hay, el último que se registró.
+async function guia() {
+  const f = await uno(
+    `SELECT n.regimen_fiscal AS regimen, datos_fiscales_faltantes(n) AS faltan,
+            jsonb_build_object('razon_social', n.razon_social, 'rtn', n.rtn, 'direccion', n.direccion, 'telefono', n.telefono, 'correo', n.correo) AS negocio,
+            jsonb_build_object('establecimiento', e.codigo, 'nombre_establecimiento', e.nombre, 'punto', p.codigo, 'nombre_punto', p.nombre) AS punto,
+            k.cai
+       FROM configuracion_negocio n
+       JOIN puntos_emision p ON p.id = n.punto_emision_id
+       JOIN establecimientos e ON e.id = p.establecimiento_id
+       LEFT JOIN LATERAL (
+         SELECT jsonb_build_object('cai', f.cai, 'activo', f.activo, 'restantes', f.rango_fin - f.numero_actual,
+                  'desde', formato_numero_fiscal(${PREFIJO}, f.rango_inicio), 'hasta', formato_numero_fiscal(${PREFIJO}, f.rango_fin),
+                  'ultimo', CASE WHEN f.numero_actual >= f.rango_inicio THEN formato_numero_fiscal(${PREFIJO}, f.numero_actual) END,
+                  'proximo', CASE WHEN f.numero_actual < f.rango_fin THEN formato_numero_fiscal(${PREFIJO}, f.numero_actual + 1) END,
+                  'fecha_limite', f.fecha_limite, 'dias', f.fecha_limite - hoy_negocio()) AS cai
+           FROM configuracion_fiscal f
+          WHERE f.punto_emision_id = p.id AND f.tipo_documento = '01'
+          ORDER BY f.activo DESC, f.id DESC LIMIT 1) k ON TRUE
+      WHERE n.id = 1`
+  );
+  return armarGuia(f);
 }
 
 // El documento fiscal de una venta: la copia de lo que decía la factura al emitirla
@@ -69,4 +99,4 @@ const porCai = (cai) => uno(
   'SELECT cai, rango_inicio, rango_fin, fecha_limite, pie_legal FROM configuracion_fiscal WHERE cai = $1 ORDER BY activo DESC, id DESC LIMIT 1', [cai]
 );
 
-module.exports = { listarCais, crearCai, actualizarCai, cambiarEstadoCai, modoFacturacion, documentoDeVenta, porCai };
+module.exports = { listarCais, crearCai, actualizarCai, cambiarEstadoCai, modoFacturacion, guia, documentoDeVenta, porCai };

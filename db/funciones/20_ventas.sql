@@ -132,6 +132,10 @@ BEGIN
   v_hay_cai := EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo);
   v_tipo := COALESCE(p_opciones->>'tipo_documento', CASE WHEN v_hay_cai THEN 'fiscal' ELSE 'interno' END);
   IF v_tipo NOT IN ('fiscal', 'interno') THEN RAISE EXCEPTION 'El tipo de factura no es válido.'; END IF;
+  IF v_tipo = 'fiscal' AND p_opciones IS NOT NULL AND v_negocio.regimen_fiscal <> 'registrado' THEN
+    RAISE EXCEPTION 'El negocio no está registrado en el SAR: solo puede dar facturas internas. Si ya se registró, cámbialo en Configuración, Facturación.'
+      USING HINT = 'configurar_facturacion';
+  END IF;
   v_cai_viejo := p_opciones IS NULL AND EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo AND punto_emision_id IS NULL);
 
   IF p_opciones IS NOT NULL THEN
@@ -415,3 +419,23 @@ BEGIN
                             'contabilidad', v_contab, 'kit_con_composicion_actual', v_aprox);
 END;
 $$;
+
+-- ---------------------------------------------------------------------
+-- Una venta emitida conserva su tipo y su número (Fase B1, ADR 014): una factura fiscal no se vuelve interna, ni al
+-- revés. Si hubo un error, se anula y se emite otra.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_ventas_emitidas()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  RAISE EXCEPTION 'La venta % ya se emitió: su tipo de factura y su número no se cambian. Si hay un error, anúlala y emite otra.', OLD.numero_factura;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER trg_ventas_emitidas
+  BEFORE UPDATE OF tipo_documento, numero_factura, punto_emision_id, configuracion_fiscal_id ON ventas
+  FOR EACH ROW
+  WHEN ((OLD.tipo_documento, OLD.numero_factura, OLD.punto_emision_id, OLD.configuracion_fiscal_id)
+        IS DISTINCT FROM (NEW.tipo_documento, NEW.numero_factura, NEW.punto_emision_id, NEW.configuracion_fiscal_id))
+  EXECUTE FUNCTION fn_ventas_emitidas();

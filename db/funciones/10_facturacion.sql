@@ -45,6 +45,7 @@ AS $$ SELECT p_prefijo || '-' || LPAD(p_numero::TEXT, 8, '0') $$;
 -- 1) obtener_siguiente_numero_fiscal(punto, tipo)
 -- Bloquea solo el CAI de ese punto y tipo: dos ventas del mismo punto se turnan, y otro punto no espera.
 -- Si la venta falla, el rollback devuelve el número: no quedan huecos.
+-- HINT 'configurar_facturacion': la pantalla ofrece ir a completar los datos (utils/errores.js).
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION obtener_siguiente_numero_fiscal(p_punto BIGINT, p_tipo VARCHAR, OUT numero VARCHAR, OUT cai_id BIGINT)
 LANGUAGE plpgsql
@@ -55,13 +56,13 @@ DECLARE
 BEGIN
   SELECT * INTO v FROM configuracion_fiscal WHERE punto_emision_id = p_punto AND tipo_documento = p_tipo AND activo FOR UPDATE;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'El punto de emisión % no tiene un CAI activo. Regístralo en Configuración, Facturación.', LEFT(v_prefijo, 7);
+    RAISE EXCEPTION 'El punto de emisión % no tiene un CAI activo. Regístralo en Configuración, Facturación.', LEFT(v_prefijo, 7) USING HINT = 'configurar_facturacion';
   END IF;
   IF v.fecha_limite < hoy_negocio() THEN
-    RAISE EXCEPTION 'La fecha límite de emisión del CAI (%) ya venció. Solicita uno nuevo al SAR y regístralo en Configuración, Facturación.', TO_CHAR(v.fecha_limite, 'DD/MM/YYYY');
+    RAISE EXCEPTION 'La fecha límite de emisión del CAI (%) ya venció. Solicita uno nuevo al SAR y regístralo en Configuración, Facturación.', TO_CHAR(v.fecha_limite, 'DD/MM/YYYY') USING HINT = 'configurar_facturacion';
   END IF;
   IF v.numero_actual >= v.rango_fin THEN
-    RAISE EXCEPTION 'Se agotó el rango autorizado del CAI (el último número es %). Solicita uno nuevo al SAR.', formato_numero_fiscal(v_prefijo, v.rango_fin);
+    RAISE EXCEPTION 'Se agotó el rango autorizado del CAI (el último número es %). Solicita uno nuevo al SAR.', formato_numero_fiscal(v_prefijo, v.rango_fin) USING HINT = 'configurar_facturacion';
   END IF;
 
   UPDATE configuracion_fiscal SET numero_actual = v.numero_actual + 1 WHERE id = v.id;
@@ -142,18 +143,29 @@ $$;
 -- El CAI: qué hace falta para activarlo y qué no se puede cambiar (Fase B1)
 -- =====================================================================
 
--- Qué le falta al negocio para emitir facturas del SAR (art. 10.1), escrito para la persona. NULL = nada.
-CREATE OR REPLACE FUNCTION faltantes_para_facturar(n configuracion_negocio)
-RETURNS TEXT
+-- Los datos del negocio que la factura tiene que llevar (art. 10.1) y le faltan: el nombre de cada columna.
+-- La misma regla para rechazar un CAI y para la guía de Configuración, Facturación (utils/guiaFiscal.js).
+CREATE OR REPLACE FUNCTION datos_fiscales_faltantes(n configuracion_negocio)
+RETURNS TEXT[]
 LANGUAGE sql IMMUTABLE
 AS $$
+  SELECT array_remove(ARRAY[
+    CASE WHEN COALESCE(btrim(n.razon_social), '') = '' THEN 'razon_social' END,
+    CASE WHEN COALESCE(n.rtn, '') !~ '^[0-9]{14}$' THEN 'rtn' END,
+    CASE WHEN COALESCE(btrim(n.direccion), '') = '' THEN 'direccion' END,
+    CASE WHEN COALESCE(btrim(n.telefono), '') = '' THEN 'telefono' END,
+    CASE WHEN COALESCE(btrim(n.correo), '') = '' THEN 'correo' END], NULL)
+$$;
+
+-- Lo mismo, escrito para la persona. NULL = no falta nada.
+CREATE OR REPLACE FUNCTION faltantes_para_facturar(n configuracion_negocio)
+RETURNS TEXT
+LANGUAGE sql STABLE
+AS $$
   WITH f AS (
-    SELECT array_remove(ARRAY[
-      CASE WHEN COALESCE(btrim(n.razon_social), '') = '' THEN 'la razón social' END,
-      CASE WHEN COALESCE(n.rtn, '') !~ '^[0-9]{14}$' THEN 'el RTN de 14 dígitos' END,
-      CASE WHEN COALESCE(btrim(n.direccion), '') = '' THEN 'la dirección' END,
-      CASE WHEN COALESCE(btrim(n.telefono), '') = '' THEN 'el teléfono' END,
-      CASE WHEN COALESCE(btrim(n.correo), '') = '' THEN 'el correo' END], NULL) AS lista
+    SELECT ARRAY(SELECT CASE d.clave WHEN 'razon_social' THEN 'la razón social' WHEN 'rtn' THEN 'el RTN de 14 dígitos'
+                                     WHEN 'direccion' THEN 'la dirección' WHEN 'telefono' THEN 'el teléfono' ELSE 'el correo' END
+                   FROM unnest(datos_fiscales_faltantes(n)) WITH ORDINALITY AS d(clave, orden) ORDER BY d.orden) AS lista
   )
   SELECT CASE cardinality(lista)
            WHEN 0 THEN NULL

@@ -41,6 +41,10 @@ function traducirErrorDB(err) {
   return null;
 }
 
+// La base rechazó una factura fiscal porque falta un dato (o el CAI ya no sirve): a quien puede completarlo se le
+// manda el enlace, y a los demás se les dice a quién avisar (Fase B1, ADR 014)
+const FALTA_FACTURACION = 'configurar_facturacion';
+
 // Manejador final de Express: los errores esperados vuelven como JSON con su mensaje,
 // el resto queda en los logs (Vercel) y se muestra una página de error.
 function manejarErrores(enProduccion) {
@@ -49,11 +53,16 @@ function manejarErrores(enProduccion) {
 
     let estado = null;
     let mensaje = null;
+    let extra = {};
     if (err instanceof ErrorValidacion) {
       estado = 422; mensaje = err.message;
     } else if (err && err.code === 'P0001') {
       // RAISE EXCEPTION de nuestras funciones SQL: el mensaje ya está escrito para la persona
       estado = 422; mensaje = err.message;
+      if (err.hint === FALTA_FACTURACION) {
+        if (req.user && req.user.tiene('configuracion', 'ver')) extra = { enlace: { href: '/configuracion/facturacion', texto: 'Completar la configuración fiscal' } };
+        else mensaje += ' Avísale a quien administra el sistema.';
+      }
     } else if (err && err.code === 'LIMIT_FILE_SIZE') {
       estado = 413; mensaje = 'La imagen debe pesar menos de 3 MB.';
     } else if (err && err.name === 'MulterError') {
@@ -63,7 +72,7 @@ function manejarErrores(enProduccion) {
     }
 
     if (estado) {
-      if (pideJSON(req)) return res.status(estado).json({ error: mensaje });
+      if (pideJSON(req)) return res.status(estado).json({ error: mensaje, ...extra });
       return res.status(estado).render('errores/500', { layout: 'layouts/auth', titulo: 'Error', mensaje, noindex: true });
     }
 

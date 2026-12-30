@@ -66,6 +66,16 @@ function alertaFacturacion(fa, puedeConfigurar) {
   return null;
 }
 
+// Un negocio registrado que todavía no puede dar facturas (Fase B1, ADR 014). Con un CAI activo, los avisos son los de arriba.
+function alertaGuiaFiscal(guia, fa) {
+  if (!guia.aplica || guia.completa || !fa || fa.modo !== 'interno') return null;
+  return {
+    nivel: 'aviso', titulo: 'Falta completar la facturación con CAI',
+    texto: `Van ${guia.listos} de ${guia.total} datos. Mientras tanto, todas las ventas salen con factura interna.`,
+    enlace: { href: '/configuracion/facturacion', texto: 'Ver qué falta' },
+  };
+}
+
 // user: req.user. ve: los módulos que esa persona puede abrir (ya filtrados por permiso y por funcionalidad activa).
 async function panel(user, ve) {
   const hoy = await Est.hoy();
@@ -90,7 +100,8 @@ async function panel(user, ve) {
 
   // Alertas: solo las que aplican; si no hay ninguna la sección no se muestra
   const alertas = [];
-  const aF = alertaFacturacion(facturacion, user.tiene('configuracion', 'ver'));
+  const configura = user.tiene('configuracion', 'ver');
+  const aF = alertaFacturacion(facturacion, configura) || (configura ? alertaGuiaFiscal(await Fiscal.guia(), facturacion) : null);
   if (aF) alertas.push(aF);
   if (ve.finanzas && contab && !contab.iniciada) alertas.push({ nivel: 'aviso', titulo: 'La contabilidad aún no se ha iniciado', texto: 'Las ventas todavía no generan partidas contables. Se inicia desde Finanzas.', enlace: { href: '/finanzas', texto: 'Ir a Finanzas' } });
   if (inv && Math.abs(inv.diferencia) >= 1) alertas.push({ nivel: 'aviso', titulo: 'Conciliación de inventario pendiente', texto: `El inventario en existencias (${dinero(inv.valor)}) difiere del libro contable (${dinero(inv.libro)}) en ${dinero(Math.abs(inv.diferencia))}.`, enlace: { href: '/finanzas', texto: 'Conciliar en Finanzas' } });
@@ -116,4 +127,4 @@ async function panel(user, ve) {
   };
 }
 
-module.exports = { panel, alertaFacturacion, UMBRAL };
+module.exports = { panel, alertaFacturacion, alertaGuiaFiscal, UMBRAL };

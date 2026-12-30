@@ -78,8 +78,12 @@ const siguiente = async (res, n) => { await Negocio.avanzarOnboarding(n); res.re
 const bienvenida = paso(1, async (req, res) => siguiente(res, 2));
 
 const datos = paso(2, async (req, res, negocio) => {
+  // Sin esta pregunta, un contribuyente empezaría a vender sin cobrar ISV y nadie lo notaría (Fase B1, ADR 012)
+  const regimen = V.texto(req.body.regimen);
+  if (!['registrado', 'no_registrado'].includes(regimen)) throw new V.ErrorValidacion('Responde si el negocio está registrado en el SAR para cobrar ISV.');
+  // A un negocio no registrado no se le exige nada fiscal: el RTN es opcional (ADR 014)
   const rtn = V.rtn(req.body.rtn);
-  if (!rtn || rtn.length !== 14) throw new V.ErrorValidacion('Escribe el RTN del negocio: son 14 dígitos.');
+  if (rtn ? rtn.length !== 14 : regimen === 'registrado') throw new V.ErrorValidacion('Escribe el RTN del negocio: son 14 dígitos.');
   const direccion = V.requerido(req.body.direccion, 'La dirección', 255);
   if (direccion.length < 5) throw new V.ErrorValidacion('Escribe la dirección completa del negocio.');
   const telefono = V.requerido(req.body.telefono, 'El teléfono', 30);
@@ -87,11 +91,7 @@ const datos = paso(2, async (req, res, negocio) => {
   const correo = V.correo(req.body.correo, 'El correo');
   if (!correo) throw new V.ErrorValidacion('Escribe el correo del negocio.');
 
-  // Sin esta pregunta, un contribuyente empezaría a vender sin cobrar ISV y nadie lo notaría (Fase B1, ADR 012)
-  const regimen = V.texto(req.body.regimen);
-  if (!['registrado', 'no_registrado'].includes(regimen)) throw new V.ErrorValidacion('Responde si el negocio está registrado en el SAR para cobrar ISV.');
-
-  await Negocio.guardarContacto({ rtn, direccion, telefono, correo });
+  await Negocio.guardarContacto({ rtn: rtn || null, direccion, telefono, correo });
   if (regimen !== negocio.regimenFiscal) {
     await Impuestos.cambiarRegimen({ regimen, impuesto: 'gravado_isv_general', usuarioId: req.user.id, ip: req.ip });
   }

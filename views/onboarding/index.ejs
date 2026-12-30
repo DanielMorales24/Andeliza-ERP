@@ -45,13 +45,24 @@
 
     <% } else if (paso === 2) { %>
       <h1 class="font-titulo text-2xl font-semibold">Datos del negocio</h1>
-      <p class="mt-1 text-sm text-gray-600">Aparecen en tus facturas, cotizaciones y reportes. Todos son necesarios.</p>
+      <p class="mt-1 text-sm text-gray-600">Aparecen en tus facturas, cotizaciones y reportes.</p>
       <form method="post" action="/onboarding/2" x-data="onbDatos" class="mt-5">
         <div class="grid gap-4 sm:grid-cols-2">
+          <fieldset class="sm:col-span-2" aria-describedby="o-regimen-ayuda">
+            <legend class="etiqueta">¿El negocio está registrado en el SAR para cobrar ISV?</legend>
+            <div class="mt-1 grid gap-2 sm:grid-cols-2">
+              <% [['registrado', 'Sí, cobra ISV'], ['no_registrado', 'No está registrado']].forEach((o) => { %>
+                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-borde px-3 py-2.5 text-sm">
+                  <input type="radio" name="regimen" value="<%= o[0] %>" x-model="regimen" required <%= dato('regimen', alcanzado > 2 ? negocio.regimenFiscal : '') === o[0] ? 'checked' : '' %>> <%= o[1] %>
+                </label>
+              <% }) %>
+            </div>
+            <p id="o-regimen-ayuda" class="mt-1 text-xs text-gray-500">Si no estás seguro, pregúntale a tu contador. Se puede cambiar después en Configuración, Facturación.</p>
+          </fieldset>
           <div>
-            <label for="o-rtn" class="etiqueta">RTN</label>
-            <input id="o-rtn" name="rtn" class="campo tabular-nums" inputmode="numeric" maxlength="20" autocomplete="off" required autofocus value="<%= dato('rtn', negocio.rtn) %>" x-model="rtn" placeholder="14 dígitos">
-            <p class="mt-1 text-xs" :class="rtnOk ? 'text-emerald-700' : 'text-gray-500'" x-text="rtnOk ? '✓ 14 dígitos' : 'Son 14 dígitos, sin letras.'" data-pista="rtn"></p>
+            <label for="o-rtn" class="etiqueta">RTN <span x-show="regimen === 'no_registrado'" x-cloak class="font-normal text-gray-500">(opcional)</span></label>
+            <input id="o-rtn" name="rtn" class="campo tabular-nums" inputmode="numeric" maxlength="20" autocomplete="off" :required="regimen !== 'no_registrado'" value="<%= dato('rtn', negocio.rtn) %>" x-model="rtn" placeholder="14 dígitos">
+            <p class="mt-1 text-xs" :class="rtnCompleto ? 'text-emerald-700' : 'text-gray-500'" x-text="rtnCompleto ? '✓ 14 dígitos' : (regimen === 'no_registrado' ? 'Si todavía no lo tienes, déjalo vacío.' : 'Son 14 dígitos, sin letras.')" data-pista="rtn"></p>
           </div>
           <div>
             <label for="o-telefono" class="etiqueta">Teléfono</label>
@@ -67,17 +78,6 @@
             <input id="o-correo" name="correo" class="campo" type="email" inputmode="email" maxlength="150" autocomplete="off" required value="<%= dato('correo', negocio.correo) %>" x-model="correo" placeholder="ventas@minegocio.hn">
             <p class="mt-1 text-xs" :class="correoOk ? 'text-emerald-700' : 'text-gray-500'" x-text="correoOk ? '✓ Correo válido' : 'Por ejemplo: ventas@minegocio.hn'" data-pista="correo"></p>
           </div>
-          <fieldset class="sm:col-span-2" aria-describedby="o-regimen-ayuda">
-            <legend class="etiqueta">¿El negocio está registrado en el SAR para cobrar ISV?</legend>
-            <div class="mt-1 grid gap-2 sm:grid-cols-2">
-              <% [['registrado', 'Sí, cobra ISV'], ['no_registrado', 'No está registrado']].forEach((o) => { %>
-                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-borde px-3 py-2.5 text-sm">
-                  <input type="radio" name="regimen" value="<%= o[0] %>" x-model="regimen" required <%= dato('regimen', alcanzado > 2 ? negocio.regimenFiscal : '') === o[0] ? 'checked' : '' %>> <%= o[1] %>
-                </label>
-              <% }) %>
-            </div>
-            <p id="o-regimen-ayuda" class="mt-1 text-xs text-gray-500">Si no estás seguro, pregúntale a tu contador. Se puede cambiar después en Configuración, Facturación.</p>
-          </fieldset>
         </div>
         <div class="mt-6 flex items-center justify-between gap-3">
           <% if (puedeVolver) { %><a href="/onboarding?paso=1" class="btn btn-secundario h-11 px-5" data-atras>Atrás</a><% } else { %><span></span><% } %>
