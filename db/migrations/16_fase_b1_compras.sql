@@ -54,6 +54,8 @@ ALTER TABLE detalle_compra ALTER COLUMN base SET NOT NULL;
 -- ---------------------------------------------------------------------
 CREATE UNIQUE INDEX IF NOT EXISTS uq_compras_documento_proveedor
   ON compras (proveedor_id, numero_documento_proveedor) WHERE numero_documento_proveedor IS NOT NULL AND NOT anulada;
+-- El reporte de ISV busca las anulaciones de un mes, igual que en ventas (migración 09)
+CREATE INDEX IF NOT EXISTS idx_compras_anuladas ON compras (anulada_en) WHERE anulada;
 
 -- ---------------------------------------------------------------------
 -- 4. Cuentas por pagar: igual que en la migración 04, sin las compras anuladas
