@@ -110,7 +110,7 @@ jobs:
             test-results/
           retention-days: 7
 
-  # Fase A: ¿el código publicado (la última etiqueta, hoy semana-10) funciona contra la base que deja este
+  # ¿El código publicado (el de main) funciona contra la base que deja este
   # código? Es el momento entre migrar producción y publicar (docs/operacion.md, «Orden de un despliegue»).
   # Corre las pruebas de Jest del código publicado, sin tocarlas, contra la base armada por la herramienta.
   compatibilidad:
@@ -139,7 +139,7 @@ jobs:
       SUPABASE_URL: ''
       SUPABASE_KEY: ''
     steps:
-      - name: Descargar el código con sus etiquetas
+      - name: Descargar el código con todas sus ramas
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -154,4 +154,7 @@ jobs:
         run: npm ci
 
       - name: Pruebas del código publicado contra la base nueva
+        # En una rama se compara con la punta de main; en main, con lo que main tenía antes de este push
+        env:
+          REF_COMPAT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before || '' }}
         run: npm run test:compat

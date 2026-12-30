@@ -362,7 +362,7 @@ npm run test:unit           # solo unitarias (no necesitan base)
 npm run test:integration    # solo integración
 npm run test:e2e            # extremo a extremo (Playwright arranca el servidor en el puerto 3100)
 npm run test:db             # solo reconstruye la base de pruebas, para revisarla a mano
-npm run test:compat         # Fase A: las pruebas del código publicado (última etiqueta) contra la base de esta rama
+npm run test:compat         # Fase A: las pruebas del código publicado (main) contra la base de esta rama
 ```
 
 No hace falta preparar la base a mano: cada archivo de integración y el servidor E2E la reconstruyen solos (tarda menos de medio segundo). Si una prueba E2E falla, Playwright guarda la traza en `test-results/` (`npx playwright show-trace <archivo>`).
@@ -396,7 +396,7 @@ El workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) corre en c
 2. `npm ci` con el lockfile, y `npm audit --omit=dev --audit-level=high` (semana 8): falla si una dependencia de producción tiene una vulnerabilidad alta o crítica.
 3. Revisa la sintaxis de todos los archivos `.js`.
 4. Comprueba con las guardas que la base es local y de pruebas.
-5. Levanta `postgres:15` como servicio e instala la base con la herramienta de migraciones (`npm run migrar -- --aplicar`, dos veces: la segunda debe decir «ya estaba al día»), igual que en cada instancia. Desde la Fase A, un segundo trabajo corre las pruebas de la última etiqueta contra la base que deja la rama (`npm run test:compat`).
+5. Levanta `postgres:15` como servicio e instala la base con la herramienta de migraciones (`npm run migrar -- --aplicar`, dos veces: la segunda debe decir «ya estaba al día»), igual que en cada instancia. Desde la Fase A, un segundo trabajo corre las pruebas del código publicado contra la base que deja la rama (`npm run test:compat`). El código publicado es el de `main`; en la Fase A se comparaba con la última etiqueta, y desde la B1 con `main`, porque entre dos entregas se publica varias veces.
 6. `npm test` (unitarias e integración).
 7. Instala Chromium y corre `npm run test:e2e`.
 8. Si algo falla, guarda el reporte de Playwright como artefacto durante 7 días.

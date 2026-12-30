@@ -2,8 +2,8 @@
 //
 // La pregunta: si migramos la base de producción ANTES de publicar el código nuevo (el orden correcto), ¿el
 // código que sigue publicado funciona contra la base nueva? Para responderla:
-//   1. Se saca el código publicado (por defecto, la última etiqueta alcanzable, hoy semana-10; o REF_COMPAT)
-//      a una carpeta aparte con git worktree.
+//   1. Se saca el código publicado a una carpeta aparte con git worktree. Se publica desde main: es la punta
+//      de origin/main, o el main anterior si ya se está parado en main (o lo que diga REF_COMPAT).
 //   2. Se le cambia una sola cosa: su prepararBase() arma la base con la herramienta y las migraciones de
 //      ESTE código (incluidas las nuevas y las funciones nuevas) y después carga SUS datos de prueba.
 //   3. Se corren SUS pruebas de Jest (unitarias y de integración), sin tocar ninguna.
@@ -19,9 +19,17 @@ const { execFileSync, spawnSync } = require('child_process');
 const RAIZ = path.join(__dirname, '..', '..');
 const git = (...args) => execFileSync('git', args, { cwd: RAIZ, encoding: 'utf8' }).trim();
 
-function referencia() {
-  if (process.env.REF_COMPAT) return process.env.REF_COMPAT;
-  return git('describe', '--tags', '--abbrev=0', 'HEAD');
+// El código publicado es el de main, no el de la última etiqueta: las etiquetas marcan entregas, y entre dos
+// entregas se publica varias veces (Fase B1). En main, el merge ya está publicado: se compara con el anterior.
+function referencia(git, env) {
+  if (env.REF_COMPAT) return env.REF_COMPAT;
+  let publicado;
+  try {
+    publicado = git('rev-parse', '--verify', 'origin/main');
+  } catch (_) {
+    throw new Error('No se encontró origin/main para saber qué código está publicado: trae las ramas (git fetch) o indica REF_COMPAT.');
+  }
+  return git('rev-parse', 'HEAD') === publicado ? 'HEAD^1' : 'origin/main';
 }
 
 // El prepararBase() que se le pone al código viejo: el esquema de ESTE código, los datos de prueba del viejo
@@ -56,7 +64,7 @@ module.exports = { ...original, prepararBase };
 }
 
 function principal() {
-  const ref = referencia();
+  const ref = referencia(git, process.env);
   const commit = git('rev-parse', '--short', `${ref}^{commit}`);
   const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'andeliza-compat-'));
   const arbol = path.join(carpeta, 'codigo');
@@ -87,4 +95,6 @@ function principal() {
   }
 }
 
-principal();
+module.exports = { referencia };
+
+if (require.main === module) principal();
