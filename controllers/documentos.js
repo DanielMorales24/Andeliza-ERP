@@ -7,7 +7,8 @@ const Catalogo = require('../utils/catalogo');
 const { partirNumero, numeroCorto } = require('../utils/documentos');
 const { fecha, fechaHora, sumarDias, hoyISO } = require('../utils/formato');
 
-const tasaPorcentaje = (impuesto, subtotal) => (subtotal > 0 ? +((impuesto * 100) / subtotal).toFixed(2) : 0);
+// «Los precios incluyen el impuesto» solo se dice si alguna línea lo llevaba y se cobró
+const incluyeImpuesto = (incluido, impuesto) => incluido === true && Number(impuesto) > 0;
 
 async function base() {
   const negocio = await Negocio.obtener();
@@ -15,7 +16,6 @@ async function base() {
     negocio,
     logo: await Negocio.logo(negocio.logoUrl),
     color: negocio.colores.primario,
-    impuestoIncluido: config.valoresPorDefecto.impuestoIncluidoEnPrecio === true,
   };
 }
 
@@ -68,7 +68,8 @@ async function documentoDeVenta(venta) {
     subtotal: venta.subtotal,
     impuesto: venta.impuesto,
     total: venta.total,
-    tasaPct: tasaPorcentaje(venta.impuesto, venta.subtotal),
+    impuestos: venta.impuestos,
+    impuestoIncluido: incluyeImpuesto(venta.precios_incluyen_isv, venta.impuesto),
     fiscal,
   };
 }
@@ -89,7 +90,8 @@ async function documentoDeCotizacion(cot, vendedor) {
     subtotal: cot.subtotal,
     impuesto: cot.impuesto,
     total: cot.total,
-    tasaPct: +(cot.tasa * 100).toFixed(2),
+    impuestos: cot.impuestos,
+    impuestoIncluido: incluyeImpuesto(cot.incluido, cot.impuesto),
   };
 }
 

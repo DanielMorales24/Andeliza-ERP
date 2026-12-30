@@ -3,6 +3,7 @@ const V = require('../utils/validar');
 const Productos = require('../models/productos');
 const Categorias = require('../models/categorias');
 const Proveedores = require('../models/proveedores');
+const Impuestos = require('../models/impuestos');
 const Storage = require('../services/storageService');
 const { noEncontrada } = require('../utils/errores');
 
@@ -48,11 +49,13 @@ async function formulario(req, res, next) {
       ({ producto, variantes, componentes } = existente);
     }
 
-    const [categorias, proveedores, candidatosKit] = await Promise.all([
+    const [categorias, proveedores, candidatosKit, isv] = await Promise.all([
       Categorias.listar(),
       Proveedores.listar(),
       usaKits ? Productos.candidatosKit(id) : [],
+      Impuestos.reglas(),
     ]);
+    if (!id) producto.impuesto_id = isv.impuestos.find((i) => i.clave === isv.porDefecto).id;
 
     // Las inactivas no se ofrecen, salvo la que ya tiene este producto
     const ofrecer = (lista, actual) => lista
@@ -63,6 +66,8 @@ async function formulario(req, res, next) {
     const datos = {
       id,
       producto,
+      impuestos: Impuestos.paraProductos(isv),   // vacío si el negocio no está registrado: no hay nada que elegir
+      preciosIncluyenISV: isv.incluidos,
       variantes,
       componentes,
       candidatosKit,
@@ -165,6 +170,7 @@ async function guardar(req, res, next) {
       proveedor_id: V.idOpcional(b.proveedor_id, 'El proveedor'),
       precio_compra: V.numero(b.precio_compra, 'El precio de compra'),
       precio_venta: V.numero(b.precio_venta, 'El precio de venta'),
+      impuesto_id: V.idOpcional(b.impuesto_id, 'El impuesto'),   // las reglas (régimen y catálogo) las aplica la base
       unidad,
       stock: V.numero(b.stock, 'El stock'),
       stock_minimo: V.numero(b.stock_minimo, 'El stock mínimo'),

@@ -4,6 +4,7 @@
 const V = require('../utils/validar');
 const Negocio = require('../models/negocio');
 const Fiscal = require('../models/fiscal');
+const Impuestos = require('../models/impuestos');
 const Establecimientos = require('../models/establecimientos');
 const Auditoria = require('../models/auditoria');
 const { hoyISO, fecha } = require('../utils/formato');
@@ -26,12 +27,38 @@ const formatoCai = (f) => {
 };
 const estadoCais = async () => ({ ok: true, cais: (await Fiscal.listarCais()).map(formatoCai), modo: await Fiscal.modoFacturacion() });
 
+// El régimen y las reglas del ISV, con los impuestos que un producto podría llevar si el negocio se registra
+async function estadoIsv() {
+  const r = await Impuestos.reglas();
+  return { ok: true, isv: { ...r, impuestos: r.impuestos.filter((i) => i.tipo !== 'no_gravado') } };
+}
+
 const pagina = aprobar(async (req, res) => {
-  const [efectivo, cais, establecimientos] = await Promise.all([Negocio.obtener(), estadoCais(), Establecimientos.listar()]);
+  const [efectivo, cais, establecimientos, isv] = await Promise.all([Negocio.obtener(), estadoCais(), Establecimientos.listar(), estadoIsv()]);
   res.render('configuracion/facturacion', {
     titulo: 'Configuración', seccion: 'facturacion',
-    datos: { cais: cais.cais, modo: cais.modo, establecimientos, regimen: efectivo.regimenFiscal, direccionNegocio: efectivo.direccion || '', hoy: hoyISO() },
+    datos: { cais: cais.cais, modo: cais.modo, establecimientos, isv: isv.isv, direccionNegocio: efectivo.direccion || '', hoy: hoyISO() },
   });
+});
+
+// ======================= RÉGIMEN FISCAL E ISV =======================
+
+// Cambia el régimen y el impuesto de todos los productos a la vez; la base lo deja en la auditoría
+const cambiarRegimen = aprobar(async (req, res) => {
+  const regimen = V.eleccion(req.body.regimen, 'El régimen fiscal', ['registrado', 'no_registrado']);
+  const r = await Impuestos.cambiarRegimen({ regimen, impuesto: V.texto(req.body.impuesto), usuarioId: req.user.id, ip: req.ip });
+  res.json({ ...(await estadoIsv()), productos: r.productos });
+});
+
+const guardarIsv = aprobar(async (req, res) => {
+  const actuales = await Impuestos.reglas();
+  if (actuales.regimen !== 'registrado') throw new V.ErrorValidacion('El negocio no está registrado en el SAR: no hay ISV que configurar.');
+  const porDefecto = V.eleccion(req.body.impuesto_defecto, 'El impuesto de los productos nuevos', Impuestos.paraProductos(actuales).map((i) => i.clave));
+  const internas = V.eleccion(req.body.internas, 'El ISV de las facturas internas', ['incluir', 'no_incluir']);
+  await Impuestos.guardarOpciones(porDefecto, internas);
+  await auditar(req, 'actualizar_isv', 'configuracion_negocio', 1,
+    `Los productos nuevos nacen con «${actuales.impuestos.find((i) => i.clave === porDefecto).nombre}»; los comprobantes internos ${internas === 'incluir' ? 'cobran ISV' : 'no cobran ISV'}`);
+  res.json(await estadoIsv());
 });
 
 // Un número del rango, como lo entrega el SAR (000-001-01-00000001) o solo su correlativo (1). Con el número
@@ -168,7 +195,7 @@ const elegirPunto = aprobar(async (req, res) => {
 });
 
 module.exports = {
-  pagina, crearCai, actualizarCai, cambiarEstadoCai,
+  pagina, cambiarRegimen, guardarIsv, crearCai, actualizarCai, cambiarEstadoCai,
   crearEstablecimiento, actualizarEstablecimiento, eliminarEstablecimiento,
   crearPunto, actualizarPunto, eliminarPunto, elegirPunto,
 };

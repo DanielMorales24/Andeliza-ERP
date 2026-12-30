@@ -1,11 +1,14 @@
-// Configuración, Facturación (Fase B1): el CAI del SAR y los establecimientos y puntos de emisión.
+// Configuración, Facturación (Fase B1): el régimen fiscal y el ISV, el CAI del SAR y los establecimientos y puntos de emisión.
 // La interfaz solo ofrece lo que el servidor permite; quien decide es el servidor, y su mensaje se muestra tal cual.
 document.addEventListener('alpine:init', function () {
   const aviso = function (m, t) { if (window.toast) window.toast(m, t); };
 
   Alpine.data('configFacturacion', function () {
     return {
-      d: { modo: null, regimen: '', direccionNegocio: '', hoy: '' },
+      d: { modo: null, isv: { regimen: '', impuestos: [] }, direccionNegocio: '', hoy: '' },
+      fi: { impuesto_defecto: '', internas: 'incluir' },
+      fr: false,            // la ventana de cambiar el régimen
+      regimenImpuesto: 'gravado_isv_general',
       cais: [],
       fc: null,             // el formulario del CAI
       establecimientos: [],
@@ -18,6 +21,46 @@ document.addEventListener('alpine:init', function () {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
         this.cais = this.d.cais;
         this.establecimientos = this.d.establecimientos;
+        this.recibirIsv(this.d.isv);
+      },
+
+      // ---------- Régimen fiscal e ISV ----------
+      get registrado() { return this.d.isv.regimen === 'registrado'; },
+      nombreImpuesto(i) { return i.nombre + (i.tasa > 0 ? ' (' + +(i.tasa * 100).toFixed(2) + ' %)' : ''); },
+      recibirIsv(isv) {
+        this.d.isv = isv;
+        this.fi = { impuesto_defecto: isv.porDefecto, internas: isv.enInternas };
+      },
+      async guardarIsv() {
+        this.guardando = true;
+        try {
+          this.recibirIsv((await api('/configuracion/isv', { method: 'PUT', body: this.fi })).isv);
+          aviso('Cambios guardados');
+        } catch (e) {
+          aviso(e.message, 'error');
+        } finally {
+          this.guardando = false;
+        }
+      },
+      abrirRegimen() {
+        this.err = '';
+        this.fr = true;
+        this.$nextTick(() => document.getElementById(this.registrado ? 'g-confirmar' : 'g-impuesto').focus());
+      },
+      async guardarRegimen() {
+        this.err = '';
+        this.guardando = true;
+        try {
+          const cuerpo = this.registrado ? { regimen: 'no_registrado' } : { regimen: 'registrado', impuesto: this.regimenImpuesto };
+          const r = await api('/configuracion/regimen', { method: 'PUT', body: cuerpo });
+          this.recibirIsv(r.isv);
+          this.fr = false;
+          aviso('Régimen cambiado: ' + r.productos + ' productos actualizados');
+        } catch (e) {
+          this.err = e.message;
+        } finally {
+          this.guardando = false;
+        }
       },
 
       // ---------- CAI ----------
@@ -88,7 +131,7 @@ document.addEventListener('alpine:init', function () {
         this.ventana = que;
         this.$nextTick(function () { document.getElementById('e-codigo').focus(); });
       },
-      cerrar() { if (!this.guardando) { this.ventana = null; this.fc = null; this.err = ''; } },
+      cerrar() { if (!this.guardando) { this.ventana = null; this.fc = null; this.fr = false; this.err = ''; } },
 
       async guardar() {
         this.err = '';

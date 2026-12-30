@@ -34,8 +34,10 @@ router.put('/apariencia', ...g('editar'), C.guardarPaleta);      // Fase 6.5
 router.put('/regional', ...g('editar'), C.guardarRegional);
 router.put('/catalogo', ...g('editar'), C.guardarCatalogo);
 
-// Facturación (Fase B1): el CAI, los establecimientos y los puntos de emisión
+// Facturación (Fase B1): el régimen fiscal y el ISV, el CAI, los establecimientos y los puntos de emisión
 router.get('/facturacion', ...g('ver'), F.pagina);
+router.put('/regimen', ...g('editar'), F.cambiarRegimen);
+router.put('/isv', ...g('editar'), F.guardarIsv);
 router.post('/cai', ...g('editar'), F.crearCai);
 router.put('/cai/:id(\\d+)', ...g('editar'), F.actualizarCai);
 router.put('/cai/:id(\\d+)/activo', ...g('editar'), F.cambiarEstadoCai);

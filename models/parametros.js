@@ -50,21 +50,4 @@ async function definicion(clave) {
   return rows[0] || null;
 }
 
-// Las tasas de impuesto que se pueden elegir hoy: «Exento» (0 %, por definición) y cada parámetro de tasa del
-// módulo de impuestos que tenga un valor vigente. Una tasa nueva (otra fila en parametros_definicion) aparece
-// sola, sin tocar el código. Valor en porcentaje (15), como lo muestran los formularios.
-async function tasasDeImpuestoVigentes() {
-  const { rows } = await db.query(
-    `SELECT d.clave, d.nombre, (p.valor #>> '{}')::numeric AS tasa
-       FROM parametros_definicion d
-       JOIN parametros p ON p.clave = d.clave AND NOT p.anulado
-                        AND p.vigente_desde <= hoy_negocio() AND (p.vigente_hasta IS NULL OR p.vigente_hasta >= hoy_negocio())
-      WHERE d.modulo = 'impuestos' AND d.tipo_valor = 'porcentaje'
-      ORDER BY d.orden, d.clave`
-  );
-  const pct = (t) => Math.round(Number(t) * 10000) / 100;
-  return [{ valor: 0, nombre: 'Exento (0 %)', clave: null }]
-    .concat(rows.map((r) => ({ valor: pct(r.tasa), nombre: `${r.nombre} (${pct(r.tasa)} %)`, clave: r.clave })));
-}
-
-module.exports = { listar, registrar, anular, definicion, tasasDeImpuestoVigentes };
+module.exports = { listar, registrar, anular, definicion };

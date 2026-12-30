@@ -3,7 +3,7 @@
 document.addEventListener('alpine:init', function () {
   Alpine.data('formProducto', function () {
     return {
-      d: { tiposVariante: [], opcionesVariante: {}, funcionalidades: {}, categorias: [], proveedores: [], unidades: [], candidatosKit: [], producto: {}, variantes: [], componentes: [] },
+      d: { tiposVariante: [], opcionesVariante: {}, funcionalidades: {}, categorias: [], proveedores: [], unidades: [], impuestos: [], candidatosKit: [], producto: {}, variantes: [], componentes: [] },
       f: {},
       variantes: [],
       componentes: [],
@@ -26,6 +26,7 @@ document.addEventListener('alpine:init', function () {
           unidad: p.unidad, precio_compra: p.precio_compra, precio_venta: p.precio_venta,
           stock: p.stock, stock_minimo: p.stock_minimo, descripcion: p.descripcion || '', activo: p.activo,
         };
+        if (this.d.impuestos.length) this.f.impuesto_id = p.impuesto_id;   // solo si el negocio está registrado en el SAR
         this.d.tiposVariante.forEach((t) => { this.generador.seleccion[t] = []; });
 
         this.conVariantes = this.d.funcionalidades.variantes && this.d.variantes.length > 0;
@@ -36,9 +37,15 @@ document.addEventListener('alpine:init', function () {
       },
 
       // ---------- Precios ----------
-      get ganancia() { return (Number(this.f.precio_venta) || 0) - (Number(this.f.precio_compra) || 0); },
+      get impuesto() { return this.d.impuestos.find((i) => i.id === Number(this.f.impuesto_id)) || null; },
+      // Con precios que ya incluyen ISV, esa parte no es ganancia: es del SAR
+      get ventaSinISV() {
+        const tasa = this.d.preciosIncluyenISV && this.impuesto ? this.impuesto.tasa : 0;
+        return (Number(this.f.precio_venta) || 0) / (1 + tasa);
+      },
+      get ganancia() { return this.ventaSinISV - (Number(this.f.precio_compra) || 0); },
       get margen() {
-        const venta = Number(this.f.precio_venta);
+        const venta = this.ventaSinISV;
         return venta > 0 ? Math.round((this.ganancia / venta) * 1000) / 10 : null;
       },
 
@@ -140,6 +147,11 @@ document.addEventListener('alpine:init', function () {
       },
       quitarComponente(i) { this.componentes.splice(i, 1); },
       get costoComponentes() { return this.componentes.reduce((s, c) => s + (Number(c.precio_compra) || 0) * (Number(c.cantidad) || 0), 0); },
+      // El kit cobra su propio impuesto, no el de cada componente: si no coinciden, se avisa
+      get componentesConOtroImpuesto() {
+        if (!this.impuesto) return [];
+        return this.componentes.filter((c) => c.impuesto_id !== this.impuesto.id).map((c) => c.nombre);
+      },
       usarCostoComponentes() { this.f.precio_compra = Math.round(this.costoComponentes * 100) / 100; },
       // Cuántos kits alcanza a armar un componente con su stock
       kitsDe(c) { return Number(c.cantidad) > 0 ? Math.floor((Number(c.stock) || 0) / Number(c.cantidad)) : 0; },

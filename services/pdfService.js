@@ -182,8 +182,18 @@ function sello(doc, texto, color, cx, cy) {
   doc.restore();
 }
 
+// Una línea de ISV por tasa cobrada. El desglose que pide el art. 11 (exento, exonerado y gravado por separado)
+// va solo en la factura fiscal.
+function filasDeTotales(d) {
+  const porcentaje = (tasa) => `${+(Number(tasa) * 100).toFixed(2)} %`;
+  const isv = (d.impuestos || []).filter((i) => Number(i.tasa) > 0).map((i) => [`ISV ${porcentaje(i.tasa)}`, i.monto]);
+  return [['Subtotal', d.subtotal], ...isv];
+}
+
 function totales(doc, y, d) {
-  const alto = 112;
+  const filas = filasDeTotales(d);
+  const desde = y + 2 + filas.length * 18 + 4;   // donde empieza la barra del total
+  const alto = desde - y + 70;
   if (y + alto > LIMITE_Y) {
     doc.addPage();
     y = M;
@@ -191,18 +201,18 @@ function totales(doc, y, d) {
   const x = M + W - 232;
   const w = 232;
 
-  doc.font('Helvetica').fontSize(10).fillColor(GRIS);
-  doc.text('Subtotal', x, y + 2, { width: 100 });
-  doc.fillColor(TINTA).text(dinero(d.subtotal), x + 100, y + 2, { width: w - 100, align: 'right' });
-  doc.fillColor(GRIS).text(`Impuesto (${d.tasaPct}%)`, x, y + 20, { width: 110 });
-  doc.fillColor(TINTA).text(dinero(d.impuesto), x + 100, y + 20, { width: w - 100, align: 'right' });
+  doc.font('Helvetica').fontSize(10);
+  filas.forEach(([etiqueta, monto], i) => {
+    doc.fillColor(GRIS).text(etiqueta, x, y + 2 + i * 18, { width: 130 });
+    doc.fillColor(TINTA).text(dinero(monto), x + 100, y + 2 + i * 18, { width: w - 100, align: 'right' });
+  });
 
-  doc.roundedRect(x, y + 42, w, 34, 5).fill(d.color);
-  doc.font('Helvetica-Bold').fontSize(11).fillColor('#ffffff').text('TOTAL', x + 12, y + 54, { width: 60 });
-  doc.fontSize(15).text(dinero(d.total), x + 60, y + 51, { width: w - 72, align: 'right' });
+  doc.roundedRect(x, desde, w, 34, 5).fill(d.color);
+  doc.font('Helvetica-Bold').fontSize(11).fillColor('#ffffff').text('TOTAL', x + 12, desde + 12, { width: 60 });
+  doc.fontSize(15).text(dinero(d.total), x + 60, desde + 9, { width: w - 72, align: 'right' });
 
   if (d.impuestoIncluido) {
-    doc.font('Helvetica').fontSize(8).fillColor(GRIS).text('Los precios de los productos incluyen el impuesto.', x, y + 82, { width: w, align: 'right' });
+    doc.font('Helvetica').fontSize(8).fillColor(GRIS).text('Los precios de los productos incluyen el impuesto.', x, desde + 40, { width: w, align: 'right' });
   }
 
   if (d.anulada) {

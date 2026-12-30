@@ -43,7 +43,7 @@
 
   <!-- Formato regional -->
   <form @submit.prevent="guardarRegional()" class="rounded-lg border border-borde bg-white p-5" aria-labelledby="t-regional">
-    <h2 id="t-regional" class="font-titulo text-xl font-semibold">Moneda, fechas e impuesto</h2>
+    <h2 id="t-regional" class="font-titulo text-xl font-semibold">Moneda y fechas</h2>
     <p class="mt-1 text-sm text-gray-600">Cómo se muestran los montos y las fechas en todo el sistema.</p>
     <div x-show="errR" x-cloak role="alert" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errR"></div>
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -58,11 +58,6 @@
       <div>
         <label for="r-zona" class="etiqueta">Zona horaria</label>
         <select id="r-zona" class="campo" x-model="r.zonaHoraria"><template x-for="z in d.maestro.zonasHorarias" :key="z.clave"><option :value="z.clave" x-text="z.nombre" :selected="z.clave === r.zonaHoraria"></option></template></select>
-      </div>
-      <div>
-        <label for="r-tasa" class="etiqueta">Impuesto por defecto</label>
-        <select id="r-tasa" class="campo" x-model.number="r.tasaImpuesto"><template x-for="t in d.maestro.tasasImpuesto" :key="t.valor"><option :value="t.valor" x-text="t.nombre" :selected="t.valor === Number(r.tasaImpuesto)"></option></template></select>
-        <p class="mt-1 text-xs text-gray-500">Se aplica a las ventas con comprobante interno. Si facturas con CAI, manda la tasa del CAI.</p>
       </div>
     </div>
     <div class="mt-5 flex justify-end">

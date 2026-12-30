@@ -4,15 +4,17 @@ document.addEventListener('alpine:init', function () {
   // Paso 2: datos del negocio. El botón Continuar se habilita cuando los cuatro son válidos.
   Alpine.data('onbDatos', function () {
     return {
-      rtn: '', direccion: '', telefono: '', correo: '',
+      rtn: '', direccion: '', telefono: '', correo: '', regimen: '',
       init() {
+        const elegido = this.$root.querySelector('[name="regimen"]:checked');
+        this.regimen = elegido ? elegido.value : '';
         ['rtn', 'direccion', 'telefono', 'correo'].forEach((c) => { const el = this.$root.querySelector('[name="' + c + '"]'); if (el) this[c] = el.value; });
       },
       get rtnOk() { return /^[\d\s-]+$/.test(this.rtn) && this.rtn.replace(/\D/g, '').length === 14; },
       get direccionOk() { return this.direccion.trim().length >= 5; },
       get telefonoOk() { return /^[0-9+()\s-]+$/.test(this.telefono.trim()) && this.telefono.replace(/\D/g, '').length >= 8; },
       get correoOk() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.correo.trim()); },
-      get valido() { return this.rtnOk && this.direccionOk && this.telefonoOk && this.correoOk; },
+      get valido() { return this.rtnOk && this.direccionOk && this.telefonoOk && this.correoOk && this.regimen !== ''; },
     };
   });
 

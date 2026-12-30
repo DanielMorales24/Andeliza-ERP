@@ -4,7 +4,7 @@ const db = require('../db');
 // productos activos con su stock, variantes activas y componentes de los kits.
 async function catalogo() {
   const productos = (await db.query(
-    `SELECT p.id, p.sku, p.nombre, p.categoria_id, c.nombre AS categoria, p.precio_venta,
+    `SELECT p.id, p.sku, p.nombre, p.categoria_id, c.nombre AS categoria, p.precio_venta, p.impuesto_id,
             p.unidad, p.imagen_url, p.es_compuesto, p.stock, p.stock_minimo
        FROM productos p
        LEFT JOIN categorias c ON c.id = p.categoria_id

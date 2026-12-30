@@ -224,7 +224,7 @@
                   <p class="flex-none font-medium tabular-nums" x-text="dinero(totales.importes[i])"></p>
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-2">
-                  <p class="text-xs text-gray-500"><span x-text="dinero(l.precio)"></span> c/u</p>
+                  <p class="text-xs text-gray-500"><span x-text="dinero(totales.precios[i])"></span> c/u</p>
                   <div class="flex items-center gap-1.5">
                     <button type="button" class="paso" @click="restar(l)" :disabled="l.cantidad <= 1" :aria-label="'Quitar una unidad de ' + l.nombre">&minus;</button>
                     <label :for="'pos-cant-' + l.uid" class="sr-only" x-text="'Cantidad de ' + l.nombre + (l.detalle ? ' (' + l.detalle + ')' : '')"></label>
@@ -258,13 +258,17 @@
 
           <dl class="space-y-1 text-sm">
             <div class="flex justify-between"><dt class="text-gray-600">Subtotal</dt><dd class="tabular-nums" x-text="dinero(totales.subtotal)"></dd></div>
-            <div class="flex justify-between"><dt class="text-gray-600">Impuesto (<span x-text="tasaPorcentaje"></span>%)</dt><dd class="tabular-nums" x-text="dinero(totales.impuesto)"></dd></div>
+            <template x-for="i in lineasISV" :key="i.impuestoId">
+              <div class="flex justify-between"><dt class="text-gray-600" x-text="'ISV ' + porcentaje(i.tasa)"></dt><dd class="tabular-nums" x-text="dinero(i.monto)"></dd></div>
+            </template>
+            <div class="flex justify-between" x-show="esExonerada"><dt class="text-gray-600">ISV</dt><dd>Exonerado</dd></div>
             <div class="flex items-baseline justify-between border-t border-borde pt-2">
               <dt class="font-medium">Total</dt>
               <dd class="font-titulo text-3xl font-semibold tabular-nums" x-text="dinero(totales.total)"></dd>
             </div>
           </dl>
-          <p class="mt-1 text-xs text-gray-500" x-show="d.impuestoIncluido && carrito.length > 0">Los precios ya incluyen el impuesto.</p>
+          <p class="mt-1 text-xs text-gray-500" x-show="d.isv.incluidos && totales.impuesto > 0">Los precios ya incluyen el impuesto.</p>
+          <p class="mt-1 text-xs text-amber-700" x-show="faltaIdentificar" x-text="'Una factura de más de ' + dinero(d.isv.tope) + ' necesita un cliente con RTN o identidad.'"></p>
 
           <%# Semana 10: el carrito solo junta los productos. Cómo paga el cliente (contado o crédito, el método de pago,
               el vencimiento y el aviso por Telegram) se pregunta en el asistente de cobro, un paso a la vez. %>
@@ -481,6 +485,26 @@
               </span>
             </button>
           </div>
+
+          <%# Fase B1: el comprador exonerado del ISV. Solo en factura fiscal y con un cliente elegido %>
+          <div class="mt-4 rounded-lg border border-borde bg-white px-4 py-3" x-show="puedeExonerar" x-cloak>
+            <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" id="pos-exonerada" x-model="exonerada" @change="cambioDatos()"> El cliente está exonerado del ISV</label>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2" x-show="exonerada">
+              <p class="text-sm text-gray-600 sm:col-span-2">Escribe al menos uno. Se imprime en la factura.</p>
+              <div>
+                <label class="etiqueta" for="pos-exo-orden">Orden de compra exenta</label>
+                <input id="pos-exo-orden" class="campo" x-model="exo.orden_compra" maxlength="60" autocomplete="off" @change="cambioDatos()">
+              </div>
+              <div>
+                <label class="etiqueta" for="pos-exo-constancia">Constancia de exonerado</label>
+                <input id="pos-exo-constancia" class="campo" x-model="exo.constancia" maxlength="60" autocomplete="off" @change="cambioDatos()">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="etiqueta" for="pos-exo-sag">Registro de la SAG</label>
+                <input id="pos-exo-sag" class="campo" x-model="exo.registro_sag" maxlength="60" autocomplete="off" @change="cambioDatos()">
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- Paso (contado): con qué paga. Decide si el dinero entra a Caja o a Bancos (issue #17). -->
@@ -622,4 +646,5 @@
   </div>
 </div>
 
+<script src="<%= asset('/js/totales.js') %>"></script>
 <script src="<%= asset('/js/pos.js') %>"></script>

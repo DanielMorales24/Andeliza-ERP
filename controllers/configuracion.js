@@ -13,7 +13,6 @@ const Roles = require('../models/roles');
 const Auditoria = require('../models/auditoria');
 const Storage = require('../services/storageService');
 const Catalogo = require('../utils/catalogo');
-const Parametros = require('../models/parametros');
 const { ACCIONES } = require('../utils/permisos');
 const { hoyISO, fechaHora } = require('../utils/formato');
 
@@ -24,14 +23,14 @@ function idDeRuta(req) { return Number(req.params.id); }
 // ======================= NEGOCIO =======================
 
 const negocio = aprobar(async (req, res) => {
-  const [efectivo, usoUnidades, tasasImpuesto] = await Promise.all([Negocio.obtener(), Negocio.usoUnidades(), Parametros.tasasDeImpuestoVigentes()]);
+  const [efectivo, usoUnidades] = await Promise.all([Negocio.obtener(), Negocio.usoUnidades()]);
   const datos = {
     negocio: { nombre: efectivo.nombre, razonSocial: efectivo.razonSocial, rtn: efectivo.rtn, direccion: efectivo.direccion, telefono: efectivo.telefono, correo: efectivo.correo, logoUrl: efectivo.logoUrl, logoPropio: efectivo.logoPropio },
     // Fase 6.5: lo que EXISTE (catálogo maestro) y lo que este negocio ELIGIÓ
-    maestro: { ...Catalogo.paraVista(), tasasImpuesto },   // las tasas, de la tabla parametros (Fase A)
+    maestro: Catalogo.paraVista(),
     catalogo: efectivo.catalogo,
     paletaId: efectivo.paletaId,
-    regional: { moneda: efectivo.moneda, formatoFecha: efectivo.formatoFecha, zonaHoraria: efectivo.zonaHoraria, tasaImpuesto: Math.round(efectivo.tasaImpuesto * 10000) / 100 },
+    regional: { moneda: efectivo.moneda, formatoFecha: efectivo.formatoFecha, zonaHoraria: efectivo.zonaHoraria },
     usoUnidades,
     hoy: hoyISO(),
   };
@@ -83,11 +82,11 @@ const guardarPaleta = aprobar(async (req, res) => {
 });
 
 const guardarRegional = aprobar(async (req, res) => {
-  const d = Catalogo.validarRegional(req.body, await Parametros.tasasDeImpuestoVigentes());
+  const d = Catalogo.validarRegional(req.body);
   await Negocio.guardarRegional(d);
   await Auditoria.registrar({
     usuarioId: req.user.id, accion: 'actualizar_regional', entidad: 'configuracion_negocio', entidadId: 1,
-    descripcion: `Cambió el formato regional: moneda ${d.moneda}, fecha ${d.formatoFecha}, zona ${d.zonaHoraria}, impuesto por defecto ${Math.round(d.tasaImpuesto * 10000) / 100} %`, ip: req.ip,
+    descripcion: `Cambió el formato regional: moneda ${d.moneda}, fecha ${d.formatoFecha}, zona ${d.zonaHoraria}`, ip: req.ip,
   });
   res.json({ ok: true, regional: d });
 });

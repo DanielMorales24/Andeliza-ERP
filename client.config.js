@@ -182,8 +182,7 @@ module.exports = {
       { clave: 'NIT', nombre: 'NIT' },
     ],
 
-    // Las tasas de impuesto sobre ventas salen de la tabla parametros (Fase A, ADR 007): models/parametros.js,
-    // tasasDeImpuestoVigentes(). Cada instancia siembra las de su país.
+    // Los impuestos y sus tasas viven en la base (tablas impuestos y parametros, ADR 007 y 013): models/impuestos.js.
 
     // Paletas de la marca (decisión D-11). Todas cumplen las reglas de utils/colores.js:
     // texto blanco legible sobre el primario (WCAG AA, 4.5:1) y un acento que se distingue de él.

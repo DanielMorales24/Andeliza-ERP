@@ -5,7 +5,7 @@ const { hoyISO, sumarDias } = require('../utils/formato');
 const { unidadesDecimales } = require('../utils/unidades');
 const Pos = require('../models/pos');
 const Ventas = require('../models/ventas');
-const Negocio = require('../models/negocio');
+const Impuestos = require('../models/impuestos');
 const Fiscal = require('../models/fiscal');
 const Clientes = require('../models/clientes');
 const { normalizar: normalizarCliente } = require('./clientes');
@@ -23,15 +23,14 @@ async function facturacionPara(usuario) {
 
 async function index(req, res, next) {
   try {
-    const [productos, clientes, facturacion, tasa] = await Promise.all([
-      Pos.catalogo(), Pos.clientes(), facturacionPara(req.user), Negocio.tasaImpuesto(),
+    const [productos, clientes, facturacion, isv] = await Promise.all([
+      Pos.catalogo(), Pos.clientes(), facturacionPara(req.user), Impuestos.reglas(),
     ]);
     const datos = {
       productos,
       clientes,
       facturacion,
-      tasa,
-      impuestoIncluido: config.valoresPorDefecto.impuestoIncluidoEnPrecio === true,
+      isv,   // las tasas y las reglas con que la caja calcula lo mismo que el servidor (public/js/totales.js)
       // Métodos de pago que este negocio usa (Configuración > Catálogo del negocio), como [[clave, nombre, cuenta]].
       // La cuenta (Caja o Bancos, client.config.js) solo se muestra en el asistente de cobro: «Entra a Caja».
       metodosPago: require('../utils/catalogo').pares('metodosPago', res.locals.negocioActual.catalogo.metodosPago)
@@ -53,11 +52,11 @@ async function index(req, res, next) {
   }
 }
 
-// Para refrescar el stock y el próximo número sin recargar la pantalla
+// Para refrescar el stock, los precios, las tasas y el próximo número sin recargar la pantalla
 async function catalogo(req, res, next) {
   try {
-    const [productos, facturacion] = await Promise.all([Pos.catalogo(), facturacionPara(req.user)]);
-    res.json({ productos, facturacion });
+    const [productos, facturacion, isv] = await Promise.all([Pos.catalogo(), facturacionPara(req.user), Impuestos.reglas()]);
+    res.json({ productos, facturacion, isv });
   } catch (err) {
     next(err);
   }
@@ -74,6 +73,19 @@ async function crearCliente(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+const tipoDocumento = (eleccion) => ({ fiscal: 'fiscal', interna: 'interno' })[eleccion] || null;
+
+// Los datos del comprador exonerado (art. 11.4). null si la venta no es exonerada; si lo es y no trae ninguno,
+// la base la rechaza y dice qué falta.
+function datosDeExoneracion(crudo) {
+  if (!crudo || typeof crudo !== 'object') return null;
+  return {
+    orden_compra: V.opcional(crudo.orden_compra, 'La orden de compra exenta', 60),
+    constancia: V.opcional(crudo.constancia, 'La constancia de exonerado', 60),
+    registro_sag: V.opcional(crudo.registro_sag, 'El registro de la SAG', 60),
+  };
 }
 
 // Valida las líneas que manda el navegador y junta las repetidas (mismo producto y variante)
@@ -155,7 +167,10 @@ async function cobrar(req, res, next) {
     const notificar = V.booleano(b.notificar_telegram);
 
     const r = await Ventas.crear({
-      clienteId, usuarioId: req.user.id, items, pendiente, clave, fechaVencimiento, metodoPago, tipo: { fiscal: 'fiscal', interna: 'interno' }[eleccion] || null,
+      clienteId, usuarioId: req.user.id, items, pendiente, clave, fechaVencimiento, metodoPago, tipo: tipoDocumento(eleccion),
+      exoneracion: datosDeExoneracion(b.exoneracion),
+      // Lo que mostraba la pantalla. Una pestaña abierta con la versión anterior no lo manda: se cobra lo que corresponda
+      totalVisto: b.total === undefined ? null : V.numero(b.total, 'El total'),
     });
 
     // Solo una venta NUEVA avisa: el reintento de un cobro que ya había llegado (repetida) no avisa otra vez.
@@ -181,7 +196,7 @@ async function cotizacion(req, res, next) {
     const datos = V.json(req.body.datos, 'Los datos de la cotización');
     if (!datos || typeof datos !== 'object' || Array.isArray(datos)) throw new V.ErrorValidacion('Los datos de la cotización no son válidos.');
     const items = normalizarItems(datos.items);
-    const cot = await Ventas.cotizar({ clienteId: V.idOpcional(datos.cliente_id, 'El cliente'), items });
+    const cot = await Ventas.cotizar({ clienteId: V.idOpcional(datos.cliente_id, 'El cliente'), items, tipo: tipoDocumento(datos.tipo_factura) });
     const documento = await Documentos.documentoDeCotizacion(cot, req.user.nombre);
     await Documentos.enviarPdf(res, documento, 'cotizacion', false);
   } catch (err) {

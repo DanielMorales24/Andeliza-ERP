@@ -1,35 +1,13 @@
 // Punto de venta. Todo el carrito vive en el navegador y se valida contra el stock del catálogo
 // que ya está cargado; el servidor vuelve a validar y recalcula al cobrar (es quien manda).
 
-// ---- Totales: misma fórmula que utils/totales.js (enteros en centavos, igual que Postgres) ----
-function centavosPos(n) { return Math.round(Number(n) * 100 + 1e-9); }
-function importeLineaPos(precio, cantidad) { return Math.floor((centavosPos(precio) * centavosPos(cantidad) + 50) / 100); }
-function calcularTotalesPos(lineas, tasa, incluido) {
-  const bps = Math.round(Number(tasa) * 10000);
-  const importes = lineas.map(function (l) { return importeLineaPos(l.precio, l.cantidad); });
-  const suma = importes.reduce(function (s, c) { return s + c; }, 0);
-  let subtotal; let impuesto; let total;
-  if (incluido) {
-    total = suma;
-    const d = 10000 + bps;
-    subtotal = Math.floor((2 * total * 10000 + d) / (2 * d));
-    impuesto = total - subtotal;
-  } else {
-    subtotal = suma;
-    impuesto = Math.floor((subtotal * bps + 5000) / 10000);
-    total = subtotal + impuesto;
-  }
-  const m = function (c) { return Number((c / 100).toFixed(2)); };
-  return { subtotal: m(subtotal), impuesto: m(impuesto), total: m(total), importes: importes.map(m) };
-}
-window.calcularTotalesPos = calcularTotalesPos;
-
+// Los totales salen de public/js/totales.js, el mismo archivo que usa el servidor.
 const redondear2 = function (n) { return Math.round((Number(n) + 1e-9) * 100) / 100; };
 
 document.addEventListener('alpine:init', function () {
   Alpine.data('pos', function () {
     return {
-      d: { productos: [], clientes: [], tasa: 0.15, impuestoIncluido: false, tiposVariante: [], unidadesDecimales: [], facturacion: null, usuarioId: 0, permisos: {} },
+      d: { productos: [], clientes: [], isv: { regimen: '', incluidos: false, enInternas: 'incluir', tope: 0, impuestos: [] }, tiposVariante: [], unidadesDecimales: [], facturacion: null, usuarioId: 0, permisos: {} },
       productos: [],
       clientes: [],
       stockP: {},
@@ -50,10 +28,12 @@ document.addEventListener('alpine:init', function () {
       notificar: false,    // «Notificar por Telegram» (Semana 9, ADR-004): desmarcada en cada venta nueva
       metodo: '',          // método de pago de la venta de contado
       tipoFactura: 'interna',   // 'fiscal' con un CAI activo; la persona puede cambiarlo si tiene el permiso
+      exonerada: false,         // el comprador está exonerado del ISV (art. 11.4): pide al menos uno de los tres números
+      exo: { orden_compra: '', constancia: '', registro_sag: '' },
       fechaVenc: '',
       clave: null,
       consumo: {},
-      totales: { subtotal: 0, impuesto: 0, total: 0, importes: [] },
+      totales: { subtotal: 0, impuesto: 0, total: 0, importes: [], precios: [], impuestos: [] },
       confirmarVaciar: false,
       uid: 1,
 
@@ -348,23 +328,31 @@ document.addEventListener('alpine:init', function () {
         const f = this.d.facturacion;
         return !!f && this.tipoFactura === 'fiscal' && (f.sinCai || f.restantes <= 5 || f.dias < 0);
       },
-      get tasaPorcentaje() { return +(this.d.tasa * 100).toFixed(2); },
+      // Una exoneración es de un cliente con nombre y siempre va en factura fiscal
+      get puedeExonerar() { return this.d.isv.regimen === 'registrado' && this.tipoFactura === 'fiscal' && !!this.cliente; },
+      get esExonerada() { return this.exonerada && this.puedeExonerar; },
+      get lineasISV() { return this.totales.impuestos.filter((i) => i.tasa > 0); },
+      porcentaje(tasa) { return +(tasa * 100).toFixed(2) + ' %'; },
+      // Art. 11: pasado el tope, la factura necesita la identificación del comprador. La regla la aplica la base
+      get faltaIdentificar() {
+        return this.tipoFactura === 'fiscal' && this.d.isv.tope > 0 && this.totales.total > this.d.isv.tope && !(this.cliente && this.cliente.rtn);
+      },
 
       // Se llama después de cambiar los PRODUCTOS o las CANTIDADES (agregar, quitar, sumar, restar, vaciar).
       // Un carrito distinto es un cobro distinto: la clave se renueva.
       cambioCarrito() {
         this.clave = null;
-        this.recalcular();
         this.cambioDatos();
       },
 
-      // Se llama después de cambiar el método de pago, el cliente, el crédito o el vencimiento. Es el MISMO
+      // Se llama después de cambiar el método de pago, el cliente, el crédito, el tipo de comprobante o el vencimiento. Es el MISMO
       // cobro y la clave se conserva: si el intento anterior sí llegó al servidor (se cortó la red y la
       // respuesta se perdió), el reintento devuelve esa venta tal como quedó registrada, con el aviso en la
       // vista de éxito, en vez de registrar una segunda. Si no llegó, se registra con los datos nuevos.
       cambioDatos() {
         this.errorCobro = '';
         this.confirmarVaciar = false;
+        this.recalcular();   // el comprobante y la exoneración cambian el ISV
         this.guardar();
       },
 
@@ -378,8 +366,9 @@ document.addEventListener('alpine:init', function () {
           });
         });
         this.consumo = consumo;
-        this.totales = calcularTotalesPos(
-          this.carrito.map((l) => ({ precio: l.precio, cantidad: l.cantidad })), this.d.tasa, this.d.impuestoIncluido
+        this.totales = Totales.totalesDeVenta(
+          this.carrito.map((l) => ({ precio: l.precio, cantidad: l.cantidad, impuestoId: (this.porId[l.producto_id] || {}).impuesto_id })),
+          this.d.isv, { interna: this.tipoFactura === 'interna', exonerada: this.esExonerada }
         );
       },
 
@@ -517,10 +506,13 @@ document.addEventListener('alpine:init', function () {
       // El primer método activo (normalmente efectivo) es el que viene marcado en cada venta nueva
       metodoInicial() { return (this.d.metodosPago && this.d.metodosPago[0]) ? this.d.metodosPago[0][0] : 'efectivo'; },
 
+      quitarExoneracion() { this.exonerada = false; this.exo = { orden_compra: '', constancia: '', registro_sag: '' }; },
+
       datosVenta() {
         return {
           cliente_id: this.cliente ? this.cliente.id : null,
           fecha_vencimiento: this.pendiente && this.fechaVenc ? this.fechaVenc : null,
+          tipo_factura: this.tipoFactura,
           items: this.carrito.map((l) => ({ producto_id: l.producto_id, variante_id: l.variante_id, cantidad: l.cantidad })),
         };
       },
@@ -637,7 +629,9 @@ document.addEventListener('alpine:init', function () {
             method: 'POST',
             body: Object.assign(this.datosVenta(), {
               pendiente: this.pendiente, clave: this.clave, metodo_pago: this.pendiente ? null : this.metodo,
-              notificar_telegram: this.notificar && !!this.cliente, tipo_factura: this.tipoFactura,
+              notificar_telegram: this.notificar && !!this.cliente,
+              total: this.totales.total,   // si ya no es el que corresponde, el servidor no cobra y dice el nuevo
+              exoneracion: this.esExonerada ? this.exo : null,
             }),
           });
           // repetida: el servidor ya tenía esta clave, así que devolvió la venta del primer intento sin tocarla
@@ -648,6 +642,7 @@ document.addEventListener('alpine:init', function () {
           this.notificar = false;
           this.metodo = this.metodoInicial();
           this.tipoFactura = this.tipoInicial();
+          this.quitarExoneracion();
           this.fechaVenc = '';
           this.clave = null;
           this.recalcular();
@@ -686,6 +681,7 @@ document.addEventListener('alpine:init', function () {
           const r = await api('/pos/catalogo');
           this.cargarProductos(r.productos);
           this.recibirFacturacion(r.facturacion);
+          this.d.isv = r.isv;
           this.reconciliar(conAviso);
         } catch (e) { /* si no hay red se sigue con lo que hay cargado */ }
       },
@@ -749,6 +745,8 @@ document.addEventListener('alpine:init', function () {
             pendiente: this.pendiente,
             notificar: this.notificar,
             metodo: this.metodo,
+            tipo: this.tipoFactura,
+            exo: this.esExonerada ? this.exo : null,
             fecha_venc: this.fechaVenc,
             lineas: this.carrito.map((l) => ({ producto_id: l.producto_id, variante_id: l.variante_id, cantidad: l.cantidad })),
           }));
@@ -775,6 +773,8 @@ document.addEventListener('alpine:init', function () {
           this.pendiente = !!g.pendiente;
           this.notificar = !!g.notificar && !!this.cliente && this.d.telegram === true;
           if (g.metodo && this.d.metodosPago.some((m) => m[0] === g.metodo)) this.metodo = g.metodo;
+          if (g.tipo === 'interna' && this.d.facturacion && this.d.facturacion.puedeElegir) this.tipoFactura = 'interna';
+          if (g.exo && this.puedeExonerar) { this.exonerada = true; Object.keys(this.exo).forEach((k) => { this.exo[k] = String(g.exo[k] || ''); }); }
           this.fechaVenc = typeof g.fecha_venc === 'string' && g.fecha_venc >= this.d.hoy ? g.fecha_venc : '';
           // Mismo formato que exige el servidor (controllers/pos.js); una clave dañada se descarta
           this.clave = typeof g.clave === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(g.clave) ? g.clave : null;

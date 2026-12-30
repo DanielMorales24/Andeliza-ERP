@@ -81,7 +81,7 @@ async function obtener(id) {
   )).rows;
 
   const componentes = (await db.query(
-    `SELECT cp.producto_hijo_id AS producto_id, h.nombre, h.sku, h.unidad, h.stock, h.precio_compra, cp.cantidad
+    `SELECT cp.producto_hijo_id AS producto_id, h.nombre, h.sku, h.unidad, h.stock, h.precio_compra, h.impuesto_id, cp.cantidad
        FROM componentes_producto cp
        JOIN productos h ON h.id = cp.producto_hijo_id
       WHERE cp.producto_padre_id = $1 ORDER BY h.nombre`, [id]
@@ -93,7 +93,7 @@ async function obtener(id) {
 // Productos que se pueden usar como componente de un kit: simples y sin variantes
 async function candidatosKit(idExcluir) {
   const { rows } = await db.query(
-    `SELECT p.id, p.sku, p.nombre, p.unidad, p.stock, p.precio_compra
+    `SELECT p.id, p.sku, p.nombre, p.unidad, p.stock, p.precio_compra, p.impuesto_id
        FROM productos p
       WHERE p.activo AND NOT p.es_compuesto AND p.id <> COALESCE($1::bigint, 0)
         AND NOT EXISTS (SELECT 1 FROM variantes_producto v WHERE v.producto_id = p.id AND v.activo)
@@ -148,23 +148,23 @@ async function guardar(id, d, variantes, componentes, imagen) {
     const stock = conVariantes || d.es_compuesto ? 0 : d.stock;
     const stockMinimo = conVariantes || d.es_compuesto ? 0 : d.stock_minimo;
     const campos = [d.sku, d.nombre, d.categoria_id, d.proveedor_id, d.precio_compra, d.precio_venta,
-      d.unidad, stock, stockMinimo, d.descripcion, d.es_compuesto, d.activo];
+      d.unidad, stock, stockMinimo, d.descripcion, d.es_compuesto, d.activo, d.impuesto_id];   // sin impuesto: el que tenía o el del negocio
 
     let productoId = id;
     if (id) {
       await cx.query(
         `UPDATE productos SET sku=$1, nombre=$2, categoria_id=$3, proveedor_id=$4, precio_compra=$5,
                 precio_venta=$6, unidad=$7, stock=$8, stock_minimo=$9, descripcion=$10,
-                es_compuesto=$11, activo=$12,
-                imagen_url = CASE WHEN $14::boolean THEN $15 ELSE imagen_url END
-          WHERE id=$13`,
+                es_compuesto=$11, activo=$12, impuesto_id = COALESCE($13, impuesto_id),
+                imagen_url = CASE WHEN $15::boolean THEN $16 ELSE imagen_url END
+          WHERE id=$14`,
         [...campos, id, imagen.cambiar, imagen.url]
       );
     } else {
       const r = await cx.query(
         `INSERT INTO productos (sku, nombre, categoria_id, proveedor_id, precio_compra, precio_venta,
-                                unidad, stock, stock_minimo, descripcion, es_compuesto, activo, imagen_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+                                unidad, stock, stock_minimo, descripcion, es_compuesto, activo, impuesto_id, imagen_url)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13, impuesto_por_defecto()),$14) RETURNING id`,
         [...campos, imagen.url]
       );
       productoId = r.rows[0].id;

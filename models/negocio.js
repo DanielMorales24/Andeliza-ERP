@@ -12,7 +12,7 @@ const NOMBRE_POR_DEFECTO_DB = 'Mi Negocio'; // valor que trae el esquema si nadi
 const LOGO_GENERICO = '/img/logo.png';
 const FABRICA = config.valoresPorDefecto;
 
-const COLUMNAS_NEGOCIO = `nombre, razon_social, regimen_fiscal, logo_url, rtn, direccion, telefono, correo, zona_horaria, moneda, formato_fecha, tasa_impuesto,
+const COLUMNAS_NEGOCIO = `nombre, razon_social, regimen_fiscal, logo_url, rtn, direccion, telefono, correo, zona_horaria, moneda, formato_fecha,
   paleta_id, color_primario, color_acento, unidades_activas, tipos_variante_activos, opciones_variante_activas,
   categorias_gasto_activas, tipos_ingreso_activos, metodos_pago_activos, onboarding_completado, onboarding_paso`;
 
@@ -47,21 +47,12 @@ function armar(fila) {
     zonaHoraria: texto(fila.zona_horaria) || FABRICA.zonaHoraria,
     moneda: texto(fila.moneda) || FABRICA.moneda,
     formatoFecha: texto(fila.formato_fecha) || FABRICA.formatoFecha,
-    // Sin valor de fábrica: una tasa de impuesto es un dato legal (Fase A, ADR 007). Sin la base, no hay tasa.
-    tasaImpuesto: fila.tasa_impuesto === undefined || fila.tasa_impuesto === null ? null : Number(fila.tasa_impuesto),
     paletaId: Catalogo.paleta(fila.paleta_id) ? fila.paleta_id : FABRICA.paleta,
     colores: Colores.derivar(primario, acento),   // { primario, acento, acentoFuerte }
     catalogo: Catalogo.resolver(fila),            // lo que este negocio tiene activo
     onboardingCompletado: fila.onboarding_completado === true,
     onboardingPaso: Number(fila.onboarding_paso) || 1,
   };
-}
-
-async function tasaImpuesto() {
-  const tasa = (await obtener()).tasaImpuesto;
-  // Si no se pudo leer, la venta no se calcula con una tasa adivinada: mejor un error que cobrar mal
-  if (tasa === null || !Number.isFinite(tasa)) throw new Error('No se pudo leer la tasa de impuesto del negocio. Inténtalo de nuevo.');
-  return tasa;
 }
 
 // Logo para el PDF. pdfkit solo acepta PNG y JPEG: cualquier otra cosa se ignora.
@@ -120,8 +111,8 @@ async function actualizar(d) {
 // ---------- Formato regional, paleta y catálogo (Fase 6.5) ----------
 
 async function guardarRegional(d) {
-  await db.query('UPDATE configuracion_negocio SET moneda = $1, formato_fecha = $2, zona_horaria = $3, tasa_impuesto = $4 WHERE id = 1',
-    [d.moneda, d.formatoFecha, d.zonaHoraria, d.tasaImpuesto]);
+  await db.query('UPDATE configuracion_negocio SET moneda = $1, formato_fecha = $2, zona_horaria = $3 WHERE id = 1',
+    [d.moneda, d.formatoFecha, d.zonaHoraria]);
 }
 
 // p viene de Catalogo.validarPaleta: los colores son los del catálogo, no los que mande el navegador
@@ -178,7 +169,7 @@ async function completarOnboarding(usuarioId, ip) {
 }
 
 module.exports = {
-  obtener, tasaImpuesto, logo, LOGO_GENERICO,
+  obtener, logo, LOGO_GENERICO,
   obtenerCrudo, actualizar, invalidar,
   guardarRegional, guardarPaleta, guardarCatalogo, guardarUnidades, guardarMovimientos, usoUnidades,
   guardarContacto, guardarLogo, avanzarOnboarding, completarOnboarding,

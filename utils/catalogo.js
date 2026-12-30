@@ -116,17 +116,14 @@ function validarEleccion(cuerpo) {
   };
 }
 
-// tasasVigentes: las de models/parametros.js, tasasDeImpuestoVigentes() ([{ valor: 15, ... }]). Fase A.
-function validarRegional(cuerpo, tasasVigentes = []) {
+function validarRegional(cuerpo) {
   const b = cuerpo || {};
   const uno = (valor, maestro, etiqueta) => { const v = String(valor === undefined || valor === null ? '' : valor); if (!maestro.includes(v)) throw new ErrorValidacion(`${etiqueta} no es ${etiqueta.startsWith('El ') ? 'válido' : 'válida'}: elige ${etiqueta.startsWith('El ') ? 'uno' : 'una'} del catálogo.`); return v; };
   // Se valida en el orden en que aparecen los campos, para que el mensaje hable del primero que está mal
   const moneda = uno(b.moneda, claves(M.monedas), 'La moneda');
   const formatoFecha = uno(b.formatoFecha, claves(M.formatosFecha), 'El formato de fecha');
   const zonaHoraria = uno(b.zonaHoraria, claves(M.zonasHorarias), 'La zona horaria');
-  const tasa = Number(b.tasaImpuesto);
-  if (!tasasVigentes.some((t) => t.valor === tasa)) throw new ErrorValidacion('La tasa de impuesto no es válida: elige una de las vigentes (Configuración, Parámetros).');
-  return { moneda, formatoFecha, zonaHoraria, tasaImpuesto: Math.round(tasa * 100) / 10000 };   // 15 -> 0.15
+  return { moneda, formatoFecha, zonaHoraria };
 }
 
 // Solo se aceptan paletas del catálogo: así nunca llega un color escrito desde el navegador

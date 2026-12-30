@@ -1,17 +1,17 @@
 const db = require('../db');
-const config = require('../client.config');
 const { ErrorValidacion } = require('../utils/validar');
-const { calcularTotales } = require('../utils/totales');
+const { totalesDeVenta } = require('../utils/totales');
 const { permiteDecimales } = require('../utils/unidades');
-const { zonaHoraria } = require('../utils/formato');
-const Negocio = require('./negocio');
+const { zonaHoraria, dinero } = require('../utils/formato');
+const Impuestos = require('./impuestos');
+const Fiscal = require('./fiscal');
 
 // Una venta completa con cliente, vendedor y líneas (para el PDF y el resumen del POS)
 async function obtener(id) {
   const { rows } = await db.query(
     `SELECT v.id, v.numero_factura, v.tipo_documento, v.estado, v.subtotal, v.impuesto, v.total,
             v.creado_en, v.usuario_id, v.cliente_id, v.fecha_vencimiento, v.metodo_pago,
-            v.anulada, v.anulada_en, v.motivo_anulacion, ua.nombre AS anulada_por_nombre,
+            v.anulada, v.anulada_en, v.motivo_anulacion, v.precios_incluyen_isv, ua.nombre AS anulada_por_nombre,
             c.nombre AS cliente_nombre, c.rtn AS cliente_rtn, c.telefono AS cliente_telefono,
             c.direccion AS cliente_direccion, c.correo AS cliente_correo,
             u.nombre AS vendedor
@@ -32,7 +32,13 @@ async function obtener(id) {
       WHERE d.venta_id = $1 ORDER BY d.id`, [id]
   )).rows;
 
-  return { ...rows[0], items };
+  // El desglose por tasa, como quedó al cobrar
+  const impuestos = (await db.query(
+    `SELECT i.clave, i.nombre, i.tipo, vi.tasa, vi.base, vi.monto
+       FROM venta_impuestos vi JOIN impuestos i ON i.id = vi.impuesto_id WHERE vi.venta_id = $1 ORDER BY i.orden`, [id]
+  )).rows;
+
+  return { ...rows[0], items, impuestos };
 }
 
 async function idPorClave(clave) {
@@ -44,8 +50,10 @@ async function idPorClave(clave) {
 // nunca con lo que diga el navegador.
 //   items: [{ producto_id, variante_id|null, cantidad }]  (ya validados y sin repetidos)
 //   clave: identificador del cobro; si se repite devuelve la venta que ya existe
-//   tipo: 'fiscal' o 'interno'; sin él, la base decide (fiscal si hay un CAI activo)
-async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVencimiento, metodoPago = null, tipo = null }) {
+//   tipo: 'fiscal' o 'interno'; sin él, fiscal si hay un CAI activo
+//   exoneracion: { orden_compra, constancia, registro_sag } si el comprador está exonerado del ISV
+//   totalVisto: el total que mostraba la pantalla; si ya no es el que corresponde, no se cobra
+async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVencimiento, metodoPago = null, tipo = null, exoneracion = null, totalVisto = null }) {
   if (clave) {
     const existente = await idPorClave(clave);
     if (existente) return { venta: await obtener(existente), repetida: true };
@@ -53,7 +61,7 @@ async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVenci
 
   const ids = [...new Set(items.map((i) => i.producto_id))];
   const { rows } = await db.query(
-    'SELECT id, nombre, precio_venta, unidad, activo FROM productos WHERE id = ANY($1::bigint[])', [ids]
+    'SELECT id, nombre, precio_venta, impuesto_id, unidad, activo FROM productos WHERE id = ANY($1::bigint[])', [ids]
   );
   const porId = new Map(rows.map((r) => [r.id, r]));
 
@@ -78,19 +86,21 @@ async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVenci
     cantidad: i.cantidad,
     precio_unitario: Number(porId.get(i.producto_id).precio_venta),
   }));
-  const tasa = await Negocio.tasaImpuesto();
-  const t = calcularTotales(
-    lineas.map((l) => ({ precio: l.precio_unitario, cantidad: l.cantidad })),
-    tasa,
-    config.valoresPorDefecto.impuestoIncluidoEnPrecio === true
+  const tipoDocumento = tipo || await tipoPorDefecto();
+  const t = totalesDeVenta(
+    lineas.map((l) => ({ precio: l.precio_unitario, cantidad: l.cantidad, impuestoId: porId.get(l.producto_id).impuesto_id })),
+    await Impuestos.reglas(), { interna: tipoDocumento === 'interno', exonerada: Boolean(exoneracion) }
   );
+  if (totalVisto !== null && totalVisto !== t.total) {
+    throw new ErrorValidacion(`El total cambió mientras la pantalla estaba abierta: ahora es ${dinero(t.total)}. Revisa la venta y vuelve a cobrar.`);
+  }
 
   try {
     const resultado = await db.transaccion(async (cx) => {
       const r = await cx.query(
         'SELECT crear_venta($1, $2, $3::jsonb, $4, $5, $6, NULL, $7, $8, $9::jsonb) AS resultado',
         [clienteId, usuarioId, JSON.stringify(lineas), t.subtotal, t.impuesto, t.total, pendiente ? 'P' : 'C', pendiente ? null : metodoPago,
-         JSON.stringify(tipo ? { tipo_documento: tipo } : {})]
+         JSON.stringify({ tipo_documento: tipoDocumento, ...(exoneracion ? { exoneracion } : {}) })]
       );
       const v = r.rows[0].resultado;
       if (clave) await cx.query('UPDATE ventas SET clave_cliente = $1 WHERE id = $2', [clave, v.venta_id]);
@@ -109,11 +119,13 @@ async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVenci
   }
 }
 
+const tipoPorDefecto = async () => ((await Fiscal.modoFacturacion()).modo === 'sar' ? 'fiscal' : 'interno');
+
 // Arma una cotización con los precios de hoy. No toca stock ni números de factura.
-async function cotizar({ clienteId, items }) {
+async function cotizar({ clienteId, items, tipo = null }) {
   const ids = [...new Set(items.map((i) => i.producto_id))];
   const { rows } = await db.query(
-    'SELECT id, nombre, sku, precio_venta, unidad, es_compuesto, activo FROM productos WHERE id = ANY($1::bigint[])', [ids]
+    'SELECT id, nombre, sku, precio_venta, impuesto_id, unidad, es_compuesto, activo FROM productos WHERE id = ANY($1::bigint[])', [ids]
   );
   const porId = new Map(rows.map((r) => [r.id, r]));
 
@@ -136,7 +148,7 @@ async function cotizar({ clienteId, items }) {
     }
     return {
       nombre: p.nombre, detalle: v ? v.nombre_variante : '', sku: v && v.sku ? v.sku : p.sku,
-      esKit: p.es_compuesto, cantidad: i.cantidad, precio: Number(p.precio_venta),
+      esKit: p.es_compuesto, cantidad: i.cantidad, precio: Number(p.precio_venta), impuestoId: p.impuesto_id,
     };
   });
 
@@ -147,13 +159,12 @@ async function cotizar({ clienteId, items }) {
     cliente = c[0];
   }
 
-  const tasa = await Negocio.tasaImpuesto();
-  const incluido = config.valoresPorDefecto.impuestoIncluidoEnPrecio === true;
-  const t = calcularTotales(lineas.map((l) => ({ precio: l.precio, cantidad: l.cantidad })), tasa, incluido);
+  const reglas = await Impuestos.reglas();
+  const t = totalesDeVenta(lineas, reglas, { interna: (tipo || await tipoPorDefecto()) === 'interno' });
   return {
     cliente,
-    items: lineas.map((l, i) => ({ ...l, importe: t.importes[i] })),
-    subtotal: t.subtotal, impuesto: t.impuesto, total: t.total, tasa, incluido,
+    items: lineas.map((l, i) => ({ ...l, precio: t.precios[i], importe: t.importes[i] })),
+    subtotal: t.subtotal, impuesto: t.impuesto, total: t.total, impuestos: t.impuestos, incluido: reglas.incluidos,
   };
 }
 

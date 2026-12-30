@@ -65,8 +65,17 @@
             <label class="etiqueta" for="p-venta">Precio de venta</label>
             <input id="p-venta" class="campo" type="number" inputmode="decimal" min="0" step="any" x-model="f.precio_venta">
           </div>
+          <% if (datos.impuestos.length) { %>
+          <div class="sm:col-span-2">
+            <label class="etiqueta" for="p-impuesto">Impuesto</label>
+            <select id="p-impuesto" class="campo sm:w-1/2" x-model="f.impuesto_id" aria-describedby="p-impuesto-ayuda">
+              <template x-for="i in d.impuestos" :key="i.id"><option :value="i.id" x-text="i.nombre + (i.tasa > 0 ? ' (' + +(i.tasa * 100).toFixed(2) + ' %)' : '')" :selected="i.id === Number(f.impuesto_id)"></option></template>
+            </select>
+            <p id="p-impuesto-ayuda" class="ayuda"><%= datos.preciosIncluyenISV ? 'El precio de venta ya incluye el ISV.' : 'El ISV se suma al precio de venta.' %></p>
+          </div>
+          <% } %>
           <p class="ayuda -mt-2 sm:col-span-2" x-show="margen !== null" x-cloak>
-            Ganancia por unidad: <span class="font-medium" :class="ganancia < 0 ? 'text-red-700' : 'text-gray-800'" x-text="dinero(ganancia)"></span>
+            Ganancia por unidad<%= datos.impuestos.length && datos.preciosIncluyenISV ? ' (sin ISV)' : '' %>: <span class="font-medium" :class="ganancia < 0 ? 'text-red-700' : 'text-gray-800'" x-text="dinero(ganancia)"></span>
             (margen <span x-text="margen + '%'"></span>)
           </p>
 
@@ -284,6 +293,8 @@
             <p class="text-gray-600">Costo de los componentes: <span class="font-medium text-gray-900" x-text="dinero(costoComponentes)"></span></p>
             <button type="button" class="btn-texto" @click="usarCostoComponentes()">Usar como precio de compra</button>
           </div>
+          <p class="mt-2 text-sm text-amber-700" x-show="componentesConOtroImpuesto.length > 0" data-aviso-impuesto-kit
+             x-text="'El kit cobra el impuesto elegido arriba (' + (impuesto ? impuesto.nombre : '') + '), distinto al de: ' + componentesConOtroImpuesto.join(', ') + '.'"></p>
         </div>
       </section>
       <% } %>
