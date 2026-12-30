@@ -18,7 +18,7 @@ function filtros(base, { desde, hasta, q, estado }, columnas) {
 
 async function pagina(sqlBase, f, orden, offset, limite) {
   const donde = f.cond.length ? 'WHERE ' + f.cond.join(' AND ') : '';
-  const resumen = (await db.query(`SELECT COUNT(*) AS cantidad, COALESCE(SUM(t.monto), 0) AS suma FROM (${sqlBase} ${donde}) t`, f.params)).rows[0];
+  const resumen = (await db.query(`SELECT COUNT(*) AS cantidad, COALESCE(SUM(t.monto) FILTER (WHERE NOT t.anulado OR ${f.estado === 'anulado'}), 0) AS suma FROM (${sqlBase} ${donde}) t`, f.params)).rows[0];
   const filas = (await db.query(`${sqlBase} ${donde} ${orden} LIMIT ${Number(limite) + 1} OFFSET ${Number(offset)}`, f.params)).rows;
   const hayMas = filas.length > limite;
   return { filas: hayMas ? filas.slice(0, limite) : filas, hayMas, resumen };
@@ -53,10 +53,11 @@ async function gastos(o) {
 }
 
 async function compras(o) {
-  const f = filtros('x', o, ["COALESCE(p.nombre, '')", "'compra ' || x.id::text"]);
-  if (o.estado === 'P' || o.estado === 'C') f.cond.push(`x.estado_pago = ${f.param(o.estado)}`);
+  const f = filtros('x', o, ["COALESCE(p.nombre, '')", "'compra ' || x.id::text", "COALESCE(x.numero_documento_proveedor, '')"]);
+  if (o.estado === 'anulado') f.cond.push('x.anulada');
+  else if (o.estado === 'P' || o.estado === 'C') f.cond.push(`NOT x.anulada AND x.estado_pago = ${f.param(o.estado)}`);
   const base = `SELECT x.id, x.fecha, 'compra'::text AS tipo, ('Compra #' || x.id) AS descripcion, x.total AS monto, x.estado_pago AS estado,
-                       x.fecha_vencimiento, FALSE AS anulado, COALESCE(p.nombre, 'Sin proveedor') AS tercero, (x.partida_id IS NOT NULL) AS contabilizado,
+                       x.fecha_vencimiento, x.anulada AS anulado, COALESCE(p.nombre, 'Sin proveedor') AS tercero, x.numero_documento_proveedor AS documento, x.impuesto, (x.partida_id IS NOT NULL) AS contabilizado,
                        (SELECT COUNT(*) FROM detalle_compra d WHERE d.compra_id = x.id) AS lineas,
                        COALESCE((SELECT SUM(a.monto) FROM pagos_proveedores a WHERE a.compra_id = x.id AND NOT a.anulado), 0) AS movido
                   FROM compras x LEFT JOIN proveedores p ON p.id = x.proveedor_id`;
@@ -84,8 +85,8 @@ async function registrarGasto(d) {
 
 async function registrarCompra(d) {
   const { rows } = await db.query(
-    'SELECT registrar_compra($1,$2::jsonb,$3::date,$4,$5,$6,$7::date,$8) AS r',
-    [d.proveedorId, JSON.stringify(d.items), d.fecha, d.notas, d.estado, d.cuenta, d.vencimiento, d.usuarioId]
+    'SELECT registrar_compra($1,$2::jsonb,$3::date,$4,$5,$6,$7::date,$8,$9::jsonb) AS r',
+    [d.proveedorId, JSON.stringify(d.items), d.fecha, d.notas, d.estado, d.cuenta, d.vencimiento, d.usuarioId, JSON.stringify(d.opciones)]
   );
   return rows[0].r;
 }
@@ -95,6 +96,10 @@ async function anularIngreso(id, usuarioId, motivo) {
 }
 async function anularGasto(id, usuarioId, motivo) {
   return (await db.query('SELECT anular_gasto($1,$2,$3) AS r', [id, usuarioId, motivo])).rows[0].r;
+}
+
+async function anularCompra(id, usuarioId, motivo, ip) {
+  return (await db.query('SELECT anular_compra($1,$2,$3,$4) AS r', [id, usuarioId, motivo, ip])).rows[0].r;
 }
 
 // Un gasto con lo pagado y el saldo (para el libro diario filtrado y las comprobaciones)
@@ -113,7 +118,7 @@ async function catalogosFormularios() {
     db.query('SELECT id, nombre FROM clientes WHERE activo ORDER BY nombre'),
     db.query('SELECT id, nombre FROM proveedores WHERE activo ORDER BY nombre'),
     db.query(
-      `SELECT p.id, p.sku, p.nombre, p.precio_compra, p.unidad, p.stock,
+      `SELECT p.id, p.sku, p.nombre, p.precio_compra, p.impuesto_id, p.unidad, p.stock,
               COALESCE((SELECT json_agg(json_build_object('id', v.id, 'nombre', v.nombre_variante, 'stock', v.stock) ORDER BY v.id)
                           FROM variantes_producto v WHERE v.producto_id = p.id AND v.activo), '[]'::json) AS variantes
          FROM productos p WHERE p.activo AND NOT p.es_compuesto ORDER BY p.nombre`
@@ -122,4 +127,4 @@ async function catalogosFormularios() {
   return { clientes: clientes.rows, proveedores: proveedores.rows, productos: productos.rows };
 }
 
-module.exports = { listar, registrarIngreso, registrarGasto, registrarCompra, anularIngreso, anularGasto, obtenerGasto, catalogosFormularios };
+module.exports = { listar, registrarIngreso, registrarGasto, registrarCompra, anularIngreso, anularGasto, anularCompra, obtenerGasto, catalogosFormularios };

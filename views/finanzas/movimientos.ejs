@@ -26,7 +26,7 @@
       <option value="">Todos</option>
       <option value="C" x-text="tab === 'ingresos' ? 'Cobrados' : 'Pagados'"></option>
       <option value="P" x-text="tab === 'ingresos' ? 'Por cobrar' : 'Por pagar'"></option>
-      <option value="anulado" x-show="tab !== 'compras'">Anulados</option>
+      <option value="anulado">Anulados</option>
     </select>
   </div>
   <p class="mt-2 text-sm text-red-700" x-show="errorLista" x-cloak role="alert" x-text="errorLista"></p>
@@ -59,14 +59,14 @@
         <template x-for="m in lista.filas" :key="tab + m.id">
           <tr class="hover:bg-fondo/60" :class="m.anulado ? 'opacity-60' : ''">
             <td class="whitespace-nowrap px-3 py-2 tabular-nums text-gray-600" x-text="fechaTexto(m.fecha)"></td>
-            <td class="max-w-[22rem] px-3 py-2"><p class="truncate font-medium" :class="m.anulado ? 'line-through' : ''" x-text="m.descripcion"></p><p class="truncate text-xs text-gray-500" x-show="m.tercero" x-text="m.tercero"></p></td>
+            <td class="max-w-[22rem] px-3 py-2"><p class="truncate font-medium" :class="m.anulado ? 'line-through' : ''" x-text="m.descripcion"></p><p class="truncate text-xs text-gray-500" x-show="m.tercero" x-text="m.tercero + (m.documento ? ' · Factura ' + m.documento : '')"></p></td>
             <td class="px-3 py-2 capitalize text-gray-600" x-text="tab === 'compras' ? m.lineas : m.tipo"></td>
             <td class="px-3 py-2"><span class="insignia" :class="claseEstado(m)" x-text="textoEstado(m)"></span><span class="ml-1 text-xs text-gray-400" x-show="!m.contabilizado && !m.anulado" title="Registrado antes de iniciar la contabilidad">sin partida</span><span class="mt-0.5 block text-xs text-gray-500 tabular-nums" x-show="detalleEstado(m)" x-text="detalleEstado(m)"></span></td>
             <td class="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums" :class="m.anulado ? 'text-gray-400 line-through' : (tab === 'ingresos' ? 'text-emerald-700' : 'text-red-700')" x-text="dinero(m.monto)"></td>
             <td class="whitespace-nowrap px-3 py-2 text-right">
               <button type="button" class="btn-texto" x-show="puedePagar(m)" @click="pedirPago(m)" data-pagar-gasto>Pagar</button>
               <a :href="'/finanzas/partidas?gasto=' + m.id" class="btn-texto apagar" x-show="tab === 'gastos' && m.contabilizado && puede('verAsiento')" data-ver-asiento-gasto>Ver asiento contable</a>
-              <button type="button" class="btn-texto peligro" x-show="tab !== 'compras' && !m.anulado && puede('anular')" @click="pedirAnular(m)">Anular</button>
+              <button type="button" class="btn-texto peligro" x-show="!m.anulado && puede('anular')" :aria-label="'Anular ' + m.descripcion" @click="pedirAnular(m)">Anular</button>
             </td>
           </tr>
         </template>
@@ -84,7 +84,7 @@
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2"><span class="insignia" :class="claseEstado(m)" x-text="textoEstado(m)"></span><span class="text-xs capitalize text-gray-500" x-show="tab !== 'compras'" x-text="m.tipo"></span></div>
         <p class="mt-1 text-xs text-gray-500 tabular-nums" x-show="detalleEstado(m)" x-text="detalleEstado(m)"></p>
-        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-borde pt-3" x-show="tab !== 'compras' && !m.anulado">
+        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-borde pt-3" x-show="!m.anulado">
           <button type="button" class="btn btn-primario h-11 flex-1" x-show="puedePagar(m)" @click="pedirPago(m)">Pagar</button>
           <a :href="'/finanzas/partidas?gasto=' + m.id" class="btn-texto" x-show="tab === 'gastos' && m.contabilizado && puede('verAsiento')">Ver asiento contable</a>
           <button type="button" class="btn btn-secundario h-11 flex-1" x-show="puede('anular')" @click="pedirAnular(m)">Anular</button>
@@ -144,6 +144,11 @@
         <div class="grid gap-4 sm:grid-cols-2">
           <div><label class="etiqueta" for="c-prov">Proveedor</label><select id="c-prov" class="campo" x-model="fc.proveedor"><option value="">Sin proveedor</option><template x-for="p in d.catalogos.proveedores" :key="p.id"><option :value="p.id" x-text="p.nombre"></option></template></select></div>
           <div><label class="etiqueta" for="c-fecha">Fecha</label><input id="c-fecha" class="campo" type="date" :min="d.estado.inicio" :max="d.estado.hoy" x-model="fc.fecha" @change="ajustarVenc(fc)"></div>
+          <div><label class="etiqueta" for="c-documento">Número de la factura <span class="font-normal text-gray-500" x-show="!separaISV">(opcional)</span></label><input id="c-documento" class="campo tabular-nums" maxlength="40" autocomplete="off" x-model="fc.documento" placeholder="000-001-01-00000123"></div>
+          <div class="flex items-end pb-3" x-show="puedeSepararISV"><label class="flex items-center gap-2 text-sm"><input id="c-con-cai" type="checkbox" x-model="fc.conCai"> La factura tiene CAI: separar su ISV</label></div>
+          <div x-show="separaISV" x-cloak><label class="etiqueta" for="c-cai">CAI del proveedor</label><input id="c-cai" class="campo font-mono uppercase" maxlength="37" autocomplete="off" spellcheck="false" x-model="fc.cai" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX"></div>
+          <div x-show="separaISV" x-cloak><label class="etiqueta" for="c-fecha-doc">Fecha de la factura <span class="font-normal text-gray-500">(opcional)</span></label><input id="c-fecha-doc" class="campo" type="date" :max="fc.fecha" x-model="fc.fechaDoc"></div>
+          <p class="ayuda sm:col-span-2" x-show="separaISV" x-cloak>Escribe los costos sin ISV, como vienen en la factura. El ISV queda como crédito fiscal y no sube el costo de los productos.</p>
         </div>
 
         <div>
@@ -158,7 +163,7 @@
 
         <div class="overflow-x-auto rounded-md border border-borde" x-show="fc.items.length > 0">
           <table class="min-w-full text-[13px]">
-            <thead class="border-b border-borde bg-fondo text-left text-xs font-semibold text-gray-600"><tr><th class="px-3 py-2 font-semibold">Producto</th><th class="px-3 py-2 font-semibold">Variante</th><th class="px-3 py-2 text-right font-semibold">Cantidad</th><th class="px-3 py-2 text-right font-semibold">Costo unit.</th><th class="px-3 py-2 text-right font-semibold">Subtotal</th><th class="px-3 py-2"><span class="sr-only">Quitar</span></th></tr></thead>
+            <thead class="border-b border-borde bg-fondo text-left text-xs font-semibold text-gray-600"><tr><th class="px-3 py-2 font-semibold">Producto</th><th class="px-3 py-2 font-semibold">Variante</th><th class="px-3 py-2 text-right font-semibold">Cantidad</th><th class="px-3 py-2 text-right font-semibold">Costo unit.</th><th class="px-3 py-2 font-semibold" x-show="separaISV">Impuesto</th><th class="px-3 py-2 text-right font-semibold">Subtotal</th><th class="px-3 py-2"><span class="sr-only">Quitar</span></th></tr></thead>
             <tbody class="divide-y divide-borde">
               <template x-for="(it, i) in fc.items" :key="it.uid">
                 <tr>
@@ -166,6 +171,7 @@
                   <td class="px-3 py-1.5"><select class="campo h-10 w-36 py-1" x-show="it.variantes.length > 0" x-model="it.variante_id" :aria-label="'Variante de ' + it.nombre"><option value="">Elegir…</option><template x-for="v in it.variantes" :key="v.id"><option :value="v.id" x-text="v.nombre"></option></template></select><span class="text-xs text-gray-400" x-show="it.variantes.length === 0">—</span></td>
                   <td class="px-3 py-1.5 text-right"><input class="campo h-10 w-24 py-1 text-right tabular-nums" type="number" inputmode="decimal" min="0.01" step="any" x-model="it.cantidad" :aria-label="'Cantidad de ' + it.nombre"></td>
                   <td class="px-3 py-1.5 text-right"><input class="campo h-10 w-28 py-1 text-right tabular-nums" type="number" inputmode="decimal" min="0" step="0.01" x-model="it.precio" :aria-label="'Costo de ' + it.nombre"></td>
+                  <td class="px-3 py-1.5" x-show="separaISV"><select class="campo h-10 w-40 py-1" x-model="it.impuesto_id" :aria-label="'Impuesto de ' + it.nombre"><template x-for="i in impuestosDeCompra" :key="i.id"><option :value="i.id" x-text="i.tasa > 0 ? 'ISV ' + porcentaje(i.tasa) : i.nombre" :selected="i.id === Number(it.impuesto_id)"></option></template></select></td>
                   <td class="whitespace-nowrap px-3 py-1.5 text-right font-medium tabular-nums" x-text="dinero(subtotalItem(it))"></td>
                   <td class="px-3 py-1.5 text-right"><button type="button" class="btn-texto peligro" @click="fc.items.splice(i, 1)" :aria-label="'Quitar ' + it.nombre">Quitar</button></td>
                 </tr>
@@ -175,6 +181,13 @@
         </div>
         <p class="text-sm text-gray-500" x-show="fc.items.length === 0">Busca un producto arriba para empezar. Los kits no se compran: se compran sus componentes.</p>
 
+        <dl class="space-y-2 px-4 text-sm" x-show="separaISV && fc.items.length > 0" x-cloak>
+          <div class="flex items-center justify-between"><dt class="text-gray-600">Subtotal</dt><dd class="tabular-nums" x-text="dinero(totalesCompra.subtotal)"></dd></div>
+          <template x-for="i in totalesCompra.isv" :key="i.impuestoId">
+            <div class="flex items-center justify-between gap-3"><dt><label class="text-gray-600" :for="'c-isv-' + i.impuestoId" x-text="'ISV ' + porcentaje(i.tasa) + ' (ajústalo si la factura difiere en centavos)'"></label></dt>
+              <dd><input :id="'c-isv-' + i.impuestoId" class="campo h-10 w-32 py-1 text-right tabular-nums" type="number" inputmode="decimal" min="0" step="0.01" :value="i.monto.toFixed(2)" @change="ajustarISV(i, $event.target.value)"></dd></div>
+          </template>
+        </dl>
         <div class="flex items-baseline justify-between rounded-md bg-fondo px-4 py-3"><span class="text-sm font-medium">Total de la compra</span><span class="font-titulo text-2xl font-semibold tabular-nums text-red-700" x-text="dinero(totalCompra)"></span></div>
 
         <fieldset>
@@ -186,7 +199,7 @@
         </fieldset>
         <div x-show="fc.estado === 'C'"><label class="etiqueta" for="c-cuenta">El dinero sale de</label><select id="c-cuenta" class="campo sm:w-64" x-model="fc.cuenta"><option value="caja">Caja general</option><option value="bancos">Bancos</option></select></div>
         <div x-show="fc.estado === 'P'" x-cloak><label class="etiqueta" for="c-venc">Vence el <span class="font-normal text-gray-500">(opcional)</span></label><input id="c-venc" class="campo sm:w-64" type="date" :min="fc.fecha" x-model="fc.vencimiento"><p class="ayuda">Queda en Cuentas por pagar hasta que se pague.</p></div>
-        <div><label class="etiqueta" for="c-notas">Notas <span class="font-normal text-gray-500">(opcional)</span></label><input id="c-notas" class="campo" maxlength="500" x-model="fc.notas" placeholder="Ej. factura del proveedor 0045"></div>
+        <div><label class="etiqueta" for="c-notas">Notas <span class="font-normal text-gray-500">(opcional)</span></label><input id="c-notas" class="campo" maxlength="500" x-model="fc.notas" placeholder="Ej. entrega parcial"></div>
       </div>
       <footer class="flex justify-end gap-2 border-t border-borde bg-fondo/60 px-5 py-3" style="padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px))">
         <button type="button" class="btn btn-secundario" @click="cerrar()" :disabled="guardando">Cancelar</button>
@@ -200,13 +213,14 @@
     <div class="absolute inset-0 bg-tinta/50" @click="anulando = null"></div>
     <form x-show="anulando" @submit.prevent="confirmarAnular()" class="relative w-full max-w-sm rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-lg">
       <template x-if="anulando"><div>
-        <h2 class="font-titulo text-xl font-semibold" x-text="tab === 'ingresos' ? '¿Anular este ingreso?' : '¿Anular este gasto?'"></h2>
-        <p class="mt-2 text-sm text-gray-600"><span class="font-medium text-tinta" x-text="anulando.m.descripcion"></span> por <span class="font-medium text-tinta tabular-nums" x-text="dinero(anulando.m.monto)"></span>. Se contrarresta su partida y deja de contar. No se puede anular si ya tiene cobros o pagos: anúlalos primero.</p>
+        <h2 class="font-titulo text-xl font-semibold" x-text="({ ingresos: '¿Anular este ingreso?', gastos: '¿Anular este gasto?', compras: '¿Anular esta compra?' })[tab]"></h2>
+        <p class="mt-2 text-sm text-gray-600"><span class="font-medium text-tinta" x-text="anulando.m.descripcion"></span> por <span class="font-medium text-tinta tabular-nums" x-text="dinero(anulando.m.monto)"></span>. Se contrarresta su partida y deja de contar. No se puede anular si ya tiene cobros o pagos: anúlalos primero.
+          <span x-show="tab === 'compras'">Las unidades salen del inventario: tienen que seguir ahí.</span></p>
         <div x-show="anulando.error" role="alert" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="anulando.error"></div>
         <div x-show="anulando.m.movido > 0" role="alert" class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-anular-con-pagos>
-          <span x-text="tab === 'ingresos' ? 'Este ingreso tiene cobros registrados. Anúlalos primero en Finanzas → Cuentas por cobrar.' : 'Este gasto tiene pagos registrados. Anúlalos primero en Finanzas → Cuentas por pagar.'"></span>
+          <span x-text="tab === 'ingresos' ? 'Este ingreso tiene cobros registrados. Anúlalos primero en Finanzas → Cuentas por cobrar.' : 'Tiene pagos registrados. Anúlalos primero en Finanzas → Cuentas por pagar.'"></span>
         </div>
-        <div x-show="!(anulando.m.movido > 0)"><label class="etiqueta mt-3" for="am-motivo">Motivo <span class="font-normal text-gray-500">(opcional)</span></label><input id="am-motivo" class="campo" maxlength="200" x-model="anulando.motivo"></div>
+        <div x-show="!(anulando.m.movido > 0)"><label class="etiqueta mt-3" for="am-motivo">Motivo <span class="font-normal text-gray-500" x-show="tab !== 'compras'">(opcional)</span></label><input id="am-motivo" class="campo" maxlength="200" x-model="anulando.motivo"></div>
         <div class="mt-4 flex gap-2"><button type="button" class="btn btn-secundario flex-1" @click="anulando = null" :disabled="anulando.guardando">Cancelar</button><button type="submit" x-show="!(anulando.m.movido > 0)" class="btn btn-primario flex-1" :disabled="anulando.guardando" x-text="anulando.guardando ? 'Anulando…' : 'Sí, anular'"></button></div>
       </div></template>
     </form>
@@ -242,4 +256,5 @@
   </div>
 </div>
 
+<script src="<%= asset('/js/totales.js') %>"></script>
 <script src="<%= asset('/js/finanzas-movimientos.js') %>"></script>

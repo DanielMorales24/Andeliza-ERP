@@ -2,6 +2,7 @@
 const config = require('../client.config');
 const V = require('../utils/validar');
 const Contab = require('../models/contabilidad');
+const Impuestos = require('../models/impuestos');
 const Mov = require('../models/movimientos');
 
 const Catalogo = require('../utils/catalogo');
@@ -15,16 +16,16 @@ async function pagina(req, res, next) {
     const est = await Contab.estado();
     const inicioMes = est.hoy.slice(0, 8) + '01';
     const filtros = { desde: inicioMes, hasta: est.hoy };
-    const [ingresos, gastos, compras, cat] = await Promise.all([
+    const [ingresos, gastos, compras, cat, isv] = await Promise.all([
       Mov.listar('ingresos', filtros), Mov.listar('gastos', filtros),
       config.funcionalidades.compras ? Mov.listar('compras', filtros) : { filas: [], hayMas: false, resumen: { cantidad: 0, suma: 0 } },
-      Mov.catalogosFormularios(),
+      Mov.catalogosFormularios(), Impuestos.reglas(),
     ]);
     res.render('finanzas/movimientos', {
       titulo: 'Movimientos', seccion: 'movimientos',
       datos: {
         estado: est, inicioMes, listas: { ingresos, gastos, compras }, catalogos: cat,
-        tiposIngreso: tiposIngreso(res), categoriasGasto: categoriasGasto(res), compras: config.funcionalidades.compras === true,
+        tiposIngreso: tiposIngreso(res), categoriasGasto: categoriasGasto(res), compras: config.funcionalidades.compras === true, isv,
         // Qué botones se muestran (las rutas los vuelven a exigir): registrar y pagar, anular, ver el asiento
         permisos: {
           crear: req.user.tiene('finanzas', 'crear'),
@@ -100,10 +101,20 @@ async function crearCompra(req, res, next) {
         variante_id: V.idOpcional(it.variante_id, `La variante de la línea ${i + 1}`),
         cantidad: V.dinero(it.cantidad, `La cantidad de la línea ${i + 1}`, { max: 1000000 }),
         precio_unitario: V.dinero(it.precio_unitario, `El precio de la línea ${i + 1}`, { min: 0 }),
+        impuesto_id: V.idOpcional(it.impuesto_id, `El impuesto de la línea ${i + 1}`),
       };
     });
     const c = await comunes(b, 'total', 'sale de');
-    const r = await Mov.registrarCompra({ proveedorId: V.idOpcional(b.proveedor_id, 'El proveedor'), items, usuarioId: req.user.id, ...c });
+    // La factura del proveedor (Fase B1). Qué ISV es crédito fiscal y qué hace falta para eso lo decide la base
+    const opciones = {
+      numero_documento: V.opcional(b.numero_documento, 'El número de la factura', 40),
+      cai: V.opcional(b.cai, 'El CAI', 40),
+      fecha_documento: V.fechaISO(b.fecha_documento, 'La fecha de la factura'),
+      impuestos: (Array.isArray(b.impuestos) ? b.impuestos.slice(0, 10) : [])
+        .map((x) => ({ impuesto_id: V.idOpcional(x.impuesto_id, 'El impuesto'), monto: V.dinero(x.monto, 'El ISV', { min: 0 }) })),
+      ...(b.total === undefined ? {} : { total: V.dinero(b.total, 'El total', { min: 0 }) }),
+    };
+    const r = await Mov.registrarCompra({ proveedorId: V.idOpcional(b.proveedor_id, 'El proveedor'), items, opciones, usuarioId: req.user.id, ...c });
     res.status(201).json({ ok: true, ...r });
   } catch (err) { next(err); }
 }
@@ -114,5 +125,9 @@ async function anularIngreso(req, res, next) {
 async function anularGasto(req, res, next) {
   try { await Mov.anularGasto(Number(req.params.id), req.user.id, V.opcional(req.body.motivo, 'El motivo', 200)); res.json({ ok: true }); } catch (err) { next(err); }
 }
+// La auditoría la escribe anular_compra, junto con la anulación
+async function anularCompra(req, res, next) {
+  try { await Mov.anularCompra(Number(req.params.id), req.user.id, V.requerido(req.body.motivo, 'El motivo', 300), req.ip); res.json({ ok: true }); } catch (err) { next(err); }
+}
 
-module.exports = { pagina, datos, crearIngreso, crearGasto, crearCompra, anularIngreso, anularGasto };
+module.exports = { pagina, datos, crearIngreso, crearGasto, crearCompra, anularIngreso, anularGasto, anularCompra };

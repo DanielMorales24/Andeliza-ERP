@@ -41,6 +41,7 @@ router.post('/ingresos/:id(\\d+)/anular', ...anular, auditar('anular_ingreso', '
 router.post('/gastos', ...crear, auditar('crear_gasto', 'gastos', (req) => `Registró un gasto${monto(req)}`), M.crearGasto);
 router.post('/gastos/:id(\\d+)/anular', ...anular, auditar('anular_gasto', 'gastos', (req) => `Anuló el gasto #${req.params.id}${motivo(req)}`), M.anularGasto);
 router.post('/compras', ...crear, ...conCompras, auditar('crear_compra', 'compras', 'Registró una compra a proveedor'), M.crearCompra);
+router.post('/compras/:id(\\d+)/anular', ...anular, ...conCompras, M.anularCompra);
 
 router.get('/partidas', ...ver, F.partidas);
 router.get('/partidas/datos', ...ver, F.partidasDatos);

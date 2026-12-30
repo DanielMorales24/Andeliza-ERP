@@ -8,7 +8,7 @@ document.addEventListener('alpine:init', function () {
 
   Alpine.data('movimientos', function () {
     return {
-      d: { estado: {}, listas: {}, catalogos: { clientes: [], proveedores: [], productos: [] }, tiposIngreso: [], categoriasGasto: [], compras: true },
+      d: { estado: {}, listas: {}, catalogos: { clientes: [], proveedores: [], productos: [] }, tiposIngreso: [], categoriasGasto: [], compras: true, isv: { regimen: '', impuestos: [] } },
       tab: 'ingresos',
       listasTab: {},
       f: { q: '', desde: '', hasta: '', estado: '' },
@@ -105,9 +105,11 @@ document.addEventListener('alpine:init', function () {
       },
       abrir(tipo) {
         this.error = '';
+        // Desde un acceso directo (?nuevo=compra) la pestaña es otra: al guardar, la lista que se recarga es la visible
+        this.cambiarTab({ ingreso: 'ingresos', gasto: 'gastos', compra: 'compras' }[tipo]);
         const hoy = this.d.estado.hoy;
         if (tipo === 'compra') {
-          this.fc = { proveedor: '', fecha: hoy, estado: 'C', cuenta: 'caja', vencimiento: '', notas: '', items: [] };
+          this.fc = { proveedor: '', fecha: hoy, estado: 'C', cuenta: 'caja', vencimiento: '', notas: '', items: [], documento: '', conCai: false, cai: '', fechaDoc: '', ajustes: {} };
           this.busquedaProd = ''; this.listaProd = false;
         } else {
           this.fs = { tipo: tipo === 'ingreso' ? 'otros' : 'operativos', descripcion: '', monto: '', fecha: hoy, estado: 'C', cuenta: 'caja', tercero: '', vencimiento: '', notas: '' };
@@ -147,12 +149,29 @@ document.addEventListener('alpine:init', function () {
       agregarProducto(p) {
         const existente = this.fc.items.find((x) => x.producto_id === p.id && p.variantes.length === 0);
         if (existente) { existente.cantidad = Number(existente.cantidad) + 1; } else {
-          this.fc.items.push({ uid: this.uid++, producto_id: p.id, nombre: p.nombre, sku: p.sku, variantes: p.variantes, variante_id: p.variantes.length === 1 ? p.variantes[0].id : '', cantidad: 1, precio: p.precio_compra });
+          this.fc.items.push({ uid: this.uid++, producto_id: p.id, nombre: p.nombre, sku: p.sku, variantes: p.variantes, variante_id: p.variantes.length === 1 ? p.variantes[0].id : '', cantidad: 1, precio: p.precio_compra, impuesto_id: p.impuesto_id });
         }
         this.busquedaProd = ''; this.listaProd = false;
       },
       subtotalItem(it) { return r2((Number(it.cantidad) || 0) * (Number(it.precio) || 0)); },
-      get totalCompra() { return r2(this.fc.items.reduce((s, it) => s + this.subtotalItem(it), 0)); },
+      // El ISV solo se separa cuando hay una factura con CAI: sin ella, el costo escrito es todo lo que se pagó
+      get puedeSepararISV() { return this.d.isv.regimen === 'registrado'; },
+      get separaISV() { return this.puedeSepararISV && this.fc.conCai; },
+      get impuestosDeCompra() { return this.d.isv.impuestos.filter((i) => i.tipo !== 'no_gravado'); },
+      porcentaje(tasa) { return +(tasa * 100).toFixed(2) + ' %'; },
+      get totalesCompra() {
+        const reglas = Object.assign({}, this.d.isv, { incluidos: false });   // el costo de la factura es sin ISV
+        const t = Totales.totalesDeVenta(this.fc.items.map((it) => ({ precio: Number(it.precio) || 0, cantidad: Number(it.cantidad) || 0, impuestoId: Number(it.impuesto_id) })),
+          reglas, { interna: false, exonerada: !this.separaISV });
+        const isv = t.impuestos.filter((i) => i.tasa > 0).map((i) => {
+          const a = this.fc.ajustes[i.impuestoId];
+          // El ajuste vale para la base con la que se escribió: si cambian los productos, se vuelve a calcular
+          return Object.assign({}, i, { calculado: i.monto, monto: a && a.base === i.base && a.monto !== '' ? r2(a.monto) : i.monto });
+        });
+        return { subtotal: t.subtotal, isv: isv, total: r2(isv.reduce((s, i) => s + i.monto, t.subtotal)) };
+      },
+      get totalCompra() { return this.totalesCompra.total; },
+      ajustarISV(i, valor) { this.fc.ajustes = Object.assign({}, this.fc.ajustes, { [i.impuestoId]: { base: i.base, monto: valor } }); },
 
       async guardarCompra() {
         const f = this.fc;
@@ -163,12 +182,16 @@ document.addEventListener('alpine:init', function () {
           if (!(Number(it.cantidad) > 0)) { this.error = 'La cantidad de «' + it.nombre + '» debe ser mayor que cero.'; return; }
           if (!(Number(it.precio) >= 0) || it.precio === '') { this.error = 'Escribe el costo de «' + it.nombre + '».'; return; }
         }
+        if (this.separaISV && (!f.documento.trim() || !f.cai.trim() || !f.proveedor)) { this.error = 'Una factura con CAI necesita el proveedor, el número y el CAI.'; return; }
         this.guardando = true;
         try {
+          const t = this.totalesCompra;
           await api('/finanzas/compras', { method: 'POST', body: {
+            numero_documento: f.documento.trim(), cai: this.separaISV ? f.cai.trim() : '', fecha_documento: this.separaISV ? f.fechaDoc : '', total: t.total,
+            impuestos: t.isv.filter((i) => i.monto !== i.calculado).map((i) => ({ impuesto_id: i.impuestoId, monto: i.monto })),
             proveedor_id: f.proveedor || null, fecha: f.fecha, estado: f.estado, cuenta: f.estado === 'C' ? f.cuenta : null,
             vencimiento: f.estado === 'P' ? f.vencimiento : null, notas: f.notas,
-            items: f.items.map((it) => ({ producto_id: it.producto_id, variante_id: it.variante_id || null, cantidad: it.cantidad, precio_unitario: it.precio })),
+            items: f.items.map((it) => ({ producto_id: it.producto_id, variante_id: it.variante_id || null, cantidad: it.cantidad, precio_unitario: it.precio, impuesto_id: this.separaISV ? it.impuesto_id : null })),
           } });
           toast('Compra registrada: ' + dinero(this.totalCompra) + (f.estado === 'P' ? '. Quedó en Cuentas por pagar.' : '.'));
           this.guardando = false; this.modal = '';
@@ -201,7 +224,7 @@ document.addEventListener('alpine:init', function () {
         const a = this.anulando;
         a.guardando = true; a.error = '';
         try {
-          await api('/finanzas/' + (this.tab === 'ingresos' ? 'ingresos' : 'gastos') + '/' + a.m.id + '/anular', { method: 'POST', body: { motivo: a.motivo } });
+          await api('/finanzas/' + this.tab + '/' + a.m.id + '/anular', { method: 'POST', body: { motivo: a.motivo } });
           this.anulando = null;
           toast('Registro anulado.');
           await this.cargar(true);
