@@ -9,6 +9,8 @@
 //   3. Se corren SUS pruebas de Jest (unitarias y de integración), sin tocar ninguna.
 // Si pasan, el código viejo funciona contra la base nueva. La carpeta se borra al terminar.
 //
+// Lo que se escriba después de -- pasa a Jest: npm run test:compat -- --shard=1/2
+//
 // Necesita la misma base local de pruebas que npm test (DATABASE_URL de .env.test, nombre terminado en _test).
 require('../soporte/entorno');
 const fs = require('fs');
@@ -81,7 +83,7 @@ function principal() {
     const env = { ...process.env };
     delete env.AI_AGENT;
     delete env.CLAUDECODE;
-    const r = spawnSync(process.execPath, [path.join(RAIZ, 'node_modules', 'jest', 'bin', 'jest.js'), '--ci', '--forceExit'], { cwd: arbol, env, stdio: 'inherit' });
+    const r = spawnSync(process.execPath, [path.join(RAIZ, 'node_modules', 'jest', 'bin', 'jest.js'), '--ci', '--forceExit', ...process.argv.slice(2)], { cwd: arbol, env, stdio: 'inherit' });
     if (r.status !== 0) {
       console.error(`\nEl código publicado (${ref}) NO pasa sus pruebas contra la base nueva: no publiques la migración antes que el código sin revisar esto.`);
       process.exitCode = 1;
