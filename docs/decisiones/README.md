@@ -15,6 +15,9 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [009](009-alcance-despues-de-la-1-0.md) | Qué queda fuera del alcance después de la versión 1.0, y qué se prepara sin construir | Vigente |
 | [010](010-numeracion-sar-y-cai.md) | Numeración de 16 dígitos por punto de emisión, y un CAI vencido o agotado rechaza la factura | Vigente (Fase B1) |
 | [011](011-documento-fiscal.md) | El documento fiscal es una tabla aparte, con copia de lo que decía al emitirse | Vigente (Fase B1) |
+| [012](012-regimen-fiscal-e-impuestos.md) | El régimen es del negocio, el impuesto es del producto, y «no gravado» no es «exento» | Vigente (Fase B1) |
+| [013](013-isv-por-linea-y-por-tasa.md) | El ISV se redondea por tasa, se reparte entre las líneas y queda copiado en la venta | Vigente (Fase B1) |
+| [014](014-facturacion-dual.md) | Factura fiscal y comprobante interno conviven, y la elección siempre es explícita | Vigente (Fase B1) |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

@@ -37,6 +37,9 @@ UPDATE configuracion_negocio SET
   correo    = 'ventas@sportcenter.hn'
 WHERE id = 1;
 
+-- Los precios de estos productos son sin ISV: se suma al cobrar (una base vacía nace con «incluido»)
+SELECT registrar_parametro('ventas.precios_incluyen_isv', 'false', hoy_negocio(), NULL, 'Datos de ejemplo', NULL);
+
 -- Configuración fiscal de prueba (CAI inventado, rango 1 a 500)
 -- Es del punto predeterminado (000-001). numero_actual = 0 porque es el último usado (primer_numero - 1)
 INSERT INTO configuracion_fiscal (cai, punto_emision_id, rango_inicio, rango_fin, primer_numero, numero_actual, fecha_limite, tasa_impuesto, moneda, pie_legal)

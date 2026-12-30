@@ -242,7 +242,7 @@ CREATE OR REPLACE TRIGGER trg_negocio_datos_fiscales
 -- =====================================================================
 -- El documento fiscal (Fase B1): copia de todo lo que la factura tiene que decir, tal como era al emitirla
 -- =====================================================================
-CREATE OR REPLACE FUNCTION emitir_documento_fiscal(p_venta_id BIGINT)
+CREATE OR REPLACE FUNCTION emitir_documento_fiscal(p_venta_id BIGINT, p_exoneracion JSONB DEFAULT NULL)
 RETURNS BIGINT
 LANGUAGE plpgsql
 AS $$
@@ -264,7 +264,7 @@ BEGIN
   v_prefijo := LEFT(v.numero_factura, 10);
 
   INSERT INTO documentos_fiscales (tipo_documento, numero, venta_id, configuracion_fiscal_id, punto_emision_id, cai, rango_desde, rango_hasta, fecha_limite,
-                                   pie_legal, emisor, receptor_nombre, receptor_identificacion, receptor_direccion, emitido_en)
+                                   pie_legal, emisor, receptor_nombre, receptor_identificacion, receptor_direccion, exoneracion, emitido_en)
   VALUES (f.tipo_documento, v.numero_factura, v.id, f.id, v.punto_emision_id, f.cai,
           formato_numero_fiscal(v_prefijo, f.rango_inicio), formato_numero_fiscal(v_prefijo, f.rango_fin), f.fecha_limite, f.pie_legal,
           jsonb_build_object(
@@ -272,7 +272,7 @@ BEGIN
             'direccion_casa_matriz', n.direccion,
             'establecimiento', jsonb_build_object('codigo', v_punto.est_codigo, 'nombre', v_punto.est_nombre, 'direccion', v_punto.est_direccion),
             'punto_emision', jsonb_build_object('codigo', v_punto.codigo, 'nombre', v_punto.nombre)),
-          COALESCE(c.nombre, 'Consumidor final'), c.rtn, c.direccion, v.creado_en)
+          COALESCE(c.nombre, 'Consumidor final'), c.rtn, c.direccion, p_exoneracion, v.creado_en)
   RETURNING id INTO v_id;
   RETURN v_id;
 END;

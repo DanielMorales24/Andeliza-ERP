@@ -41,7 +41,9 @@
 -- Fase B1: p_opciones, igual, al final y con valor por defecto. Claves:
 --   tipo_documento     'fiscal' o 'interno'. Sin ella: fiscal si el negocio tiene un CAI activo, interno si no.
 --   punto_emision_id   sin ella, el punto predeterminado del negocio.
--- Sin p_opciones es la llamada del código anterior a la Fase B1, y se comporta como antes.
+--   exoneracion        {orden_compra, constancia, registro_sag}: comprador exonerado del ISV (art. 11.4).
+-- Con p_opciones la base recalcula el ISV de cada línea y rechaza un total que no coincida. Sin p_opciones es
+-- la llamada del código anterior a la Fase B1: se respetan sus totales y el ISV se reparte entre las líneas.
 DROP FUNCTION IF EXISTS crear_venta(BIGINT, BIGINT, JSONB, NUMERIC, NUMERIC, NUMERIC, VARCHAR, VARCHAR);
 DROP FUNCTION IF EXISTS crear_venta(BIGINT, BIGINT, JSONB, NUMERIC, NUMERIC, NUMERIC, VARCHAR, VARCHAR, VARCHAR);
 
@@ -93,6 +95,15 @@ DECLARE
   v_cai_id       BIGINT;
   v_cai_viejo    BOOLEAN := FALSE;   -- CAI registrado por el código anterior, sin punto de emisión
   v_hay_cai      BOOLEAN;
+  v_negocio      configuracion_negocio%ROWTYPE;
+  v_incluido     BOOLEAN := FALSE;
+  v_exoneracion  JSONB;
+  v_exonerado    BIGINT;
+  v_cobra_isv    BOOLEAN;
+  v_impuesto_id  BIGINT;
+  v_tasa         NUMERIC;
+  v_tope         NUMERIC;
+  v_suma         RECORD;
 BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'La venta no tiene productos.';
@@ -111,7 +122,8 @@ BEGIN
   END IF;
 
   -- Punto de emisión: el que se pida o el predeterminado, y tiene que estar abierto
-  v_punto := COALESCE((p_opciones->>'punto_emision_id')::BIGINT, (SELECT punto_emision_id FROM configuracion_negocio WHERE id = 1));
+  SELECT * INTO v_negocio FROM configuracion_negocio WHERE id = 1;
+  v_punto := COALESCE((p_opciones->>'punto_emision_id')::BIGINT, v_negocio.punto_emision_id);
   IF NOT COALESCE((SELECT p.activo AND e.activo FROM puntos_emision p JOIN establecimientos e ON e.id = p.establecimiento_id WHERE p.id = v_punto), FALSE) THEN
     RAISE EXCEPTION 'El punto de emisión está inactivo o no existe: elige otro en Configuración, Facturación.';
   END IF;
@@ -121,6 +133,32 @@ BEGIN
   v_tipo := COALESCE(p_opciones->>'tipo_documento', CASE WHEN v_hay_cai THEN 'fiscal' ELSE 'interno' END);
   IF v_tipo NOT IN ('fiscal', 'interno') THEN RAISE EXCEPTION 'El tipo de factura no es válido.'; END IF;
   v_cai_viejo := p_opciones IS NULL AND EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo AND punto_emision_id IS NULL);
+
+  IF p_opciones IS NOT NULL THEN
+    v_incluido := (parametro_vigente('ventas.precios_incluyen_isv') #>> '{}')::BOOLEAN;
+
+    -- Comprador exonerado (art. 11.4): solo con factura fiscal, a nombre de quien está exonerado y con su respaldo
+    IF jsonb_typeof(p_opciones->'exoneracion') = 'object' THEN
+      IF v_tipo <> 'fiscal' THEN RAISE EXCEPTION 'Una venta exonerada necesita una factura fiscal.'; END IF;
+      IF NOT EXISTS (SELECT 1 FROM clientes WHERE id = p_cliente_id AND rtn IS NOT NULL) THEN
+        RAISE EXCEPTION 'Una venta exonerada necesita un cliente con RTN.';
+      END IF;
+      SELECT jsonb_object_agg(k, LEFT(btrim(p_opciones->'exoneracion'->>k), 60)) INTO v_exoneracion
+        FROM unnest(ARRAY['orden_compra', 'constancia', 'registro_sag']) k WHERE btrim(COALESCE(p_opciones->'exoneracion'->>k, '')) <> '';
+      IF v_exoneracion IS NULL THEN
+        RAISE EXCEPTION 'Escribe el número de la orden de compra exenta, de la constancia de exonerado o del registro de la SAG.';
+      END IF;
+      SELECT id INTO v_exonerado FROM impuestos WHERE clave = 'exonerado';
+    END IF;
+
+    -- Consumidor final (art. 11): sobre el tope, la factura dice a quién se le vendió
+    v_tope := parametro_numero('facturacion.tope_consumidor_final');
+    IF v_tipo = 'fiscal' AND p_total > v_tope AND NOT EXISTS (SELECT 1 FROM clientes WHERE id = p_cliente_id AND rtn IS NOT NULL) THEN
+      RAISE EXCEPTION 'Una factura de más de L % necesita el nombre y la identificación del cliente: elige uno con RTN o identidad.', to_char(v_tope, 'FM999,999,990.00');
+    END IF;
+  END IF;
+  -- El ISV se cobra en la factura fiscal y, si el negocio lo eligió, también en la interna (ADR 014)
+  v_cobra_isv := v_exoneracion IS NULL AND (v_tipo = 'fiscal' OR v_negocio.isv_en_facturas_internas = 'incluir');
 
   -- Los productos se bloquean antes que la numeración: así un punto de emisión solo hace fila en su propio CAI
   PERFORM bloquear_productos(ARRAY(SELECT (x->>'producto_id')::BIGINT FROM jsonb_array_elements(p_items) x));
@@ -135,8 +173,9 @@ BEGIN
     SELECT numero, cai_id INTO v_factura, v_cai_id FROM obtener_siguiente_numero_fiscal(v_punto, '01');
   END IF;
 
-  INSERT INTO ventas (cliente_id, usuario_id, subtotal, impuesto, total, estado, numero_factura, tipo_documento, metodo_pago, punto_emision_id, configuracion_fiscal_id)
-  VALUES (p_cliente_id, p_usuario_id, p_subtotal, p_impuesto, p_total, p_estado, v_factura, v_tipo, v_metodo, v_punto, v_cai_id)
+  INSERT INTO ventas (cliente_id, usuario_id, subtotal, impuesto, total, estado, numero_factura, tipo_documento, metodo_pago, punto_emision_id, configuracion_fiscal_id,
+                      precios_incluyen_isv)
+  VALUES (p_cliente_id, p_usuario_id, p_subtotal, p_impuesto, p_total, p_estado, v_factura, v_tipo, v_metodo, v_punto, v_cai_id, v_incluido)
   RETURNING id INTO v_venta_id;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
@@ -161,6 +200,16 @@ BEGIN
     v_precio := COALESCE((v_item->>'precio_unitario')::NUMERIC, v_prod.precio_venta);
     v_costo_unit := v_prod.precio_compra;
     v_consumo := NULL;
+
+    -- El impuesto y la tasa de hoy quedan copiados en la línea. Si no se cobra ISV, la tasa es 0; y si el precio
+    -- lo traía incluido, se le quita: la persona no paga un ISV que el negocio no va a declarar.
+    v_impuesto_id := v_prod.impuesto_id;
+    v_tasa := tasa_de_impuesto(v_impuesto_id);
+    IF v_tasa > 0 AND NOT v_cobra_isv THEN
+      IF v_incluido THEN v_precio := ROUND(v_precio / (1 + v_tasa), 2); END IF;
+      v_tasa := 0;
+      v_impuesto_id := COALESCE(v_exonerado, v_impuesto_id);
+    END IF;
 
     IF v_prod.es_compuesto THEN
       -- Kit: se descuentan los componentes, el kit en sí no tiene stock
@@ -232,12 +281,27 @@ BEGIN
       UPDATE productos SET stock = stock - v_cantidad WHERE id = v_prod.id;
     END IF;
 
-    INSERT INTO detalle_venta (venta_id, producto_id, variante_id, cantidad, precio_unitario, costo_unitario, subtotal, componentes)
-    VALUES (v_venta_id, v_prod.id, v_variante_id, v_cantidad, v_precio, v_costo_unit, ROUND(v_cantidad * v_precio, 2), v_consumo);
+    INSERT INTO detalle_venta (venta_id, producto_id, variante_id, cantidad, precio_unitario, costo_unitario, subtotal, componentes,
+                               impuesto_id, tasa, base, impuesto)
+    VALUES (v_venta_id, v_prod.id, v_variante_id, v_cantidad, v_precio, v_costo_unit, ROUND(v_cantidad * v_precio, 2), v_consumo,
+            v_impuesto_id, v_tasa, ROUND(v_cantidad * v_precio, 2), 0);
 
   END LOOP;
 
-  IF v_cai_id IS NOT NULL THEN PERFORM emitir_documento_fiscal(v_venta_id); END IF;
+  IF p_opciones IS NULL THEN
+    PERFORM desglosar_venta_heredada(v_venta_id);
+  ELSE
+    PERFORM desglosar_venta(v_venta_id, v_incluido);
+    SELECT SUM(base) AS base, SUM(monto) AS isv INTO v_suma FROM venta_impuestos WHERE venta_id = v_venta_id;
+    IF (v_suma.base, v_suma.isv) IS DISTINCT FROM (ROUND(p_subtotal, 2), ROUND(p_impuesto, 2)) THEN
+      RAISE EXCEPTION 'El total cambió mientras se cobraba: ahora es L %. Revisa la venta y vuelve a cobrar.', to_char(v_suma.base + v_suma.isv, 'FM999,999,999,990.00');
+    END IF;
+    IF v_tipo = 'fiscal' AND v_exoneracion IS NULL AND EXISTS (SELECT 1 FROM detalle_venta d JOIN impuestos i ON i.id = d.impuesto_id WHERE d.venta_id = v_venta_id AND i.tipo = 'exonerado') THEN
+      RAISE EXCEPTION 'La venta lleva un producto exonerado: la factura necesita los datos de la exoneración del cliente.';
+    END IF;
+  END IF;
+
+  IF v_cai_id IS NOT NULL THEN PERFORM emitir_documento_fiscal(v_venta_id, v_exoneracion); END IF;
 
   -- Partida de la venta (ingreso, impuesto, costo de ventas y caja o cuenta por cobrar)
   PERFORM contabilizar_venta(v_venta_id);

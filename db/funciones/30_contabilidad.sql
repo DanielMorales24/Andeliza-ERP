@@ -242,7 +242,9 @@ BEGIN
     -- Cobrada: entra a Caja o a Bancos según el método de pago. Pendiente: Cuentas por cobrar.
     v_lineas := v_lineas || jsonb_build_object('clave', CASE WHEN v.estado = 'C' THEN cuenta_metodo_pago(COALESCE(v.metodo_pago, 'efectivo')) ELSE 'cxc' END, 'debe', v.total);
     IF v.subtotal > 0 THEN v_lineas := v_lineas || jsonb_build_object('clave', 'ventas', 'haber', v.subtotal); END IF;
-    IF v.impuesto > 0 THEN v_lineas := v_lineas || jsonb_build_object('clave', 'isv_por_pagar', 'haber', v.impuesto); END IF;
+    -- El ISV, a la cuenta de cada tasa (Fase B1)
+    v_lineas := v_lineas || COALESCE((SELECT jsonb_agg(jsonb_build_object('cuenta_id', i.cuenta_venta_id, 'haber', vi.monto) ORDER BY i.orden)
+                                        FROM venta_impuestos vi JOIN impuestos i ON i.id = vi.impuesto_id WHERE vi.venta_id = v.id AND vi.monto > 0), '[]'::JSONB);
   END IF;
   IF v_costo > 0 THEN
     v_lineas := v_lineas || jsonb_build_object('clave', 'costo_ventas', 'debe', v_costo)

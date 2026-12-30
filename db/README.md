@@ -67,11 +67,12 @@ npm run migrar -- --linea-base 11 --confirmar "Nombre del negocio"   # una sola 
 | 12 | `migrations/12_fase_a_parametros.sql` | Fase A: parámetros legales y del negocio con historial (`parametros_definicion`, `parametros`), los permisos `parametros.ver` y `parametros.editar` y las tasas del ISV con su fuente ([ADR 007](../docs/decisiones/007-parametros-con-historial.md)) |
 | 13 | `migrations/13_fase_b1_establecimientos.sql` | Fase B1: `establecimientos` y `puntos_emision` (los dos primeros grupos del número de factura), con 000 Casa matriz y 001 de fábrica, y el punto predeterminado del negocio |
 | 14 | `migrations/14_fase_b1_numeracion_sar.sql` | Fase B1: razón social y régimen fiscal del negocio, el CAI por punto de emisión y tipo de documento, `documentos_fiscales` y el permiso `pos.factura_interna` ([ADR 010](../docs/decisiones/010-numeracion-sar-y-cai.md) y [ADR 011](../docs/decisiones/011-documento-fiscal.md)) |
-| — | `funciones/05_parametros.sql` … `funciones/70_seguridad_usuarios.sql` | Las funciones por módulo: parámetros, facturación, ventas, contabilidad, ingresos y gastos, compras, CxC y CxP, y seguridad de usuarios. Hasta la Fase A estaban todas en `functions.sql` |
+| 15 | `migrations/15_fase_b1_impuestos.sql` | Fase B1: el catálogo `impuestos`, el impuesto de cada producto, el ISV de cada línea de venta y `venta_impuestos`. Desglosa las ventas anteriores sin cambiar sus totales ([ADR 012](../docs/decisiones/012-regimen-fiscal-e-impuestos.md), [013](../docs/decisiones/013-isv-por-linea-y-por-tasa.md) y [014](../docs/decisiones/014-facturacion-dual.md)) |
+| — | `funciones/05_parametros.sql` … `funciones/70_seguridad_usuarios.sql` | Las funciones por módulo: parámetros, facturación, impuestos, ventas, contabilidad, ingresos y gastos, compras, CxC y CxP, la base de las estadísticas, y seguridad de usuarios. Hasta la Fase A estaban todas en `functions.sql` |
 | — | `seguridad.sql` | RLS en todas las tablas, vistas con `security_invoker`, sin permisos para la Data API y funciones que solo ejecuta su dueño |
 | Después | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba). Se corre a mano, en el SQL Editor |
 
-Después de la cadena la base tiene **34 tablas y 2 vistas**.
+Después de la cadena la base tiene **36 tablas y 2 vistas**.
 
 ## Instalación de una instancia nueva (producción)
 
