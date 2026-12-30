@@ -20,7 +20,24 @@ const ROJO = '#b91c1c';
 
 const TITULOS = { fiscal: 'FACTURA', interno: 'COMPROBANTE INTERNO', cotizacion: 'COTIZACIÓN' };
 
+// Quién emite. La factura fiscal lleva la copia del día de la venta (art. 10.1): razón social, nombre comercial y
+// las direcciones de la casa matriz y de la sucursal. Los demás documentos, los datos actuales del negocio.
+function datosDelEmisor(d) {
+  const contacto = (n) => [n.telefono ? `Tel. ${n.telefono}` : '', n.correo].filter(Boolean).join('   |   ');
+  const e = d.fiscal && d.fiscal.emisor;
+  if (!e) {
+    const n = d.negocio;
+    return { nombre: n.nombre, lineas: [n.rtn ? `RTN: ${n.rtn}` : '', n.direccion, contacto(n)].filter(Boolean) };
+  }
+  const sucursal = e.establecimiento.codigo === '000' ? '' : `${e.establecimiento.nombre}: ${e.establecimiento.direccion}`;
+  return {
+    nombre: e.nombre_comercial,
+    lineas: [e.razon_social === e.nombre_comercial ? '' : e.razon_social, `RTN: ${e.rtn}`, `Casa matriz: ${e.direccion_casa_matriz}`, sucursal, contacto(e)].filter(Boolean),
+  };
+}
+
 function encabezado(doc, d) {
+  const emisor = datosDelEmisor(d);
   doc.rect(0, 0, ANCHO_PAGINA, 8).fill(d.color);
 
   // Logo y datos del negocio (izquierda)
@@ -36,14 +53,9 @@ function encabezado(doc, d) {
     }
   }
   const anchoTexto = 360 - xTexto;
-  doc.fillColor(TINTA).font('Helvetica-Bold').fontSize(17).text(d.negocio.nombre, xTexto, 30, { width: anchoTexto });
+  doc.fillColor(TINTA).font('Helvetica-Bold').fontSize(17).text(emisor.nombre, xTexto, 30, { width: anchoTexto });
   doc.font('Helvetica').fontSize(9).fillColor(GRIS);
-  const lineas = [
-    d.negocio.rtn ? `RTN: ${d.negocio.rtn}` : '',
-    d.negocio.direccion,
-    [d.negocio.telefono ? `Tel. ${d.negocio.telefono}` : '', d.negocio.correo].filter(Boolean).join('   |   '),
-  ].filter(Boolean);
-  lineas.forEach((l) => doc.text(l, xTexto, doc.y + 2, { width: anchoTexto }));
+  emisor.lineas.forEach((l) => doc.text(l, xTexto, doc.y + 2, { width: anchoTexto }));
   const finTexto = doc.y;
 
   // Caja con el tipo de documento, número y fecha (derecha)
@@ -182,22 +194,26 @@ function sello(doc, texto, color, cx, cy) {
   doc.restore();
 }
 
-// Una línea de ISV por tasa cobrada. El desglose que pide el art. 11 (exento, exonerado y gravado por separado)
-// va solo en la factura fiscal.
+// Una línea de ISV por tasa cobrada. La factura fiscal separa además los importes exentos, exonerados, con
+// alícuota cero y gravados de cada tasa (art. 11); los demás documentos llevan un solo subtotal.
+const IMPORTES = { exento: 'Importe exento', exonerado: 'Importe exonerado', cero: 'Importe alícuota cero', no_gravado: 'Importe no gravado' };
 function filasDeTotales(d) {
   const porcentaje = (tasa) => `${+(Number(tasa) * 100).toFixed(2)} %`;
-  const isv = (d.impuestos || []).filter((i) => Number(i.tasa) > 0).map((i) => [`ISV ${porcentaje(i.tasa)}`, i.monto]);
-  return [['Subtotal', d.subtotal], ...isv];
+  const impuestos = d.impuestos || [];
+  const isv = impuestos.filter((i) => Number(i.tasa) > 0).map((i) => [`ISV ${porcentaje(i.tasa)}`, i.monto]);
+  if (!(d.fiscal && d.fiscal.emisor)) return [['Subtotal', d.subtotal], ...isv];
+  return [...impuestos.map((i) => [IMPORTES[i.tipo] || `Importe gravado ${porcentaje(i.tasa)}`, i.base]), ...isv];
 }
 
 function totales(doc, y, d) {
   const filas = filasDeTotales(d);
-  const desde = y + 2 + filas.length * 18 + 4;   // donde empieza la barra del total
-  const alto = desde - y + 70;
+  const altoFilas = filas.length * 18 + 6;
+  const alto = altoFilas + 70;
   if (y + alto > LIMITE_Y) {
     doc.addPage();
     y = M;
   }
+  const desde = y + altoFilas;   // donde empieza la barra del total
   const x = M + W - 232;
   const w = 232;
 
@@ -213,6 +229,10 @@ function totales(doc, y, d) {
 
   if (d.impuestoIncluido) {
     doc.font('Helvetica').fontSize(8).fillColor(GRIS).text('Los precios de los productos incluyen el impuesto.', x, desde + 40, { width: w, align: 'right' });
+  }
+
+  if (d.totalEnLetras) {
+    doc.font('Helvetica-Bold').fontSize(8.5).fillColor(TINTA).text(`Son: ${d.totalEnLetras}`, M, desde + 54, { width: W });
   }
 
   if (d.anulada) {
@@ -234,6 +254,10 @@ function pieLegal(doc, y, d) {
       lineas.push({ t: `Rango autorizado: ${rellenar(d.fiscal.rangoInicio)} al ${rellenar(d.fiscal.rangoFin)}` });
       lineas.push({ t: `Fecha límite de emisión: ${fecha(d.fiscal.fechaLimite)}` });
     }
+    const ex = (d.fiscal && d.fiscal.exoneracion) || {};
+    [['Orden de compra exenta', ex.orden_compra], ['Constancia de exonerado', ex.constancia], ['Registro de la SAG', ex.registro_sag]]
+      .filter(([, valor]) => valor).forEach(([etiqueta, valor]) => lineas.push({ t: `${etiqueta}: ${valor}` }));
+    if (d.fiscal && d.fiscal.emisor) lineas.push({ t: 'Original: Cliente. Copia: Obligado tributario emisor.' });
     if (d.fiscal && d.fiscal.pieLegal) lineas.push({ t: d.fiscal.pieLegal, i: true, centrado: true });
   } else if (d.tipo === 'interno') {
     estilo = { texto: '#92400e', fondo: '#fffbeb', borde: '#f59e0b' };
@@ -290,7 +314,7 @@ function decorarPaginas(doc, d) {
 
     doc.moveTo(M, ALTO_PAGINA - M - 6).lineTo(M + W, ALTO_PAGINA - M - 6).lineWidth(0.5).stroke(BORDE);
     doc.font('Helvetica').fontSize(8).fillColor(GRIS);
-    doc.text(d.negocio.nombre, M, ALTO_PAGINA - M + 2, { width: 220, lineBreak: false, ellipsis: true });
+    doc.text(datosDelEmisor(d).nombre, M, ALTO_PAGINA - M + 2, { width: 220, lineBreak: false, ellipsis: true });
     doc.text(`Página ${i - start + 1} de ${count}`, M + 220, ALTO_PAGINA - M + 2, { width: W - 440, align: 'center', lineBreak: false });
     doc.text(d.numero ? `${TITULOS[d.tipo]} ${d.numero}` : TITULOS[d.tipo], M + W - 220, ALTO_PAGINA - M + 2, { width: 220, align: 'right', lineBreak: false, ellipsis: true });
   }

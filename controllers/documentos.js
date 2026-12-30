@@ -2,10 +2,12 @@
 const config = require('../client.config');
 const Negocio = require('../models/negocio');
 const Fiscal = require('../models/fiscal');
+const Parametros = require('../models/parametros');
 const Pdf = require('../services/pdfService');
 const Catalogo = require('../utils/catalogo');
 const { partirNumero, numeroCorto } = require('../utils/documentos');
 const { fecha, fechaHora, sumarDias, hoyISO } = require('../utils/formato');
+const { enLetras } = require('../utils/letras');
 
 // «Los precios incluyen el impuesto» solo se dice si alguna línea lo llevaba y se cobró
 const incluyeImpuesto = (incluido, impuesto) => incluido === true && Number(impuesto) > 0;
@@ -31,7 +33,7 @@ async function documentoDeVenta(venta) {
   if (esFiscal && partes.dieciseis) {
     // La copia del día de la emisión: si el cliente o el negocio cambiaron sus datos, esta factura no
     const doc = await Fiscal.documentoDeVenta(venta.id);
-    fiscal = { cai: doc.cai, rangoInicio: doc.rango_desde, rangoFin: doc.rango_hasta, fechaLimite: doc.fecha_limite, pieLegal: doc.pie_legal, emisor: doc.emisor };
+    fiscal = { cai: doc.cai, rangoInicio: doc.rango_desde, rangoFin: doc.rango_hasta, fechaLimite: doc.fecha_limite, pieLegal: doc.pie_legal, emisor: doc.emisor, exoneracion: doc.exoneracion };
     if (cliente) cliente = { ...cliente, nombre: doc.receptor_nombre, rtn: doc.receptor_identificacion, direccion: doc.receptor_direccion };
   } else if (esFiscal) {
     const f = await Fiscal.porCai(partes.prefijo); // anterior a la Fase B1: el CAI va en el número
@@ -70,6 +72,7 @@ async function documentoDeVenta(venta) {
     total: venta.total,
     impuestos: venta.impuestos,
     impuestoIncluido: incluyeImpuesto(venta.precios_incluyen_isv, venta.impuesto),
+    totalEnLetras: fiscal && fiscal.emisor && await Parametros.vigente('facturacion.imprimir_total_en_letras') === true ? enLetras(venta.total) : null,
     fiscal,
   };
 }

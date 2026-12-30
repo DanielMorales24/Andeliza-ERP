@@ -50,4 +50,7 @@ async function definicion(clave) {
   return rows[0] || null;
 }
 
-module.exports = { listar, registrar, anular, definicion };
+// El valor que rige hoy (texto, número, booleano o JSON, según la definición)
+const vigente = async (clave) => (await db.query('SELECT parametro_vigente($1) AS valor', [clave])).rows[0].valor;
+
+module.exports = { listar, registrar, anular, definicion, vigente };
