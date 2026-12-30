@@ -197,6 +197,18 @@ describe('lo que ve la persona', () => {
     expect(fila(parcial)).toMatchObject({ estado: 'P', movido: 100, pagos: 1 });
   });
 
+  // Si falla: el total de Movimientos incluye dinero que nunca salió, y no coincide con el libro.
+  test('el total de Movimientos no suma lo anulado; al filtrar «Anulados», suma eso', async () => {
+    const marca = 'Prueba del total';
+    const uno = (await registrar(admin, { categoria: 'otros', descripcion: `${marca} uno`, monto: 40, estado: 'C', cuenta: 'caja' })).body.gasto_id;
+    await registrar(admin, { categoria: 'otros', descripcion: `${marca} dos`, monto: 60, estado: 'C', cuenta: 'caja' });
+    const resumen = async (extra = '') => (await H.json.get(admin, `/finanzas/movimientos/datos?tipo=gastos&q=${encodeURIComponent(marca)}${extra}`)).body.resumen;
+    expect(await resumen()).toEqual({ cantidad: 2, suma: 100 });
+    await H.json.post(admin, `/finanzas/gastos/${uno}/anular`, { motivo: 'Prueba' });
+    expect(await resumen()).toEqual({ cantidad: 2, suma: 60 });
+    expect(await resumen('&estado=anulado')).toEqual({ cantidad: 1, suma: 40 });
+  });
+
   test('"Ver asiento contable" de un gasto muestra el gasto, sus pagos y sus anulaciones, y nada más', async () => {
     const id = (await registrar(admin, { categoria: 'otros', descripcion: 'Rótulo nuevo', monto: 2000, estado: 'P' })).body.gasto_id;
     const pago = (await pagar(admin, id, { monto: 500, cuenta: 'caja' })).body;
