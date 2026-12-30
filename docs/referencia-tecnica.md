@@ -78,7 +78,7 @@ docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs
 
 **Archivos nuevos de la Fase 6.5.** `middlewares/negocio.js` (carga el negocio en cada petición), `utils/catalogo.js` (catálogo maestro y elecciones), `utils/colores.js` (contraste y paletas), `utils/imagen.js` (tamaño de PNG y JPEG), `routes/onboarding.js`, `controllers/onboarding.js`, `views/layouts/onboarding.ejs`, `views/onboarding/index.ejs`, `views/partials/clave.ejs` (campo de contraseña), `views/configuracion/_catalogo.ejs`, `public/js/onboarding.js`, `public/js/contrasena.js`, `public/js/config-catalogo.js`, `db/migrations/07_migracion_fase6.5.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql`, `db/migrations/08_migracion_fase6.5_categorias.sql` y `db/seed-produccion.sql`.
 
-## Facturación: factura fiscal y comprobante interno (Fase B1)
+## Facturación: factura fiscal y factura interna (Fase B1)
 
 Lo que decide cada venta está en la base (`db/funciones/10_facturacion.sql`, `12_impuestos.sql` y `20_ventas.sql`). `crear_venta` recibe `p_opciones` con `tipo_documento`, `punto_emision_id` y `exoneracion`.
 
@@ -88,6 +88,11 @@ Lo que decide cada venta está en la base (`db/funciones/10_facturacion.sql`, `1
 | Negocio **registrado, sin CAI activo** | Siempre interno, con ISV o sin él según `isv_en_facturas_internas` |
 | Negocio **registrado, con CAI activo** | Fiscal, salvo que se pida interno (`pos.factura_interna`). Cada interno emitido así queda en la auditoría |
 
+La caja lo muestra antes de cobrar: `models/fiscal.js` (`modoFacturacion`) entrega el tipo, el número que sigue, si se puede elegir y, si no se puede facturar, el motivo (`bloqueo`). `views/pos/index.ejs` pone ese indicador en la barra superior (`#cabecera-accion`, en `partials/header.ejs`) y lo repite en el carrito y en la ventana de cobro ([ADR 014](decisiones/014-facturacion-dual.md)).
+
+- **Una venta emitida no cambia de tipo, número, punto ni CAI:** el trigger `trg_ventas_emitidas` rechaza el cambio.
+- **La guía de la configuración** (`utils/guiaFiscal.js`) arma tres pasos con los 11 datos necesarios a partir de `datos_fiscales_faltantes`, el punto por defecto y su CAI. Solo aplica a un negocio registrado. La devuelve cada respuesta de `/configuracion/facturacion`, y el panel de inicio avisa mientras esté incompleta.
+- **Rechazos con salida:** si a la factura fiscal le falta configuración, la función de la base lanza el error con `HINT = 'configurar_facturacion'` y `utils/errores.js` agrega a la respuesta `enlace: { href, texto }`. Quien no tiene `configuracion.ver` recibe el mensaje sin el enlace.
 - **Número fiscal:** 16 dígitos, `establecimiento-punto-tipo-correlativo` (`000-001-01-00000123`). Hay un CAI activo por punto de emisión y tipo de documento. La fila del CAI se bloquea al tomar el número: dos ventas del mismo punto se turnan y las de otro punto no esperan. Las facturas anteriores conservan su número `CAI-00000001`.
 - **Un CAI vencido o agotado rechaza la venta.** Un punto sin CAI también, si el negocio ya factura con uno: nunca pasa a interno por su cuenta ([ADR 010](decisiones/010-numeracion-sar-y-cai.md)).
 - **`documentos_fiscales`** guarda la copia de lo que decía la factura al emitirse (emisor, receptor, CAI, rango y exoneración) y no se edita ([ADR 011](decisiones/011-documento-fiscal.md)).
@@ -623,7 +628,7 @@ El código no contiene nada propio de un negocio.
 | Paso | Qué pide | Validación | Ruta |
 |---|---|---|---|
 | 1. Bienvenida | Nada: explica los cinco pasos | — | `POST /onboarding/1` |
-| 2. Datos del negocio | RTN, dirección, teléfono y correo, los cuatro obligatorios | En vivo en el navegador y otra vez en el servidor: RTN de 14 dígitos (se guarda sin guiones), dirección de al menos 5 caracteres, teléfono con al menos 8 dígitos y correo con formato válido | `POST /onboarding/2` |
+| 2. Datos del negocio | Si está registrado en el SAR, RTN, dirección, teléfono y correo. El RTN es opcional si no está registrado (Fase B1) | En vivo en el navegador y otra vez en el servidor: RTN de 14 dígitos (se guarda sin guiones), dirección de al menos 5 caracteres, teléfono con al menos 8 dígitos y correo con formato válido | `POST /onboarding/2` |
 | 3. Logo | Una imagen PNG o JPEG | Vista previa y comprobación en el navegador; el servidor lee la cabecera del archivo (no se fía de la extensión) y exige al menos 200 × 200 píxeles y hasta 3 MB. Se sube a Supabase Storage con el mismo servicio de las fotos de producto y el logo anterior se borra | `POST /onboarding/3` |
 | 4. Colores | Una de las diez paletas | Solo se acepta un identificador del catálogo. Al elegir, el asistente cambia de color en vivo | `POST /onboarding/4` |
 | 5. Unidades y movimientos *(opcional)* | Las unidades que usa, con "unidad" y "par" ya marcadas para JCL Sport, y las categorías de gasto y tipos de ingreso que registra (servicios e impuestos vienen marcados; comisiones, no) | Al menos una de cada lista, todas del catálogo. "Saltar por ahora" no cambia nada | `POST /onboarding/5` |
@@ -631,7 +636,7 @@ El código no contiene nada propio de un negocio.
 
 **Reglas.** Cada paso se guarda al continuar y `onboarding_paso` recuerda el más avanzado: si se sale, al volver retoma ahí. No se pueden saltar pasos (ni con `?paso=` ni enviando el formulario de uno posterior) y solo se puede volver **un** paso atrás. Si algo no es válido, el mismo paso lo explica y conserva lo escrito.
 
-**Cierre.** El último paso llama a `completar_onboarding(usuario, ip)`, que comprueba **en la base** que estén el RTN, la dirección, el teléfono, el correo, un logo propio y la paleta. Si falta algo lanza un error; si está todo, marca el negocio como configurado con su fecha, apaga la marca de los usuarios y lo registra en la auditoría. Desde entonces el asistente no vuelve a aparecer, tampoco si se restablece una contraseña.
+**Cierre.** El último paso llama a `completar_onboarding(usuario, ip)`, que comprueba **en la base** que estén el RTN (solo si el negocio está registrado en el SAR), la dirección, el teléfono, el correo, un logo propio y la paleta. Si falta algo lanza un error; si está todo, marca el negocio como configurado con su fecha, apaga la marca de los usuarios y lo registra en la auditoría. Desde entonces el asistente no vuelve a aparecer, tampoco si se restablece una contraseña.
 
 **Diseño.** Usa un layout propio (`views/layouts/onboarding.ejs`), sin menú lateral: encabezado con el logo y el nombre del negocio, barra de avance "Paso X de 6", una tarjeta por paso y el botón principal a la derecha. El encabezado, la barra y los botones usan las variables CSS de la paleta, por eso cambian al instante al probar una en el paso 4.
 

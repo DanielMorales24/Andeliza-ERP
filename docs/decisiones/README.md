@@ -17,7 +17,7 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [011](011-documento-fiscal.md) | El documento fiscal es una tabla aparte, con copia de lo que decía al emitirse | Vigente (Fase B1) |
 | [012](012-regimen-fiscal-e-impuestos.md) | El régimen es del negocio, el impuesto es del producto, y «no gravado» no es «exento» | Vigente (Fase B1) |
 | [013](013-isv-por-linea-y-por-tasa.md) | El ISV se redondea por tasa, se reparte entre las líneas y queda copiado en la venta | Vigente (Fase B1) |
-| [014](014-facturacion-dual.md) | Factura fiscal y comprobante interno conviven, y la elección siempre es explícita | Vigente (Fase B1) |
+| [014](014-facturacion-dual.md) | Factura fiscal y factura interna conviven, y quien cobra siempre sabe cuál va a salir | Vigente (Fase B1) |
 | [015](015-isv-de-compras-y-su-anulacion.md) | El ISV de una compra es crédito fiscal solo con la factura completa, y anular la deshace al costo con que entró | Vigente (Fase B1) |
 | [016](016-reporte-de-isv.md) | El reporte de ISV vive en Finanzas, y una anulación resta en el mes en que se anula | Vigente (Fase B1) |
 | [017](017-planilla-contable.md) | La planilla entra solo como registro contable, después del cierre de períodos | Propuesta |

@@ -88,7 +88,7 @@ El administrador es la dueña o el dueño del negocio. Puede usar todos los mód
 
 La primera vez que el administrador entra a una instalación nueva, el sistema abre un **asistente de configuración** que lo guía paso a paso. Mientras el asistente esté pendiente, no se puede usar el resto del sistema.
 
-1. **Datos del negocio:** nombre, dirección, teléfono y correo, y si está **registrado en el SAR** para cobrar ISV. Si no está seguro, pregúntele a su contador antes de responder.
+1. **Datos del negocio:** nombre, dirección, teléfono y correo, y si está **registrado en el SAR** para cobrar ISV. Si no está seguro, pregúntele a su contador antes de responder. A un negocio que no está registrado no se le exige el RTN.
 2. **Logo del negocio:** una imagen PNG o JPG.
 3. **Colores del negocio:** elija una de las paletas. La pantalla muestra cómo se verá el sistema.
 4. **Gastos e ingresos,** unidades de venta y, si lo desea, su primer vendedor.
@@ -96,20 +96,36 @@ La primera vez que el administrador entra a una instalación nueva, el sistema a
 
 Todo esto se puede cambiar después en **Configuración → Negocio**.
 
-### 2.2 Facturar con CAI o con comprobante interno
+### 2.2 Factura fiscal y factura interna
 
-El sistema trabaja de dos maneras:
+El sistema emite dos clases de factura:
 
-- **Sin CAI.** Cada venta emite un **comprobante interno** numerado (INT-000001, INT-000002…). Sirve para llevar orden desde el primer día, pero no es válido para crédito fiscal.
-- **Con CAI del SAR.** Cada venta usa el siguiente número del rango autorizado. El sistema controla el rango y la fecha límite. Si el CAI venció o se agotó, deja de facturar a propósito, para que el negocio no emita facturas inválidas, y lo avisa con tiempo en el panel de inicio.
+- **Factura interna.** Lleva numeración propia (INT-000001, INT-000002…) y se imprime con el título «Comprobante interno». Sirve para llevar orden desde el primer día, pero no es válida para crédito fiscal.
+- **Factura fiscal (CAI).** Usa el siguiente número del rango que autorizó el SAR. El sistema controla el rango y la fecha límite. Si el CAI venció o se agotó, deja de facturar a propósito, para que el negocio no emita facturas inválidas, y lo avisa con tiempo en el panel de inicio.
+
+Cuál puede emitir depende del negocio:
+
+| Su negocio | Qué emite |
+|---|---|
+| No está registrado en el SAR | Solo facturas internas |
+| Está registrado, pero no tiene un CAI activo | Solo facturas internas |
+| Está registrado y tiene un CAI activo | Factura fiscal, salvo que en una venta elija la interna |
 
 Todo esto se configura en **Configuración → Facturación**.
 
-![Configuración, Facturación: el régimen, los CAI y los puntos de emisión](evidencias/semana-12/configuracion-facturacion.png)
+**La guía para empezar a facturar con CAI.** Si el negocio está registrado, la pantalla muestra arriba qué datos tiene y cuáles le faltan, en tres pasos:
+
+1. **Datos del negocio:** razón social, RTN, dirección, teléfono y correo.
+2. **Establecimiento y punto de emisión:** los códigos que asignó el SAR.
+3. **CAI:** el código, el rango autorizado, el último número usado y la fecha límite.
+
+![La guía, con los datos que faltan](evidencias/semana-12/configuracion-facturacion.png)
+
+Puede completarla por partes: mientras tanto, el negocio vende con factura interna. Cuando no falta nada, dice **Configuración fiscal completa — puedes emitir facturas fiscales**. Un negocio no registrado no ve la guía ni tiene que completar nada; si más adelante se registra, presiona **Activar la facturación con CAI**.
 
 **El régimen fiscal.** Dice si el negocio está registrado en el SAR para cobrar ISV:
 
-- **No registrado:** ninguna venta cobra ISV, todas salen con comprobante interno y no se puede activar un CAI.
+- **No registrado:** ninguna venta cobra ISV, todas salen con factura interna y no se puede activar un CAI.
 - **Registrado:** cada producto lleva su impuesto (gravado al 15 %, gravado al 18 %, exento, exonerado o alícuota cero) y se puede facturar con CAI.
 
 Con **Cambiar régimen** se pasa de uno a otro. El sistema pide el impuesto que tendrán los productos y lo aplica a todos; después se corrige el de los que sean distintos. Las facturas ya emitidas no cambian.
@@ -125,7 +141,7 @@ Después de la primera factura, los datos de un CAI ya no se pueden cambiar.
 
 **Establecimientos y puntos de emisión.** Una factura tiene 16 dígitos, por ejemplo `000-001-01-00000123`: el establecimiento, el punto de emisión, el tipo de documento y el correlativo. Los códigos los asigna el SAR. El sistema trae la casa matriz (000) con un punto (001). Si el negocio tiene otra sucursal o caja autorizada, agréguela aquí y presione **Usar por defecto** en la que va a facturar.
 
-**Los comprobantes internos y el ISV.** Un negocio registrado elige si sus comprobantes internos también cobran ISV. Pregúntele a su contador si puede emitirlos y en qué casos.
+**Las facturas internas y el ISV.** Un negocio registrado elige si sus facturas internas también cobran ISV. Pregúntele a su contador en qué casos conviene usarlas.
 
 > Antes de facturar a sus clientes con CAI, pida a su contador que revise el formato de la factura.
 
@@ -191,9 +207,14 @@ El vendedor atiende la caja. **Al entrar** llega directamente al **Punto de vent
 
 ![La Venta actual, con el cliente, los productos, los totales y el botón Cobrar](evidencias/semana-10/pos-asistente-01-carrito.png)
 
-**Factura fiscal o comprobante interno.** Si el negocio tiene un CAI activo, encima de los totales se elige qué documento recibe el cliente. Viene marcada la **Factura fiscal**. Si el negocio no tiene CAI, la elección no aparece y la venta sale con comprobante interno.
+**Con qué factura va a salir la venta.** Mírelo arriba a la derecha antes de cobrar: dice **Factura fiscal (CAI)** o **Factura interna**, con el número que le toca. También aparece en la *Venta actual* y en la ventana de cobro.
 
-![La elección entre factura fiscal y comprobante interno, con el ISV por tasa](evidencias/semana-12/pos-fiscal-o-interna.png)
+- **Si el negocio tiene un CAI activo,** viene marcada la factura fiscal. Para dar una interna, toque el indicador y elíjala. Vale solo para esa venta: la siguiente vuelve a empezar como fiscal.
+- **Si no lo tiene,** todas las ventas salen con factura interna y el indicador solo informa.
+
+![El indicador, con las dos opciones abiertas](evidencias/semana-12/pos-elegir-factura.png)
+
+Después de cobrar, la venta conserva su tipo de factura. Si el sistema no puede dar la factura fiscal (por ejemplo, porque el CAI venció), lo dice antes de cobrar y no la cambia por una interna: usted decide si la elige o si le avisa al administrador.
 
 Se abre la ventana **Cobrar la venta**. Arriba muestra el total, el cliente y en qué paso va («Paso 1 de 3»). Pregunta una cosa a la vez:
 
@@ -496,7 +517,7 @@ Cada rol ve solo lo que le corresponde (ver [1.4](#14-qué-ve-cada-rol)). Si nec
 |---|---|
 | **CAI** | Código de Autorización de Impresión que entrega el SAR. Permite emitir facturas válidas dentro de un rango de números y hasta una fecha límite |
 | **Punto de emisión** | La caja o el lugar autorizado para facturar. Su código, que asigna el SAR, es parte del número de la factura |
-| **Comprobante interno** | El documento que emite el sistema cuando el negocio no tiene CAI, o cuando se elige en la caja. Lleva numeración propia (INT-000001) y no es válido para crédito fiscal |
+| **Factura interna** (comprobante interno) | El documento que emite el sistema cuando el negocio no tiene CAI, o cuando se elige en la caja. Lleva numeración propia (INT-000001) y no es válido para crédito fiscal |
 | **Exento** | Un producto que por ley no paga ISV |
 | **Exonerado** | Un cliente que no paga ISV y lo demuestra con sus documentos |
 | **Crédito fiscal** | El ISV que el negocio pagó en sus compras y puede descontar del que debe |

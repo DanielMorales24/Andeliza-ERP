@@ -848,7 +848,7 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `cambiar_regimen_fiscal` | Cambia el régimen del negocio y el impuesto de todos sus productos en una sola operación (Fase B1). |
 | `cambiar_estado_usuario` | Activa o desactiva una cuenta; al desactivar cierra sus sesiones. |
 | `completar_auditoria` | Trigger: completa el nombre de quien actuó y una descripción. |
-| `completar_onboarding` | Cierra el asistente de configuración inicial (Fase 6.5): exige RTN, dirección, teléfono, correo, un logo propio y la paleta elegida; marca el negocio como configurado, apaga la marca de los usuarios y lo registra en la auditoría. |
+| `completar_onboarding` | Cierra el asistente de configuración inicial (Fase 6.5): exige RTN (desde la Fase B1, solo a un negocio registrado en el SAR), dirección, teléfono, correo, un logo propio y la paleta elegida; marca el negocio como configurado, apaga la marca de los usuarios y lo registra en la auditoría. |
 | `conciliar_inventario` | Iguala el inventario del libro con las existencias. |
 | `contabilizar_venta` | Genera la partida de una venta (la llama crear_venta). Debe: Caja o Bancos según el método de pago, o Cuentas por cobrar si quedó al crédito. |
 | `crear_partida` | Único camino para escribir en el libro diario: valida y numera la partida. |
@@ -858,6 +858,7 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `cuenta_metodo_pago` | Cuenta a la que entra un método de pago: `efectivo` → `caja`; `tarjeta`, `transferencia` y `cheque` → `bancos`. Rechaza cualquier otro. |
 | `cuenta_efectivo` | Valida que la cuenta sea Caja o Bancos. |
 | `cuenta_por_clave` | Id de una cuenta contable a partir de su clave estable. |
+| `datos_fiscales_faltantes` · `faltantes_para_facturar` | Qué datos del negocio faltan para que una factura con CAI salga completa: como lista y como texto (Fase B1). |
 | `desglosar_venta` | Calcula el ISV de una venta una vez por tasa y lo reparte entre sus líneas (Fase B1). |
 | `eliminar_rol` | Elimina un rol propio que no tenga usuarios. |
 | `emitir_documento_fiscal` | Guarda la copia de la factura al emitirse en `documentos_fiscales` (Fase B1). |
@@ -870,6 +871,7 @@ Las reglas críticas viven en la base de datos para que cada operación sea ató
 | `estadisticas_top_categorias` | Categorías con más ventas: las primeras N y el resto agrupado en "otras". |
 | `estadisticas_top_productos` | Productos más vendidos por cantidad y por monto, y el de mejor margen. |
 | `estadisticas_vendedores` | Ranking de vendedores con su rol (une `usuarios` y `roles`). No aplica el filtro de vendedor. |
+| `fn_ventas_emitidas` | Trigger: una venta emitida conserva su tipo, su número, su punto de emisión y su CAI (Fase B1). |
 | `fecha_local` | Convierte un instante a la fecha del negocio (zona horaria configurada). |
 | `generar_apertura_contable` | Inicia la contabilidad con inventario y ventas pendientes contra capital. |
 | `generar_codigo_recuperacion` | El administrador genera un código temporal de un solo uso (se guarda su hash). |

@@ -19,7 +19,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Inicio (panel) | Ver (`dashboard.ver`) | Ver el panel de inicio | ✔ | ✔ | — | — |
 | Punto de venta | Ver (`pos.ver`) | Abrir el punto de venta y buscar productos | ✔ | ✔ | ✔ | — |
 | Punto de venta | Crear (`pos.crear`) | Cobrar ventas y hacer cotizaciones | ✔ | ✔ | ✔ | — |
-| Punto de venta | Comprobante interno (`pos.factura_interna`) | Dar un comprobante interno en vez de factura cuando el negocio tiene un CAI activo (Fase B1) | ✔ | ✔ | ✔ | — |
+| Punto de venta | Factura interna (`pos.factura_interna`) | Elegir una factura interna en vez de la fiscal cuando el negocio tiene un CAI activo (Fase B1) | ✔ | ✔ | ✔ | — |
 | Inventario y categorías | Ver (`inventario.ver`) | Ver productos y categorías | ✔ | ✔ | — | — |
 | Inventario y categorías | Crear (`inventario.crear`) | Crear productos y categorías | ✔ | ✔ | — | — |
 | Inventario y categorías | Editar (`inventario.editar`) | Editar productos y categorías | ✔ | ✔ | — | — |

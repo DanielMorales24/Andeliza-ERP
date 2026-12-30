@@ -42,5 +42,6 @@ Además había que decidir qué pasa cuando el CAI vence o se agota con un clien
 **Negativas y cómo se manejan**
 
 - **Con el CAI vencido no se puede dar factura.** El panel avisa con anticipación, y el error dice dónde se registra el nuevo.
+- **Migrar una base con un CAI activo** deja la factura fiscal en espera hasta que se carga la razón social, que antes no existía en el sistema. Las internas siguen saliendo.
 - **Las ventas todavía se turnan un instante** en el número de la partida contable, que es uno solo para todo el libro y no admite huecos.
 - **La versión sin argumentos de la función queda por compatibilidad** con el código publicado antes de esta fase, y se retira en la siguiente.

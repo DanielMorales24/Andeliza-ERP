@@ -45,6 +45,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/unit/migrar.test.js`, `parametros.test.js`, `compatibilidad.test.js` | Unitaria | Reglas (herramienta de migraciones, parámetros y prueba de compatibilidad) | 12, 5 y 4 |
 | `tests/unit/validar.test.js` | Unitaria | Reglas | 12 |
 | `tests/unit/errores.test.js` | Unitaria | Reglas | 5 |
+| `tests/unit/guia-fiscal.test.js` | Unitaria | Reglas (qué datos fiscales tiene y le faltan al negocio) | 6 |
 | `tests/unit/guardas.test.js` | Unitaria | Aislamiento | 8 |
 | `tests/unit/imagenes.test.js` | Unitaria | Seguridad (subida de imágenes) | 32 |
 | `tests/unit/csv.test.js` | Unitaria | Mercado (CSV: escape, BOM, fórmulas) | 18 |
@@ -56,7 +57,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/dinero-ventas.test.js` | Integración | Dinero | 10 |
 | `tests/integration/anulacion.test.js` | Integración | Dinero y reglas | 14 |
 | `tests/integration/permisos.test.js` | Integración | Permisos | 8 |
-| `tests/integration/gastos.test.js` | Integración | Dinero y reglas (tercer flujo) | 21 |
+| `tests/integration/gastos.test.js` | Integración | Dinero y reglas (tercer flujo; el total de Movimientos sin lo anulado) | 22 |
 | `tests/integration/seguridad.test.js` | Integración | Seguridad (cabeceras, token, privacidad, acceso, inyección, subida) | 29 |
 | `tests/integration/auditoria.test.js` | Integración | Seguridad (bitácora de auditoría) | 10 |
 | `tests/integration/usuarios.test.js` | Integración | Permisos (quinto flujo: alta de usuario y primer acceso) | 5 |
@@ -64,6 +65,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/integration/migraciones.test.js`, `salud-esquema.test.js` | Integración | Esquema (la herramienta de migraciones y el aviso de `/salud`) | 18 y 5 |
 | `tests/integration/parametros.test.js`, `fiscal.test.js` | Integración | Reglas (parámetros con historial; vencimiento del CAI con la fecha de Honduras) | 17 y 3 |
 | `tests/integration/establecimientos.test.js` | Integración | Facturación (establecimientos y puntos de emisión) | 12 |
+| `tests/integration/configuracion-fiscal.test.js` | Integración | Facturación (qué puede emitir cada negocio, la venta que conserva su tipo, el rechazo con su enlace, la guía y el RTN opcional) | 9 |
 | `tests/integration/numeracion-sar.test.js` | Integración | Facturación y concurrencia (16 dígitos, reglas del CAI, documento fiscal, fiscal o interna, 40 ventas a la vez) | 27 |
 | `tests/integration/impuestos.test.js`, `impuestos-app.test.js` | Integración | Dinero (ISV por línea y por tasa, régimen, exonerados, tope; la fórmula de JavaScript contra la de la base con ventas al azar) | 21 y 9 |
 | `tests/integration/compras.test.js` | Integración | Dinero (crédito fiscal, factura del proveedor y anulación de compras) | 16 |
@@ -81,7 +83,7 @@ Desde la semana 9 hay un sexto foco, **Listo para el mercado**:
 | `tests/e2e/asistente-cobro.spec.js` | Extremo a extremo | Flujo central, dinero y mercado (semana 10: los cuatro caminos del asistente de cobro comprobados en la base, el cliente ya suscrito con Telegram simulado, el teclado, la clave del cobro y el celular) | 8 |
 | `tests/e2e/configuracion-facturacion.spec.js`, `impuestos.spec.js`, `compras.spec.js`, `reporte-isv.spec.js` | Extremo a extremo | Facturación e ISV (registrar un CAI y elegir el documento en la caja; régimen y venta exonerada; compra con CAI y su anulación; reporte de ISV) | 2, 2, 1 y 1 |
 
-**En total: 289 unitarias, 380 de integración y 24 de extremo a extremo** desde la Fase B1 (al cerrar la Fase A eran 260, 279 y 18; al cerrar la semana 10 eran 243, 233 y 18; antes del asistente de cobro, 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 669 de Jest corren en unos dos minutos en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 24 E2E en unos dos minutos.
+**En total: 295 unitarias, 390 de integración y 24 de extremo a extremo** desde la Fase B1 (al cerrar la Fase A eran 260, 279 y 18; al cerrar la semana 10 eran 243, 233 y 18; antes del asistente de cobro, 243, 229 y 10; antes de las alertas a los administradores, 216, 204 y 10; antes de los avisos por Telegram, 172, 160 y 10; en la semana 8, 63, 108 y 1; en la semana 7, 31, 53 y 1). Las 669 de Jest corren en unos dos minutos en local, porque cada archivo de integración reconstruye su base (5 s son de la prueba de la base colgada y 5 de las que esperan la confirmación de la alerta sin cron), y las 24 E2E en unos dos minutos.
 
 ### Por qué cada foco tiene ese nivel
 
@@ -356,10 +358,10 @@ La segunda ronda repitió M3 y sumó dos mutaciones para los fixes del ensayo de
 
 El detalle está en [`evidencias/fase-a/mutaciones.txt`](evidencias/fase-a/mutaciones.txt).
 
-**Fase B1 (facturación e ISV): 16 de 16, después de agregar una prueba.** Cada mutación se aplica en una copia del proyecto, con su propia base, y antes se corren las mismas pruebas sin daño como control.
+**Fase B1 (facturación e ISV): 22 de 22, después de agregar una prueba.** Cada mutación se aplica en una copia del proyecto, con su propia base, y antes se corren las mismas pruebas sin daño como control.
 
 - **M8, no detectada en la primera ronda:** la factura mostraba la tasa de hoy en vez de la que quedó copiada en la venta. Ninguna prueba reimprimía una factura después de cambiar la tasa. Ahora hay una, y otra igual para el reporte de ISV.
-- Las reglas rotas a propósito cubren el régimen (`no gravado` en un negocio registrado), la numeración (el bloqueo del CAI, la fecha límite, el fin del rango, caer a interno sin CAI), el ISV (internas sin ISV, redondeo por línea, tope del consumidor final), las compras (acreditar sin derecho, anular con pagos, factura repetida), el orden de bloqueo de los productos y el reporte (el mes de una anulación, la tasa y las internas sin ISV).
+- Las reglas rotas a propósito cubren el régimen (`no gravado` en un negocio registrado), la numeración (el bloqueo del CAI, la fecha límite, el fin del rango, caer a interno sin CAI), el ISV (internas sin ISV, redondeo por línea, tope del consumidor final), las compras (acreditar sin derecho, anular con pagos, factura repetida), el orden de bloqueo de los productos y el reporte (el mes de una anulación, la tasa y las internas sin ISV), la convivencia de los dos tipos de factura (fiscal en un negocio no registrado, cambiar el tipo de una venta emitida), la guía (un CAI apagado que cuenta como listo, el RTN exigido a quien no lo necesita, el enlace a quien no puede abrirlo) y el total de Movimientos.
 
 El detalle está en [`evidencias/semana-12/mutaciones.txt`](evidencias/semana-12/mutaciones.txt).
 

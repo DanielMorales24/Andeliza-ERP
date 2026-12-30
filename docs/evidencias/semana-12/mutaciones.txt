@@ -1,12 +1,9 @@
-# Mutaciones de la Fase B1 (30-dic-2026)
-# id | resultado | regla rota | archivo mutado | pruebas | resultado de Jest
-# Control: las mismas pruebas sin ninguna mutación.
-# En la primera ronda M8 no fue detectada: se agregó la prueba «después de cambiar la tasa, la factura se reimprime con la que tenía».
-
 Control | EN VERDE | Sin mutar | — | tests/integration/impuestos.test.js | Tests:       21 passed, 21 total
 Control | EN VERDE | Sin mutar | — | tests/integration/numeracion-sar.test.js | Tests:       27 passed, 27 total
 Control | EN VERDE | Sin mutar | — | tests/integration/compras.test.js | Tests:       16 passed, 16 total
 Control | EN VERDE | Sin mutar | — | tests/integration/reporte-isv.test.js | Tests:       11 passed, 11 total
+Control | EN VERDE | Sin mutar | — | tests/integration/configuracion-fiscal.test.js | Tests:       9 passed, 9 total
+Control | EN VERDE | Sin mutar | — | tests/integration/gastos.test.js | Tests:       22 passed, 22 total
 M1 | DETECTADA | Un negocio registrado no usa «no gravado» | db/funciones/12_impuestos.sql | tests/integration/impuestos.test.js | Tests:       1 failed, 20 passed, 21 total
       × «no gravado» es solo del negocio no registrado, y es lo único que ese negocio usa
 M2 | DETECTADA | La interna con «no incluir» no cobra ISV | db/funciones/20_ventas.sql | tests/integration/impuestos.test.js | Tests:       3 failed, 18 passed, 21 total
@@ -48,3 +45,15 @@ M15 | DETECTADA | La factura de L 10,000 exactos no exige identificar al cliente
       × más de L 10 000 a consumidor final exige identificar al cliente, solo en la factura fiscal
 M16 | DETECTADA | La misma factura de un proveedor no se registra dos veces | db/funciones/50_compras.sql | tests/integration/compras.test.js | Tests:       1 failed, 15 passed, 16 total
       × una factura no se registra dos veces; anulada, se puede registrar bien
+M17 | DETECTADA | Un negocio no registrado solo da facturas internas | db/funciones/20_ventas.sql | tests/integration/configuracion-fiscal.test.js | Tests:       1 failed, 8 passed, 9 total
+      × no registrado: solo interna
+M18 | DETECTADA | Una venta emitida conserva su tipo | db/funciones/20_ventas.sql | tests/integration/configuracion-fiscal.test.js | Tests:       1 failed, 8 passed, 9 total
+      × una venta emitida conserva su tipo y su número
+M19 | DETECTADA | El RTN solo se exige a un negocio registrado | controllers/onboarding.js | tests/integration/configuracion-fiscal.test.js | Tests:       1 failed, 8 passed, 9 total
+      × no le pide el RTN a un negocio no registrado; a uno registrado sí
+M20 | DETECTADA | La guía no da por completo un CAI apagado | utils/guiaFiscal.js | tests/integration/configuracion-fiscal.test.js | Tests:       1 failed, 8 passed, 9 total
+      × señala lo que falta, y se completa al registrar el CAI
+M21 | DETECTADA | El enlace a Configuración solo se manda a quien puede abrirla | utils/errores.js | tests/integration/configuracion-fiscal.test.js | Tests:       1 failed, 8 passed, 9 total
+      × registrado y sin CAI: la factura fiscal se rechaza con el camino para completarla, y la interna sale
+M22 | DETECTADA | El total de Movimientos no suma lo anulado | models/movimientos.js | tests/integration/gastos.test.js | Tests:       1 failed, 21 passed, 22 total
+      × el total de Movimientos no suma lo anulado; al filtrar «Anulados», suma eso
