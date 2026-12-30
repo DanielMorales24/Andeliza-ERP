@@ -1,0 +1,132 @@
+<script type="application/json" id="datos-pagina"><%- JSON.stringify(datos).replace(/</g, '\\u003c') %></script>
+<%- include('../partials/config_tabs', { seccion }) %>
+
+<div x-data="configFacturacion" @keydown.escape.window="cerrar()" class="grid items-start gap-6 xl:grid-cols-2">
+
+  <!-- Facturación: SAR o interna -->
+  <form @submit.prevent="guardarFacturacion()" class="rounded-lg border border-borde bg-white p-5" aria-labelledby="t-fact">
+    <h2 id="t-fact" class="font-titulo text-xl font-semibold">Facturación</h2>
+    <p class="mt-1 text-sm text-gray-600">Si el negocio no está afiliado al SAR, se factura con comprobantes internos numerados.</p>
+
+    <div class="mt-5 flex items-center justify-between gap-4 rounded-lg border border-borde bg-fondo px-4 py-3">
+      <div class="min-w-0">
+        <p class="font-medium" id="et-sar">Facturar con CAI del SAR</p>
+        <p class="text-sm text-gray-600" x-text="sar ? 'Las ventas nuevas salen como factura fiscal con CAI.' : 'Las ventas nuevas salen como comprobante interno.'"></p>
+      </div>
+      <button type="button" role="switch" id="sw-sar" :aria-checked="sar" aria-labelledby="et-sar" @click="sar = !sar"
+              class="relative inline-flex h-8 w-14 flex-none items-center rounded-full transition" :class="sar ? 'bg-primario' : 'bg-gray-300'">
+        <span class="inline-block h-6 w-6 rounded-full bg-white shadow transition-transform" :class="sar ? 'translate-x-7' : 'translate-x-1'"></span>
+      </button>
+    </div>
+
+    <p class="mt-3 text-sm" x-show="modoTexto" x-text="modoTexto"></p>
+
+    <div x-show="errF" x-cloak role="alert" class="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="errF"></div>
+
+    <div x-show="sar" x-cloak class="mt-5 grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label for="f-cai" class="etiqueta">CAI</label>
+        <input id="f-cai" class="campo font-mono uppercase" x-model="f.cai" maxlength="37" autocomplete="off" spellcheck="false" placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX">
+      </div>
+      <div>
+        <label for="f-inicio" class="etiqueta">Rango autorizado: desde</label>
+        <input id="f-inicio" class="campo tabular-nums" inputmode="numeric" x-model="f.rango_inicio" maxlength="10" autocomplete="off">
+      </div>
+      <div>
+        <label for="f-fin" class="etiqueta">Rango autorizado: hasta</label>
+        <input id="f-fin" class="campo tabular-nums" inputmode="numeric" x-model="f.rango_fin" maxlength="10" autocomplete="off">
+      </div>
+      <div>
+        <label for="f-fecha" class="etiqueta">Fecha límite de emisión</label>
+        <input id="f-fecha" class="campo" type="date" x-model="f.fecha_limite" :min="d.hoy">
+      </div>
+      <div>
+        <label for="f-tasa" class="etiqueta">Impuesto</label>
+        <select id="f-tasa" class="campo" x-model="f.tasa"><template x-for="t in d.tasasImpuesto" :key="t.valor"><option :value="String(t.valor)" x-text="t.nombre" :selected="String(t.valor) === String(f.tasa)"></option></template></select>
+        <p class="mt-1 text-xs text-gray-500">Las tasas vigentes, con su fuente, están en Configuración, Parámetros.</p>
+      </div>
+      <div class="sm:col-span-2">
+        <label for="f-pie" class="etiqueta">Pie legal (opcional)</label>
+        <input id="f-pie" class="campo" x-model="f.pie_legal" maxlength="500" autocomplete="off">
+      </div>
+      <p class="text-sm text-gray-600 sm:col-span-2" x-show="d.fiscal && d.fiscal.cai === f.cai.trim().toUpperCase()">
+        Último número usado de este CAI: <span class="font-medium tabular-nums" x-text="d.fiscal ? d.fiscal.numeroActual : ''"></span>. No se cambia, para que nunca se repita un número.
+      </p>
+    </div>
+
+    <div class="mt-6 flex justify-end">
+      <button type="submit" class="btn btn-primario h-11 px-6" :disabled="guardandoF" x-text="guardandoF ? 'Guardando…' : 'Guardar facturación'"></button>
+    </div>
+  </form>
+
+  <!-- Establecimientos y puntos de emisión -->
+  <section class="rounded-lg border border-borde bg-white p-5" aria-labelledby="t-est">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <h2 id="t-est" class="font-titulo text-xl font-semibold">Establecimientos y puntos de emisión</h2>
+      <button type="button" class="btn btn-secundario h-10 px-4" @click="abrir('establecimiento')">Nuevo establecimiento</button>
+    </div>
+    <p class="mt-1 text-sm text-gray-600">Son los dos primeros grupos del número de factura. Los códigos los asigna el SAR junto con el CAI: el 000 es la casa matriz.</p>
+
+    <ul class="mt-4 space-y-4">
+      <template x-for="e in establecimientos" :key="e.id">
+        <li class="rounded-lg border border-borde" :data-establecimiento="e.codigo">
+          <div class="flex flex-wrap items-start justify-between gap-3 bg-fondo px-4 py-3" :class="e.activo ? '' : 'text-gray-500'">
+            <div class="min-w-0">
+              <p class="font-medium"><span class="tabular-nums" x-text="e.codigo"></span> · <span x-text="e.nombre"></span>
+                <span x-show="!e.activo" class="insignia ins-agotado ml-1">Inactivo</span></p>
+              <p class="text-xs text-gray-600" x-text="direccionDe(e)"></p>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" class="btn-texto" :aria-label="'Editar el establecimiento ' + e.codigo" @click="abrir('establecimiento', e)">Editar</button>
+              <button type="button" class="btn-texto" :aria-label="'Agregar un punto de emisión al establecimiento ' + e.codigo" @click="abrir('punto', null, e)">Agregar punto</button>
+              <button type="button" class="btn-texto peligro" x-show="e.puntos.length === 0" :aria-label="'Borrar el establecimiento ' + e.codigo" @click="borrar('establecimientos', e.id)">Borrar</button>
+            </div>
+          </div>
+          <ul class="divide-y divide-borde">
+            <template x-for="p in e.puntos" :key="p.id">
+              <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm" :class="p.activo ? '' : 'text-gray-500'" :data-punto="p.prefijo">
+                <p><span class="font-medium tabular-nums" x-text="p.prefijo"></span> · <span x-text="p.nombre"></span>
+                  <span x-show="p.predeterminado" class="insignia ins-ok ml-1">Predeterminado</span>
+                  <span x-show="!p.activo" class="insignia ins-agotado ml-1">Inactivo</span></p>
+                <div class="flex flex-wrap gap-1">
+                  <button type="button" class="btn-texto" x-show="!p.predeterminado && p.activo && e.activo" :aria-label="'Usar ' + p.prefijo + ' como predeterminado'" @click="predeterminar(p)">Usar por defecto</button>
+                  <button type="button" class="btn-texto" :aria-label="'Editar el punto de emisión ' + p.prefijo" @click="abrir('punto', p, e)">Editar</button>
+                  <button type="button" class="btn-texto peligro" x-show="!p.predeterminado" :aria-label="'Borrar el punto de emisión ' + p.prefijo" @click="borrar('puntos-emision', p.id)">Borrar</button>
+                </div>
+              </li>
+            </template>
+            <li x-show="e.puntos.length === 0" class="px-4 py-3 text-sm text-gray-500">Todavía no tiene puntos de emisión.</li>
+          </ul>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  <!-- Crear o editar un establecimiento o un punto -->
+  <div x-show="ventana" x-cloak class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="t-ventana">
+    <button type="button" class="absolute inset-0 bg-black/40" aria-label="Cerrar" @click="cerrar()" tabindex="-1"></button>
+    <form @submit.prevent="guardar()" class="relative max-h-full w-full max-w-md overflow-y-auto rounded-t-xl bg-white p-5 shadow-xl sm:rounded-xl">
+      <h2 id="t-ventana" class="font-titulo text-xl font-semibold" x-text="tituloVentana"></h2>
+      <div x-show="err" role="alert" class="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" x-text="err"></div>
+
+      <label for="e-codigo" class="etiqueta mt-4">Código (tres dígitos)</label>
+      <input id="e-codigo" class="campo tabular-nums" x-model="v.codigo" inputmode="numeric" maxlength="3" required autocomplete="off">
+      <label for="e-nombre" class="etiqueta mt-4">Nombre</label>
+      <input id="e-nombre" class="campo" x-model="v.nombre" maxlength="150" required autocomplete="off">
+      <div x-show="ventana === 'establecimiento' && v.codigo !== '000'">
+        <label for="e-direccion" class="etiqueta mt-4">Dirección</label>
+        <input id="e-direccion" class="campo" x-model="v.direccion" maxlength="255" autocomplete="off">
+        <p class="mt-1 text-xs text-gray-500">Se imprime en las facturas de este establecimiento.</p>
+      </div>
+      <p x-show="ventana === 'establecimiento' && v.codigo === '000'" class="mt-4 text-sm text-gray-600">La casa matriz usa la dirección de Configuración, Negocio.</p>
+      <label x-show="v.id" class="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" x-model="v.activo"> Activo</label>
+
+      <div class="mt-6 flex gap-3">
+        <button type="button" class="btn btn-secundario h-11 flex-1" @click="cerrar()">Cancelar</button>
+        <button type="submit" class="btn btn-primario h-11 flex-1" :disabled="guardando" x-text="guardando ? 'Guardando…' : 'Guardar'"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="<%= asset('/js/config-facturacion.js') %>"></script>

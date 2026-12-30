@@ -2,6 +2,7 @@
   // Cada pestaña se muestra solo a quien puede abrirla (el servidor igual protege cada ruta)
   const pestanasConfig = [
     { clave: 'negocio', ruta: '/configuracion', nombre: 'Negocio', permiso: ['configuracion', 'ver'] },
+    { clave: 'facturacion', ruta: '/configuracion/facturacion', nombre: 'Facturación', permiso: ['configuracion', 'ver'] },
     { clave: 'usuarios', ruta: '/configuracion/usuarios', nombre: 'Usuarios', permiso: ['configuracion', 'ver'] },
     { clave: 'roles', ruta: '/configuracion/roles', nombre: 'Roles y permisos', permiso: ['configuracion', 'ver'] },
     { clave: 'parametros', ruta: '/configuracion/parametros', nombre: 'Parámetros', permiso: ['parametros', 'ver'] },

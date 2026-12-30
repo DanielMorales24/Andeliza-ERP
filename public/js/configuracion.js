@@ -1,4 +1,4 @@
-// Configuración: negocio y facturación, usuarios, roles con su matriz de permisos y auditoría.
+// Configuración: negocio, usuarios, roles con su matriz de permisos y auditoría.
 // La interfaz solo ofrece lo que el servidor permite, pero quien decide es siempre el servidor.
 document.addEventListener('alpine:init', function () {
   const leer = function () { return JSON.parse(document.getElementById('datos-pagina').textContent); };
@@ -7,36 +7,19 @@ document.addEventListener('alpine:init', function () {
   // =============== NEGOCIO ===============
   Alpine.data('configNegocio', function () {
     return {
-      d: { negocio: {}, fiscal: null, modo: null, tasaPorDefecto: null, tasasImpuesto: [], hoy: '' },
+      d: { negocio: {} },
       n: { nombre: '', rtn: '', direccion: '', telefono: '', correo: '', logoPropio: false },
       logoVista: '',
       logoArchivo: null,
       quitarLogo: false,
       guardandoN: false,
       errN: '',
-      sar: false,
-      f: { cai: '', rango_inicio: '', rango_fin: '', fecha_limite: '', tasa: '', pie_legal: '' },
-      guardandoF: false,
-      errF: '',
 
       init() {
         this.d = leer();
         const b = this.d.negocio;
         this.n = { nombre: b.nombre || '', rtn: b.rtn || '', direccion: b.direccion || '', telefono: b.telefono || '', correo: b.correo || '', logoPropio: Boolean(b.logoPropio) };
         this.logoVista = b.logoUrl || '';
-        const fi = this.d.fiscal;
-        this.sar = Boolean(fi && fi.activo);
-        this.f = {
-          cai: fi ? fi.cai : '', rango_inicio: fi ? String(fi.rangoInicio) : '', rango_fin: fi ? String(fi.rangoFin) : '',
-          fecha_limite: fi ? fi.fechaLimite : '', tasa: String(fi ? fi.tasaPct : this.d.tasaPorDefecto), pie_legal: fi ? fi.pieLegal : '',
-        };
-      },
-
-      get modoTexto() {
-        const m = this.d.modo;
-        if (!m) return '';
-        if (m.modo === 'sar') return 'Modo actual: facturación con CAI del SAR. Quedan ' + m.restantes + ' números y vence el ' + (window.fechaTexto ? window.fechaTexto(m.fechaLimite) : m.fechaLimite) + '.';
-        return 'Modo actual: comprobantes internos' + (m.siguiente ? ' (el siguiente es ' + m.siguiente + ')' : '') + '.';
       },
 
       elegirLogo(ev) {
@@ -73,21 +56,6 @@ document.addEventListener('alpine:init', function () {
           this.errN = e.message;
         } finally {
           this.guardandoN = false;
-        }
-      },
-
-      async guardarFacturacion() {
-        this.errF = '';
-        this.guardandoF = true;
-        try {
-          const r = await api('/configuracion/facturacion', { method: 'PUT', body: Object.assign({ sar: this.sar }, this.sar ? this.f : {}) });
-          this.d.modo = r.modo;
-          this.d.fiscal = r.fiscal;
-          aviso(this.sar ? 'Facturación con CAI del SAR activada' : 'Facturación interna activada');
-        } catch (e) {
-          this.errF = e.message;
-        } finally {
-          this.guardandoF = false;
         }
       },
     };

@@ -205,9 +205,8 @@ describe('el primer consumidor: la tasa de impuesto de Configuración', () => {
 
   // Si falla: una tasa nueva del ISV (otra fila de parámetros) no aparecería en Configuración sin tocar el código.
   test('la lista de tasas sale de los parámetros vigentes', async () => {
-    const r = await admin.get('/configuracion');
-    const datos = JSON.parse(/<script type="application\/json" id="datos-pagina">([\s\S]*?)<\/script>/.exec(r.text)[1]);
-    expect(datos.tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
-    expect(datos.maestro.tasasImpuesto).toEqual(datos.tasasImpuesto);
+    const datosDe = async (ruta) => JSON.parse(/<script type="application\/json" id="datos-pagina">([\s\S]*?)<\/script>/.exec((await admin.get(ruta)).text)[1]);
+    expect((await datosDe('/configuracion')).maestro.tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
+    expect((await datosDe('/configuracion/facturacion')).tasasImpuesto.map((t) => t.valor)).toEqual([0, 15, 18]);
   });
 });

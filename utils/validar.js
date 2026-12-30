@@ -54,6 +54,12 @@ function numero(v, etiqueta, { min = 0, max = 999999999, defecto = 0 } = {}) {
   return Math.round(n * 100) / 100;
 }
 
+function enteroPositivo(valor, etiqueta) {
+  const n = Number(texto(valor));
+  if (!Number.isInteger(n) || n <= 0) throw new ErrorValidacion(`${etiqueta} debe ser un número entero mayor que cero.`);
+  return n;
+}
+
 // id opcional (selects de categoría, proveedor...)
 function idOpcional(v, etiqueta = 'El valor') {
   const t = texto(v);
@@ -119,5 +125,5 @@ function cuentaEfectivo(v, mensaje) {
 module.exports = {
   fechaISO, dinero, cuentaEfectivo,
   ErrorValidacion, texto, limitar, requerido, opcional, correo, rtn,
-  numero, idOpcional, eleccion, booleano, json,
+  numero, enteroPositivo, idOpcional, eleccion, booleano, json,
 };

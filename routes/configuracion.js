@@ -12,6 +12,7 @@ const { ErrorValidacion } = require('../utils/validar');
 const { TAMANO_MAXIMO } = require('../services/storageService');
 const C = require('../controllers/configuracion');
 const P = require('../controllers/parametros');
+const F = require('../controllers/facturacion');
 
 // El logo llega en memoria y se sube a Supabase Storage. El PDF solo admite PNG y JPEG.
 // storageService.validarImagen revisa después el tipo exacto, el peso (< 3 MB) y el contenido real.
@@ -29,10 +30,20 @@ const g = (accion) => [requireAuth, requirePermiso('configuracion', accion)];
 
 router.get('/', ...g('ver'), C.negocio);
 router.put('/negocio', ...g('editar'), subidaLogo.single('logo'), C.guardarNegocio);
-router.put('/facturacion', ...g('editar'), C.guardarFacturacion);
 router.put('/apariencia', ...g('editar'), C.guardarPaleta);      // Fase 6.5
 router.put('/regional', ...g('editar'), C.guardarRegional);
 router.put('/catalogo', ...g('editar'), C.guardarCatalogo);
+
+// Facturación (Fase B1): el CAI, los establecimientos y los puntos de emisión
+router.get('/facturacion', ...g('ver'), F.pagina);
+router.put('/facturacion', ...g('editar'), F.guardarFacturacion);
+router.post('/establecimientos', ...g('crear'), F.crearEstablecimiento);
+router.put('/establecimientos/:id(\\d+)', ...g('editar'), F.actualizarEstablecimiento);
+router.delete('/establecimientos/:id(\\d+)', ...g('eliminar'), F.eliminarEstablecimiento);
+router.post('/puntos-emision', ...g('crear'), F.crearPunto);
+router.put('/puntos-emision/:id(\\d+)', ...g('editar'), F.actualizarPunto);
+router.delete('/puntos-emision/:id(\\d+)', ...g('eliminar'), F.eliminarPunto);
+router.put('/puntos-emision/:id(\\d+)/predeterminado', ...g('editar'), F.elegirPunto);
 
 router.get('/usuarios', ...g('ver'), C.usuarios);
 router.get('/usuarios/datos', ...g('ver'), C.usuariosDatos);

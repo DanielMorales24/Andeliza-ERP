@@ -21,31 +21,14 @@ const aprobar = (fn) => async (req, res, next) => { try { await fn(req, res); } 
 
 function idDeRuta(req) { return Number(req.params.id); }
 
-function enteroPositivo(valor, etiqueta) {
-  const n = Number(V.texto(valor));
-  if (!Number.isInteger(n) || n <= 0) throw new V.ErrorValidacion(`${etiqueta} debe ser un número entero mayor que cero.`);
-  return n;
-}
-
 // ======================= NEGOCIO =======================
 
-const formatoFiscal = (f) => (f ? {
-  activo: f.activo, cai: f.cai, rangoInicio: f.rango_inicio, rangoFin: f.rango_fin, numeroActual: f.numero_actual,
-  fechaLimite: f.fecha_limite, tasaPct: Math.round(Number(f.tasa_impuesto) * 10000) / 100, pieLegal: f.pie_legal || '',
-} : null);
-
 const negocio = aprobar(async (req, res) => {
-  const [efectivo, fiscal, modo, usoUnidades, tasasImpuesto] = await Promise.all([
-    Negocio.obtener(), Negocio.fiscalParaFormulario(), Negocio.modoFacturacion(), Negocio.usoUnidades(), Parametros.tasasDeImpuestoVigentes(),
-  ]);
+  const [efectivo, usoUnidades, tasasImpuesto] = await Promise.all([Negocio.obtener(), Negocio.usoUnidades(), Parametros.tasasDeImpuestoVigentes()]);
   const datos = {
     negocio: { nombre: efectivo.nombre, rtn: efectivo.rtn, direccion: efectivo.direccion, telefono: efectivo.telefono, correo: efectivo.correo, logoUrl: efectivo.logoUrl, logoPropio: efectivo.logoPropio },
-    fiscal: formatoFiscal(fiscal),
-    modo,
-    tasaPorDefecto: Math.round(efectivo.tasaImpuesto * 10000) / 100,
     // Fase 6.5: lo que EXISTE (catálogo maestro) y lo que este negocio ELIGIÓ
     maestro: { ...Catalogo.paraVista(), tasasImpuesto },   // las tasas, de la tabla parametros (Fase A)
-    tasasImpuesto,
     catalogo: efectivo.catalogo,
     paletaId: efectivo.paletaId,
     regional: { moneda: efectivo.moneda, formatoFecha: efectivo.formatoFecha, zonaHoraria: efectivo.zonaHoraria, tasaImpuesto: Math.round(efectivo.tasaImpuesto * 10000) / 100 },
@@ -119,44 +102,6 @@ const guardarCatalogo = aprobar(async (req, res) => {
   res.json({ ok: true, catalogo: (await Negocio.obtener()).catalogo });
 });
 
-// El interruptor del SAR: encendido = se factura con CAI; apagado = comprobantes internos
-const guardarFacturacion = aprobar(async (req, res) => {
-  const sar = V.booleano(req.body.sar);
-
-  if (!sar) {
-    const habia = await Negocio.apagarFiscal();
-    if (habia) {
-      await Auditoria.registrar({ usuarioId: req.user.id, accion: 'desactivar_sar', entidad: 'configuracion_fiscal', descripcion: 'Desactivó la facturación con CAI del SAR: las ventas nuevas serán comprobantes internos', ip: req.ip });
-    }
-    return res.json({ ok: true, modo: await Negocio.modoFacturacion(), fiscal: formatoFiscal(await Negocio.fiscalParaFormulario()) });
-  }
-
-  const cai = V.requerido(req.body.cai, 'El CAI', 100).toUpperCase();
-  if (!/^[A-Z0-9]{6}(-[A-Z0-9]{6}){4}-[A-Z0-9]{2}$/.test(cai)) {
-    throw new V.ErrorValidacion('El CAI debe tener el formato XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX.');
-  }
-  const rangoInicio = enteroPositivo(req.body.rango_inicio, 'El inicio del rango');
-  const rangoFin = enteroPositivo(req.body.rango_fin, 'El fin del rango');
-  if (rangoFin < rangoInicio) throw new V.ErrorValidacion('El fin del rango no puede ser menor que el inicio.');
-  const fechaLimite = V.fechaISO(req.body.fecha_limite, 'La fecha límite');
-  if (!fechaLimite) throw new V.ErrorValidacion('La fecha límite de emisión es obligatoria.');
-  if (fechaLimite < hoyISO()) throw new V.ErrorValidacion('La fecha límite del CAI ya venció: no se puede activar un CAI vencido.');
-  // Solo una tasa vigente de la tabla parametros (Fase A): antes se escribía a mano, de 0 a 100
-  const tasaPct = Number(String(req.body.tasa === undefined || req.body.tasa === null ? '' : req.body.tasa).replace(',', '.'));
-  if (!(await Parametros.tasasDeImpuestoVigentes()).some((t) => t.valor === tasaPct)) {
-    throw new V.ErrorValidacion('La tasa de impuesto no es válida: elige una de las vigentes (Configuración, Parámetros).');
-  }
-  const pieLegal = V.opcional(req.body.pie_legal, 'El pie legal', 500);
-
-  const r = await Negocio.guardarFiscal({ cai, rangoInicio, rangoFin, fechaLimite, tasa: Math.round(tasaPct * 100) / 10000, pieLegal });
-  await Auditoria.registrar({
-    usuarioId: req.user.id, accion: 'activar_sar', entidad: 'configuracion_fiscal', entidadId: r.id,
-    descripcion: `${r.nuevo ? 'Activó un CAI nuevo' : 'Actualizó el CAI activo'} (${cai}, rango ${rangoInicio} a ${rangoFin}, vence ${fechaLimite})`,
-    detalles: { cai, rangoInicio, rangoFin, fechaLimite, tasaPct }, ip: req.ip,
-  });
-  res.json({ ok: true, modo: await Negocio.modoFacturacion(), fiscal: formatoFiscal(await Negocio.fiscalParaFormulario()) });
-});
-
 // ======================= USUARIOS =======================
 
 const prepararUsuario = (u) => ({ ...u, ultimo_acceso_texto: u.ultimo_acceso ? fechaHora(u.ultimo_acceso) : 'Nunca' });
@@ -179,7 +124,7 @@ const crearUsuario = aprobar(async (req, res) => {
     nombre: V.requerido(req.body.nombre, 'El nombre', 150),
     usuario: V.requerido(req.body.usuario, 'El usuario', 60),
     contrasena: String(req.body.contrasena || ''),
-    rolId: enteroPositivo(req.body.rol_id, 'El rol'),
+    rolId: V.enteroPositivo(req.body.rol_id, 'El rol'),
     debeCambiar: V.booleano(req.body.debe_cambiar, true),
   }, req.user.id);
   res.status(201).json({ ok: true, usuario: prepararUsuario((await Usuarios.listar()).find((u) => u.id === r.id)) });
@@ -187,7 +132,7 @@ const crearUsuario = aprobar(async (req, res) => {
 
 const actualizarUsuario = aprobar(async (req, res) => {
   const id = idDeRuta(req);
-  await Usuarios.actualizar(id, { nombre: V.requerido(req.body.nombre, 'El nombre', 150), rolId: enteroPositivo(req.body.rol_id, 'El rol') }, req.user.id);
+  await Usuarios.actualizar(id, { nombre: V.requerido(req.body.nombre, 'El nombre', 150), rolId: V.enteroPositivo(req.body.rol_id, 'El rol') }, req.user.id);
   res.json({ ok: true, usuario: prepararUsuario((await Usuarios.listar()).find((u) => u.id === id)) });
 });
 
@@ -273,7 +218,7 @@ const auditoriaDatos = aprobar(async (req, res) => {
 
 module.exports = {
   guardarPaleta, guardarRegional, guardarCatalogo,
-  negocio, guardarNegocio, guardarFacturacion,
+  negocio, guardarNegocio,
   usuarios, usuariosDatos, crearUsuario, actualizarUsuario, cambiarEstadoUsuario, generarCodigo,
   roles, rolesDatos, crearRol, actualizarRol, eliminarRol, permisosRol, guardarPermisosRol,
   auditoria, auditoriaDatos,
