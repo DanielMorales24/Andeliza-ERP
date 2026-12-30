@@ -18,6 +18,7 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [012](012-regimen-fiscal-e-impuestos.md) | El régimen es del negocio, el impuesto es del producto, y «no gravado» no es «exento» | Vigente (Fase B1) |
 | [013](013-isv-por-linea-y-por-tasa.md) | El ISV se redondea por tasa, se reparte entre las líneas y queda copiado en la venta | Vigente (Fase B1) |
 | [014](014-facturacion-dual.md) | Factura fiscal y comprobante interno conviven, y la elección siempre es explícita | Vigente (Fase B1) |
+| [015](015-isv-de-compras-y-su-anulacion.md) | El ISV de una compra es crédito fiscal solo con la factura completa, y anular la deshace al costo con que entró | Vigente (Fase B1) |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

@@ -140,6 +140,7 @@ BEGIN
   IF p_compra_id IS NOT NULL THEN
     SELECT * INTO v_compra FROM compras WHERE id = p_compra_id FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'La compra no existe.'; END IF;
+    IF v_compra.anulada THEN RAISE EXCEPTION 'La compra #% está anulada.', p_compra_id; END IF;
     IF v_compra.estado_pago <> 'P' THEN RAISE EXCEPTION 'La compra #% ya está pagada.', p_compra_id; END IF;
     v_saldo := ROUND(v_compra.total - COALESCE((SELECT SUM(monto) FROM pagos_proveedores WHERE compra_id = p_compra_id AND NOT anulado), 0), 2);
     v_fdoc  := v_compra.fecha;
