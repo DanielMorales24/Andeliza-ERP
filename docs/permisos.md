@@ -47,7 +47,7 @@ Este documento describe quién puede hacer qué en Andeliza ERP. **La matriz de 
 | Configuración | Eliminar (`configuracion.eliminar`) | Eliminar roles | ✔ | — | — | — |
 | Parámetros (Fase A) | Ver (`parametros.ver`) | Ver los parámetros legales y del negocio, con su historial y su fuente | ✔ | — | — | ✔ |
 | Parámetros (Fase A) | Editar (`parametros.editar`) | Registrar un valor nuevo de un parámetro o anular uno registrado por error | ✔ | — | — | ✔ |
-| | | **Total de permisos** | **29** | **24** | **7** | **5** |
+| | | **Total de permisos** | **31** | **24** | **7** | **7** |
 
 ### Resumen por módulo
 
