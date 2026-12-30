@@ -26,10 +26,21 @@ BEGIN
     RAISE EXCEPTION 'El establecimiento % necesita su dirección: se imprime en sus facturas.', NEW.codigo;
   END IF;
 
-  IF TG_OP = 'UPDATE' AND OLD.activo AND NOT NEW.activo AND EXISTS (
-    SELECT 1 FROM configuracion_negocio n JOIN puntos_emision p ON p.id = n.punto_emision_id WHERE p.establecimiento_id = NEW.id
+  IF TG_OP = 'INSERT' THEN RETURN NEW; END IF;
+
+  -- El código es parte del número de las facturas que ya se emitieron
+  IF NEW.codigo <> OLD.codigo AND EXISTS (
+    SELECT 1 FROM documentos_fiscales d JOIN puntos_emision p ON p.id = d.punto_emision_id WHERE p.establecimiento_id = OLD.id
   ) THEN
-    RAISE EXCEPTION 'El establecimiento % tiene el punto de emisión predeterminado: elige otro antes de desactivarlo.', NEW.codigo;
+    RAISE EXCEPTION 'El establecimiento % ya tiene facturas: su código no se cambia.', OLD.codigo;
+  END IF;
+  IF OLD.activo AND NOT NEW.activo THEN
+    IF EXISTS (SELECT 1 FROM configuracion_negocio n JOIN puntos_emision p ON p.id = n.punto_emision_id WHERE p.establecimiento_id = NEW.id) THEN
+      RAISE EXCEPTION 'El establecimiento % tiene el punto de emisión predeterminado: elige otro antes de desactivarlo.', NEW.codigo;
+    END IF;
+    IF EXISTS (SELECT 1 FROM configuracion_fiscal f JOIN puntos_emision p ON p.id = f.punto_emision_id WHERE f.activo AND p.establecimiento_id = NEW.id) THEN
+      RAISE EXCEPTION 'El establecimiento % tiene un CAI activo: apágalo antes de desactivarlo.', NEW.codigo;
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -50,13 +61,24 @@ BEGIN
     IF v_predeterminado THEN
       RAISE EXCEPTION 'El punto de emisión % es el predeterminado: elige otro antes de borrarlo.', OLD.codigo;
     END IF;
+    IF EXISTS (SELECT 1 FROM ventas WHERE punto_emision_id = OLD.id) OR EXISTS (SELECT 1 FROM configuracion_fiscal WHERE punto_emision_id = OLD.id) THEN
+      RAISE EXCEPTION 'El punto de emisión % ya se usó: no se borra, desactívalo.', OLD.codigo;
+    END IF;
     RETURN OLD;
   END IF;
   IF NEW.establecimiento_id <> OLD.establecimiento_id THEN
     RAISE EXCEPTION 'Un punto de emisión no se muda de establecimiento: crea otro en el establecimiento nuevo.';
   END IF;
-  IF v_predeterminado AND OLD.activo AND NOT NEW.activo THEN
-    RAISE EXCEPTION 'El punto de emisión % es el predeterminado: elige otro antes de desactivarlo.', NEW.codigo;
+  IF NEW.codigo <> OLD.codigo AND EXISTS (SELECT 1 FROM documentos_fiscales WHERE punto_emision_id = OLD.id) THEN
+    RAISE EXCEPTION 'El punto de emisión % ya tiene facturas: su código no se cambia.', OLD.codigo;
+  END IF;
+  IF OLD.activo AND NOT NEW.activo THEN
+    IF v_predeterminado THEN
+      RAISE EXCEPTION 'El punto de emisión % es el predeterminado: elige otro antes de desactivarlo.', NEW.codigo;
+    END IF;
+    IF EXISTS (SELECT 1 FROM configuracion_fiscal WHERE punto_emision_id = NEW.id AND activo) THEN
+      RAISE EXCEPTION 'El punto de emisión % tiene un CAI activo: apágalo antes de desactivarlo.', NEW.codigo;
+    END IF;
   END IF;
   RETURN NEW;
 END;

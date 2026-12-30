@@ -38,7 +38,27 @@
 -- ---------------------------------------------------------------------
 -- Semana 6: crear_venta recibe el método de pago (parámetro nuevo, al final y con valor por defecto, para que
 -- las llamadas anteriores sigan funcionando). Se elimina la firma vieja para que no queden dos versiones.
+-- Fase B1: p_opciones, igual, al final y con valor por defecto. Claves:
+--   tipo_documento     'fiscal' o 'interno'. Sin ella: fiscal si el negocio tiene un CAI activo, interno si no.
+--   punto_emision_id   sin ella, el punto predeterminado del negocio.
+-- Sin p_opciones es la llamada del código anterior a la Fase B1, y se comporta como antes.
 DROP FUNCTION IF EXISTS crear_venta(BIGINT, BIGINT, JSONB, NUMERIC, NUMERIC, NUMERIC, VARCHAR, VARCHAR);
+DROP FUNCTION IF EXISTS crear_venta(BIGINT, BIGINT, JSONB, NUMERIC, NUMERIC, NUMERIC, VARCHAR, VARCHAR, VARCHAR);
+
+-- Bloquea en orden de id los productos de una operación (y los componentes de sus kits). Todas las que mueven
+-- existencias lo hacen antes de tocar nada: si dos llevan los mismos productos en distinto orden, una espera a
+-- la otra en vez de trabarse las dos (deadlock).
+CREATE OR REPLACE FUNCTION bloquear_productos(p_ids BIGINT[])
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM 1 FROM productos
+    WHERE id = ANY(p_ids) OR id IN (SELECT producto_hijo_id FROM componentes_producto WHERE producto_padre_id = ANY(p_ids))
+    ORDER BY id
+      FOR UPDATE;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION crear_venta(
   p_cliente_id      BIGINT,
@@ -49,7 +69,8 @@ CREATE OR REPLACE FUNCTION crear_venta(
   p_total           NUMERIC,
   p_numero_factura  VARCHAR DEFAULT NULL,
   p_estado          VARCHAR DEFAULT 'P',
-  p_metodo_pago     VARCHAR DEFAULT NULL   -- efectivo | tarjeta | transferencia | cheque (solo ventas cobradas)
+  p_metodo_pago     VARCHAR DEFAULT NULL,  -- efectivo | tarjeta | transferencia | cheque (solo ventas cobradas)
+  p_opciones        JSONB   DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -68,6 +89,10 @@ DECLARE
   v_costo_unit   NUMERIC;
   v_metodo       VARCHAR;
   v_consumo      JSONB;     -- lo que un kit descontó de cada componente (para poder anular la venta con exactitud)
+  v_punto        BIGINT;
+  v_cai_id       BIGINT;
+  v_cai_viejo    BOOLEAN := FALSE;   -- CAI registrado por el código anterior, sin punto de emisión
+  v_hay_cai      BOOLEAN;
 BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
     RAISE EXCEPTION 'La venta no tiene productos.';
@@ -78,7 +103,6 @@ BEGIN
     RAISE EXCEPTION 'Los totales de la venta no cuadran: subtotal + impuesto debe ser igual al total.';
   END IF;
 
-  -- Modo de facturación: con CAI activo es fiscal, sin él es interno
   -- Método de pago: solo en ventas cobradas. Sin método se asume efectivo (lo que el sistema hacía antes).
   -- Una venta pendiente no lleva método: se registra en cada abono.
   IF p_estado = 'C' THEN
@@ -86,19 +110,33 @@ BEGIN
     PERFORM cuenta_metodo_pago(v_metodo);   -- valida que el método exista
   END IF;
 
-  v_tipo := CASE WHEN EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo = TRUE)
-                 THEN 'fiscal' ELSE 'interno' END;
+  -- Punto de emisión: el que se pida o el predeterminado, y tiene que estar abierto
+  v_punto := COALESCE((p_opciones->>'punto_emision_id')::BIGINT, (SELECT punto_emision_id FROM configuracion_negocio WHERE id = 1));
+  IF NOT COALESCE((SELECT p.activo AND e.activo FROM puntos_emision p JOIN establecimientos e ON e.id = p.establecimiento_id WHERE p.id = v_punto), FALSE) THEN
+    RAISE EXCEPTION 'El punto de emisión está inactivo o no existe: elige otro en Configuración, Facturación.';
+  END IF;
+
+  -- Fiscal o interna. Con un CAI activo lo normal es fiscal; la interna se pide.
+  v_hay_cai := EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo);
+  v_tipo := COALESCE(p_opciones->>'tipo_documento', CASE WHEN v_hay_cai THEN 'fiscal' ELSE 'interno' END);
+  IF v_tipo NOT IN ('fiscal', 'interno') THEN RAISE EXCEPTION 'El tipo de factura no es válido.'; END IF;
+  v_cai_viejo := p_opciones IS NULL AND EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo AND punto_emision_id IS NULL);
+
+  -- Los productos se bloquean antes que la numeración: así un punto de emisión solo hace fila en su propio CAI
+  PERFORM bloquear_productos(ARRAY(SELECT (x->>'producto_id')::BIGINT FROM jsonb_array_elements(p_items) x));
 
   IF p_numero_factura IS NOT NULL THEN
     v_factura := p_numero_factura;
-  ELSIF v_tipo = 'fiscal' THEN
+  ELSIF v_tipo = 'interno' THEN
+    v_factura := obtener_siguiente_numero_interno();
+  ELSIF v_cai_viejo THEN
     v_factura := obtener_siguiente_numero_fiscal();
   ELSE
-    v_factura := obtener_siguiente_numero_interno();
+    SELECT numero, cai_id INTO v_factura, v_cai_id FROM obtener_siguiente_numero_fiscal(v_punto, '01');
   END IF;
 
-  INSERT INTO ventas (cliente_id, usuario_id, subtotal, impuesto, total, estado, numero_factura, tipo_documento, metodo_pago)
-  VALUES (p_cliente_id, p_usuario_id, p_subtotal, p_impuesto, p_total, p_estado, v_factura, v_tipo, v_metodo)
+  INSERT INTO ventas (cliente_id, usuario_id, subtotal, impuesto, total, estado, numero_factura, tipo_documento, metodo_pago, punto_emision_id, configuracion_fiscal_id)
+  VALUES (p_cliente_id, p_usuario_id, p_subtotal, p_impuesto, p_total, p_estado, v_factura, v_tipo, v_metodo, v_punto, v_cai_id)
   RETURNING id INTO v_venta_id;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
@@ -199,12 +237,16 @@ BEGIN
 
   END LOOP;
 
+  IF v_cai_id IS NOT NULL THEN PERFORM emitir_documento_fiscal(v_venta_id); END IF;
+
   -- Partida de la venta (ingreso, impuesto, costo de ventas y caja o cuenta por cobrar)
   PERFORM contabilizar_venta(v_venta_id);
 
   INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id, detalles)
   VALUES (p_usuario_id, 'crear_venta', 'ventas', v_venta_id,
-          jsonb_build_object('numero_factura', v_factura, 'tipo_documento', v_tipo, 'total', p_total, 'metodo_pago', v_metodo));
+          jsonb_build_object('numero_factura', v_factura, 'tipo_documento', v_tipo, 'total', p_total, 'metodo_pago', v_metodo)
+          -- un comprobante interno habiendo CAI es una decisión de quien cobró: queda dicho
+          || CASE WHEN v_tipo = 'interno' AND v_hay_cai THEN '{"con_cai_activo": true}'::JSONB ELSE '{}'::JSONB END);
 
   RETURN jsonb_build_object('venta_id', v_venta_id, 'numero_factura', v_factura, 'tipo_documento', v_tipo);
 END;
@@ -244,6 +286,9 @@ BEGIN
   END IF;
 
   -- 1. El stock vuelve exactamente como salió
+  PERFORM bloquear_productos(ARRAY(
+    SELECT producto_id FROM detalle_venta WHERE venta_id = p_venta_id
+    UNION SELECT (x->>'producto_id')::BIGINT FROM detalle_venta dv, jsonb_array_elements(dv.componentes) x WHERE dv.venta_id = p_venta_id));
   FOR d IN
     SELECT dv.id, dv.producto_id, dv.variante_id, dv.cantidad, dv.componentes, p.es_compuesto
       FROM detalle_venta dv JOIN productos p ON p.id = dv.producto_id

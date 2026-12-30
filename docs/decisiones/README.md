@@ -13,6 +13,8 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [007](007-parametros-con-historial.md) | Los valores legales y del negocio viven en una tabla de parámetros con historial | Vigente (Fase A) |
 | [008](008-diseno-para-escalar.md) | Diseñar cada tabla y cada flujo para una empresa mediana, aunque hoy los use una pyme | Vigente (rige desde la Fase A) |
 | [009](009-alcance-despues-de-la-1-0.md) | Qué queda fuera del alcance después de la versión 1.0, y qué se prepara sin construir | Vigente |
+| [010](010-numeracion-sar-y-cai.md) | Numeración de 16 dígitos por punto de emisión, y un CAI vencido o agotado rechaza la factura | Vigente (Fase B1) |
+| [011](011-documento-fiscal.md) | El documento fiscal es una tabla aparte, con copia de lo que decía al emitirse | Vigente (Fase B1) |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

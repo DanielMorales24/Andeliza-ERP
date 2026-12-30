@@ -29,6 +29,8 @@ INSERT INTO usuarios (nombre, usuario, contrasena, rol_id) VALUES
 -- Datos del negocio (los mismos de client.config.js)
 UPDATE configuracion_negocio SET
   nombre    = 'SportCenter Demo',
+  razon_social   = 'SportCenter Demo S. de R.L.',
+  regimen_fiscal = 'registrado',
   rtn       = '08019999999999',
   direccion = 'Barrio Centro, San Pedro Sula, Cortés',
   telefono  = '2550-0000',
@@ -36,10 +38,11 @@ UPDATE configuracion_negocio SET
 WHERE id = 1;
 
 -- Configuración fiscal de prueba (CAI inventado, rango 1 a 500)
--- numero_actual = 0 porque es el último usado (rango_inicio - 1)
-INSERT INTO configuracion_fiscal (cai, rango_inicio, rango_fin, numero_actual, fecha_limite, tasa_impuesto, moneda, pie_legal)
-VALUES ('DEMO00-DEMO00-DEMO00-DEMO00-DEMO00-00', 1, 500, 0, CURRENT_DATE + 365, 0.1500, 'L',
-        'Gracias por su compra. La factura es beneficio de todos, exíjala.');
+-- Es del punto predeterminado (000-001). numero_actual = 0 porque es el último usado (primer_numero - 1)
+INSERT INTO configuracion_fiscal (cai, punto_emision_id, rango_inicio, rango_fin, primer_numero, numero_actual, fecha_limite, tasa_impuesto, moneda, pie_legal)
+SELECT 'DEMO00-DEMO00-DEMO00-DEMO00-DEMO00-00', punto_emision_id, 1, 500, 1, 0, CURRENT_DATE + 365, 0.1500, 'L',
+       'Gracias por su compra. La factura es beneficio de todos, exíjala.'
+  FROM configuracion_negocio WHERE id = 1;
 
 -- Categorías
 INSERT INTO categorias (nombre, descripcion) VALUES
