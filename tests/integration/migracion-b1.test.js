@@ -33,6 +33,7 @@ async function negocioDeLaFaseA({ tasa, cai = false, kit = false }) {
   const numero = (n) => (cai ? `AAAAAA-BBBBBB-CCCCCC-DDDDDD-EEEEEE-FF-${String(n).padStart(8, '0')}` : `INT-${String(n).padStart(6, '0')}`);
   await venta(numero(1), [['A', 33.33, 3]]);
   await venta(numero(2), [['A', 33.33, 1], ['B', 0.10, 3], ['C', 250, 1]]);
+  await q("WITH c AS (INSERT INTO compras (total) VALUES (230) RETURNING id) INSERT INTO detalle_compra (compra_id, producto_id, cantidad, precio_unitario, subtotal) SELECT c.id, p.id, 10, 23, 230 FROM c, productos p WHERE p.sku = 'A'");
 }
 const huella = () => q('SELECT id, numero_factura, tipo_documento, subtotal, impuesto, total, estado, creado_en FROM ventas ORDER BY id');
 const detalle = () => q('SELECT id, venta_id, producto_id, cantidad, precio_unitario, subtotal FROM detalle_venta ORDER BY id');
@@ -65,6 +66,14 @@ test('un negocio que nunca cobró ISV ni tuvo CAI queda no registrado y sigue co
   expect(await incluyenISV()).toBe(false);
   await vender(33.33, 0, '{}');           // el código nuevo
   await vender(33.33, 0, null);           // el código publicado
+});
+
+// Si falla: se inventaría un crédito fiscal que nadie declaró, o cambiaría lo que se debe a un proveedor.
+test('las compras anteriores conservan su total, sin ISV y sin crédito fiscal', async () => {
+  await negocioDeLaFaseA({ tasa: 0.15 });
+  await migrar();
+  expect(await q('SELECT subtotal::float, impuesto::float, total::float, acredita_isv, anulada FROM compras')).toEqual([{ subtotal: 230, impuesto: 0, total: 230, acredita_isv: false, anulada: false }]);
+  expect(await q('SELECT impuesto_id, base::float, impuesto::float FROM detalle_compra')).toEqual([{ impuesto_id: null, base: 230, impuesto: 0 }]);
 });
 
 // Si falla: un negocio registrado cambiaría lo que cobra, o su historial de ISV no sumaría lo declarado.
