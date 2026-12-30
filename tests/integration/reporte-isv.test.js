@@ -97,6 +97,18 @@ test('una anulación resta en el mes en que se anula y no toca el mes de la vent
   expect([...descuadre(r1), ...descuadre(r2)]).toEqual([]);
 });
 
+// Si falla: subir la tasa cambiaría lo declarado en los meses anteriores.
+test('cambiar la tasa no cambia el reporte de lo ya vendido', async () => {
+  const mes = await mesNuevo();
+  await vender(`${mes}-10`, [[camiseta, 1]]);
+  const antes = await Isv.reporte(mes);
+  const p = await B.valor("SELECT registrar_parametro('impuestos.isv_general', '0.16', hoy_negocio(), 'Fuente de prueba', NULL, $1)", [usuario]);
+  const despues = await Isv.reporte(mes);
+  await B.consulta('SELECT anular_parametro($1, $2, $3)', [p, 'Fin de la prueba', usuario]);
+  expect(antes.totales.ventas).toBe(30);
+  expect(despues).toEqual(antes);
+});
+
 // Si falla: el contador no sabría que hay ventas gravables sin ISV, o se declararían como si lo hubieran cobrado.
 test('las internas cobradas sin ISV no suman y se informan aparte; las que lo cobraron sí suman', async () => {
   const mes = await mesNuevo();

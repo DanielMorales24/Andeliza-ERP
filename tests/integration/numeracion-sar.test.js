@@ -377,4 +377,13 @@ describe('desde las pantallas', () => {
     await B.consulta("SELECT registrar_parametro('facturacion.imprimir_total_en_letras', 'true', hoy_negocio(), NULL, 'Prueba', NULL)");
     expect(await pdf()).toContain('Son: CIENTO QUINCE LEMPIRAS CON 00/100');
   });
+
+  // Si falla: al subir la tasa, una factura vieja se reimprimiría con la tasa nueva junto al ISV que sí se cobró.
+  test('después de cambiar la tasa, la factura se reimprime con la que tenía', async () => {
+    await activarCai();
+    const { venta_id: id } = await vender({ clienteId: cliente });
+    await B.consulta("SELECT registrar_parametro('impuestos.isv_general', '0.16', hoy_negocio(), 'Fuente de prueba', NULL, NULL)");
+    const r = await admin.get(`/facturas/${id}/pdf`).buffer().parse((res, listo) => { const t = []; res.on('data', (x) => t.push(x)); res.on('end', () => listo(null, Buffer.concat(t))); });
+    expect(textoDe(r.body)).toMatch(/Importe gravado 15 %\nL 100\.00\nISV 15 %\nL 15\.00\n/);
+  });
 });
