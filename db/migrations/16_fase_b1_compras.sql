@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS idx_compras_anuladas ON compras (anulada_en) WHERE an
 -- ---------------------------------------------------------------------
 -- 4. Cuentas por pagar: igual que en la migración 04, sin las compras anuladas
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE VIEW v_cxp AS
+CREATE OR REPLACE VIEW v_cxp WITH (security_invoker = true) AS
 SELECT x.*,
        COALESCE(x.fecha_vencimiento, x.fecha_doc + n.dias_credito)             AS vence,
        (x.fecha_vencimiento IS NULL)                                           AS plazo_estimado,
