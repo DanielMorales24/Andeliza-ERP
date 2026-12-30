@@ -65,6 +65,7 @@ npm run migrar -- --linea-base 11 --confirmar "Nombre del negocio"   # una sola 
 | 10 | `migrations/10_migracion_semana9_telegram.sql` | La tabla `telegram_suscriptores` ([ADR 004](../docs/decisiones/004-notificaciones-telegram.md)) |
 | 11 | `migrations/11_migracion_semana9_duenos.sql` | El chat de Telegram de cada administrador para las alertas de ventas ([ADR 005](../docs/decisiones/005-alertas-duenos-telegram.md)) |
 | 12 | `migrations/12_fase_a_parametros.sql` | Fase A: parámetros legales y del negocio con historial (`parametros_definicion`, `parametros`), los permisos `parametros.ver` y `parametros.editar` y las tasas del ISV con su fuente ([ADR 007](../docs/decisiones/007-parametros-con-historial.md)) |
+| 13 | `migrations/13_fase_b1_establecimientos.sql` | Fase B1: `establecimientos` y `puntos_emision` (los dos primeros grupos del número de factura), con 000 Casa matriz y 001 de fábrica, y el punto predeterminado del negocio |
 | — | `funciones/05_parametros.sql` … `funciones/70_seguridad_usuarios.sql` | Las funciones por módulo: parámetros, facturación, ventas, contabilidad, ingresos y gastos, compras, CxC y CxP, y seguridad de usuarios. Hasta la Fase A estaban todas en `functions.sql` |
 | — | `seguridad.sql` | RLS en todas las tablas, vistas con `security_invoker`, sin permisos para la Data API y funciones que solo ejecuta su dueño |
 | Después | `seed.sql` **o** `seed-produccion.sql` | Datos de desarrollo o datos mínimos de un cliente (ver arriba). Se corre a mano, en el SQL Editor |
