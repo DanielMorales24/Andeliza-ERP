@@ -44,7 +44,8 @@ async function idPorClave(clave) {
 // nunca con lo que diga el navegador.
 //   items: [{ producto_id, variante_id|null, cantidad }]  (ya validados y sin repetidos)
 //   clave: identificador del cobro; si se repite devuelve la venta que ya existe
-async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVencimiento, metodoPago = null }) {
+//   tipo: 'fiscal' o 'interno'; sin él, la base decide (fiscal si hay un CAI activo)
+async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVencimiento, metodoPago = null, tipo = null }) {
   if (clave) {
     const existente = await idPorClave(clave);
     if (existente) return { venta: await obtener(existente), repetida: true };
@@ -87,8 +88,9 @@ async function crear({ clienteId, usuarioId, items, pendiente, clave, fechaVenci
   try {
     const resultado = await db.transaccion(async (cx) => {
       const r = await cx.query(
-        'SELECT crear_venta($1, $2, $3::jsonb, $4, $5, $6, NULL, $7, $8) AS resultado',
-        [clienteId, usuarioId, JSON.stringify(lineas), t.subtotal, t.impuesto, t.total, pendiente ? 'P' : 'C', pendiente ? null : metodoPago]
+        'SELECT crear_venta($1, $2, $3::jsonb, $4, $5, $6, NULL, $7, $8, $9::jsonb) AS resultado',
+        [clienteId, usuarioId, JSON.stringify(lineas), t.subtotal, t.impuesto, t.total, pendiente ? 'P' : 'C', pendiente ? null : metodoPago,
+         JSON.stringify(tipo ? { tipo_documento: tipo } : {})]
       );
       const v = r.rows[0].resultado;
       if (clave) await cx.query('UPDATE ventas SET clave_cliente = $1 WHERE id = $2', [clave, v.venta_id]);

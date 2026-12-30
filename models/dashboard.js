@@ -3,7 +3,7 @@
 // Cada bloque se consulta solo si la persona tiene permiso para verlo (ver el parámetro "ve").
 const db = require('../db');
 const config = require('../client.config');
-const Negocio = require('./negocio');
+const Fiscal = require('./fiscal');
 const Ventas = require('./ventas');
 const Contab = require('./contabilidad');
 const Est = require('./estadisticas');
@@ -56,7 +56,8 @@ function horaLocal() {
 // Alertas del CAI según lo que queda de números y de días
 function alertaFacturacion(fa, puedeConfigurar) {
   if (!fa || fa.modo !== 'sar') return null;
-  const enlace = puedeConfigurar ? { href: '/configuracion', texto: 'Ir a Configuración' } : null;
+  const enlace = puedeConfigurar ? { href: '/configuracion/facturacion', texto: 'Ir a Facturación' } : null;
+  if (fa.sinCai) return { nivel: 'urgente', titulo: 'Punto de emisión sin CAI', texto: `El punto ${fa.punto} no tiene un CAI activo. No se podrá facturar con él hasta registrarlo.`, enlace };
   if (fa.dias < 0) return { nivel: 'urgente', titulo: 'CAI vencido', texto: `La fecha límite de emisión venció el ${fecha(fa.fechaLimite)}. No se podrá facturar hasta registrar un nuevo CAI.`, enlace };
   if (fa.restantes <= 0) return { nivel: 'urgente', titulo: 'Rango de facturas agotado', texto: 'Se agotó el rango de numeración. No se podrá facturar hasta registrar un nuevo rango.', enlace };
   if (fa.restantes <= UMBRAL.numeros) return { nivel: 'urgente', titulo: 'Quedan pocas facturas del CAI', texto: `Quedan solo ${fa.restantes} ${fa.restantes === 1 ? 'número' : 'números'} del rango autorizado.`, enlace };
@@ -79,7 +80,7 @@ async function panel(user, ve) {
     Est.kpis(hoy, hoy), Est.kpis(ayer, ayer), Est.kpis(inicioMes, hoy),
     Est.serie(sumarDias(hoy, -29), hoy, null, null, 'dia'),
     Est.topProductos(inicioMes, hoy, null, null, 5),
-    stockBajo(), facturasPendientes(), Negocio.modoFacturacion(),
+    stockBajo(), facturasPendientes(), Fiscal.modoFacturacion(),
     ve.finanzas ? Est.cuentasPorCobrar() : null,
     ve.finanzas ? Contab.estado() : null,
     ve.inventario ? totalProductos() : null,

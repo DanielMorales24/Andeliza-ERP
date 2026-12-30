@@ -3,72 +3,93 @@
 // lo que llega y se deja en la auditoría quién cambió qué.
 const V = require('../utils/validar');
 const Negocio = require('../models/negocio');
+const Fiscal = require('../models/fiscal');
 const Establecimientos = require('../models/establecimientos');
 const Auditoria = require('../models/auditoria');
-const Parametros = require('../models/parametros');
-const { hoyISO } = require('../utils/formato');
+const { hoyISO, fecha } = require('../utils/formato');
 
 const aprobar = (fn) => async (req, res, next) => { try { await fn(req, res); } catch (err) { next(err); } };
 const auditar = (req, accion, entidad, entidadId, descripcion, detalles) => Auditoria.registrar({ usuarioId: req.user.id, accion, entidad, entidadId, descripcion, detalles, ip: req.ip });
 
 // ======================= CAI =======================
 
-const formatoFiscal = (f) => (f ? {
-  activo: f.activo, cai: f.cai, rangoInicio: f.rango_inicio, rangoFin: f.rango_fin, numeroActual: f.numero_actual,
-  fechaLimite: f.fecha_limite, tasaPct: Math.round(Number(f.tasa_impuesto) * 10000) / 100, pieLegal: f.pie_legal || '',
-} : null);
+const dieciseis = (prefijo, n) => `${prefijo}-${String(n).padStart(8, '0')}`;
+const formatoCai = (f) => {
+  const numero = (n) => (f.prefijo ? dieciseis(f.prefijo, n) : String(n));
+  return {
+    id: f.id, cai: f.cai, activo: f.activo, puntoId: f.punto_emision_id, prefijo: f.prefijo, punto: f.punto || '',
+    rangoInicio: numero(f.rango_inicio), rangoFin: numero(f.rango_fin), restantes: f.restantes,
+    proximo: f.restantes > 0 ? numero(f.numero_actual + 1) : null,
+    fechaLimite: f.fecha_limite, fechaTexto: fecha(f.fecha_limite), dias: f.dias, pieLegal: f.pie_legal || '',
+    usado: f.usado === true, anterior: f.punto_emision_id === null,   // registrado antes de la Fase B1: solo historial
+  };
+};
+const estadoCais = async () => ({ ok: true, cais: (await Fiscal.listarCais()).map(formatoCai), modo: await Fiscal.modoFacturacion() });
 
 const pagina = aprobar(async (req, res) => {
-  const [efectivo, fiscal, modo, tasasImpuesto, establecimientos] = await Promise.all([
-    Negocio.obtener(), Negocio.fiscalParaFormulario(), Negocio.modoFacturacion(), Parametros.tasasDeImpuestoVigentes(), Establecimientos.listar(),
-  ]);
+  const [efectivo, cais, establecimientos] = await Promise.all([Negocio.obtener(), estadoCais(), Establecimientos.listar()]);
   res.render('configuracion/facturacion', {
     titulo: 'Configuración', seccion: 'facturacion',
-    datos: {
-      fiscal: formatoFiscal(fiscal), modo, tasasImpuesto, establecimientos,
-      tasaPorDefecto: Math.round(efectivo.tasaImpuesto * 10000) / 100,
-      direccionNegocio: efectivo.direccion || '',
-      hoy: hoyISO(),
-    },
+    datos: { cais: cais.cais, modo: cais.modo, establecimientos, regimen: efectivo.regimenFiscal, direccionNegocio: efectivo.direccion || '', hoy: hoyISO() },
   });
 });
 
-// El interruptor del SAR: encendido = se factura con CAI; apagado = comprobantes internos
-const guardarFacturacion = aprobar(async (req, res) => {
-  const sar = V.booleano(req.body.sar);
-
-  if (!sar) {
-    const habia = await Negocio.apagarFiscal();
-    if (habia) {
-      await Auditoria.registrar({ usuarioId: req.user.id, accion: 'desactivar_sar', entidad: 'configuracion_fiscal', descripcion: 'Desactivó la facturación con CAI del SAR: las ventas nuevas serán comprobantes internos', ip: req.ip });
-    }
-    return res.json({ ok: true, modo: await Negocio.modoFacturacion(), fiscal: formatoFiscal(await Negocio.fiscalParaFormulario()) });
+// Un número del rango, como lo entrega el SAR (000-001-01-00000001) o solo su correlativo (1). Con el número
+// completo se comprueba que el CAI sea del punto elegido: es el error más fácil de cometer al copiarlo.
+function correlativo(valor, etiqueta, prefijo) {
+  const t = V.texto(valor);
+  const partes = /^(\d{3}-\d{3}-\d{2})-(\d{8})$/.exec(t);
+  if (partes && partes[1] !== prefijo) {
+    throw new V.ErrorValidacion(`${etiqueta} (${t}) no es del punto de emisión elegido: sus números empiezan por ${prefijo}.`);
   }
+  return V.enteroPositivo(partes ? partes[2] : t, etiqueta);
+}
 
-  const cai = V.requerido(req.body.cai, 'El CAI', 100).toUpperCase();
+async function datosCai(b) {
+  const puntoId = V.idOpcional(b.punto_emision_id, 'El punto de emisión');
+  const punto = (await Establecimientos.listar()).flatMap((e) => e.puntos).find((p) => p.id === puntoId);
+  if (!punto) throw new V.ErrorValidacion('Elige el punto de emisión del CAI.');
+  const prefijo = `${punto.prefijo}-01`;
+  const cai = V.requerido(b.cai, 'El CAI', 100).toUpperCase();
   if (!/^[A-Z0-9]{6}(-[A-Z0-9]{6}){4}-[A-Z0-9]{2}$/.test(cai)) {
     throw new V.ErrorValidacion('El CAI debe tener el formato XXXXXX-XXXXXX-XXXXXX-XXXXXX-XXXXXX-XX.');
   }
-  const rangoInicio = V.enteroPositivo(req.body.rango_inicio, 'El inicio del rango');
-  const rangoFin = V.enteroPositivo(req.body.rango_fin, 'El fin del rango');
+  const rangoInicio = correlativo(b.rango_inicio, 'El inicio del rango', prefijo);
+  const rangoFin = correlativo(b.rango_fin, 'El fin del rango', prefijo);
   if (rangoFin < rangoInicio) throw new V.ErrorValidacion('El fin del rango no puede ser menor que el inicio.');
-  const fechaLimite = V.fechaISO(req.body.fecha_limite, 'La fecha límite');
-  if (!fechaLimite) throw new V.ErrorValidacion('La fecha límite de emisión es obligatoria.');
-  if (fechaLimite < hoyISO()) throw new V.ErrorValidacion('La fecha límite del CAI ya venció: no se puede activar un CAI vencido.');
-  // Solo una tasa vigente de la tabla parametros (Fase A): antes se escribía a mano, de 0 a 100
-  const tasaPct = Number(String(req.body.tasa === undefined || req.body.tasa === null ? '' : req.body.tasa).replace(',', '.'));
-  if (!(await Parametros.tasasDeImpuestoVigentes()).some((t) => t.valor === tasaPct)) {
-    throw new V.ErrorValidacion('La tasa de impuesto no es válida: elige una de las vigentes (Configuración, Parámetros).');
+  if (rangoFin > 99999999) throw new V.ErrorValidacion('El correlativo tiene ocho dígitos como máximo.');
+  const primerNumero = V.texto(b.primer_numero) ? correlativo(b.primer_numero, 'El próximo número a emitir', prefijo) : rangoInicio;
+  if (primerNumero < rangoInicio || primerNumero > rangoFin) {
+    throw new V.ErrorValidacion(`El próximo número a emitir debe estar dentro del rango autorizado (${rangoInicio} a ${rangoFin}).`);
   }
-  const pieLegal = V.opcional(req.body.pie_legal, 'El pie legal', 500);
+  const fechaLimite = V.fechaISO(b.fecha_limite, 'La fecha límite');
+  if (!fechaLimite) throw new V.ErrorValidacion('La fecha límite de emisión es obligatoria.');
+  if (fechaLimite < hoyISO()) throw new V.ErrorValidacion('La fecha límite del CAI ya venció: no se puede usar.');
+  return { puntoId, prefijo, cai, rangoInicio, rangoFin, primerNumero, fechaLimite, pieLegal: V.opcional(b.pie_legal, 'El pie legal', 500) };
+}
+const describir = (d) => `${d.cai}, del ${dieciseis(d.prefijo, d.rangoInicio)} al ${dieciseis(d.prefijo, d.rangoFin)}, vence ${d.fechaLimite}`;
 
-  const r = await Negocio.guardarFiscal({ cai, rangoInicio, rangoFin, fechaLimite, tasa: Math.round(tasaPct * 100) / 10000, pieLegal });
-  await Auditoria.registrar({
-    usuarioId: req.user.id, accion: 'activar_sar', entidad: 'configuracion_fiscal', entidadId: r.id,
-    descripcion: `${r.nuevo ? 'Activó un CAI nuevo' : 'Actualizó el CAI activo'} (${cai}, rango ${rangoInicio} a ${rangoFin}, vence ${fechaLimite})`,
-    detalles: { cai, rangoInicio, rangoFin, fechaLimite, tasaPct }, ip: req.ip,
-  });
-  res.json({ ok: true, modo: await Negocio.modoFacturacion(), fiscal: formatoFiscal(await Negocio.fiscalParaFormulario()) });
+const crearCai = aprobar(async (req, res) => {
+  const d = await datosCai(req.body);
+  const r = await Fiscal.crearCai(d);
+  await auditar(req, 'activar_sar', 'configuracion_fiscal', r.id, `Activó un CAI nuevo (${describir(d)})`, d);
+  res.json(await estadoCais());
+});
+
+const actualizarCai = aprobar(async (req, res) => {
+  const d = await datosCai(req.body);
+  const r = await Fiscal.actualizarCai(Number(req.params.id), d);
+  if (!r) return res.status(404).json({ error: 'No se encontró el CAI.' });
+  await auditar(req, 'actualizar_cai', 'configuracion_fiscal', r.id, `Corrigió un CAI (${describir(d)})`, d);
+  res.json(await estadoCais());
+});
+
+const cambiarEstadoCai = aprobar(async (req, res) => {
+  const activo = V.booleano(req.body.activo);
+  const r = await Fiscal.cambiarEstadoCai(Number(req.params.id), activo);
+  if (!r) return res.status(404).json({ error: 'No se encontró el CAI.' });
+  await auditar(req, activo ? 'activar_sar' : 'desactivar_sar', 'configuracion_fiscal', r.id, `${activo ? 'Activó' : 'Apagó'} el CAI ${r.cai}`);
+  res.json(await estadoCais());
 });
 
 // ======================= ESTABLECIMIENTOS Y PUNTOS DE EMISIÓN =======================
@@ -147,7 +168,7 @@ const elegirPunto = aprobar(async (req, res) => {
 });
 
 module.exports = {
-  pagina, guardarFacturacion,
+  pagina, crearCai, actualizarCai, cambiarEstadoCai,
   crearEstablecimiento, actualizarEstablecimiento, eliminarEstablecimiento,
   crearPunto, actualizarPunto, eliminarPunto, elegirPunto,
 };

@@ -22,6 +22,8 @@
   if (fa) {
     if (fa.modo === 'interno') {
       tarjetas.push({ icono: 'receipt', etiqueta: 'Facturación interna', valor: fa.siguiente || '—', detalle: 'Siguiente comprobante. Sin CAI activo, las ventas usan numeración propia.', tono: 'gris', id: 'facturacion' });
+    } else if (fa.sinCai) {
+      tarjetas.push({ icono: 'receipt', etiqueta: 'Facturación con CAI', valor: 'Sin CAI', detalle: 'El punto ' + fa.punto + ' no tiene un CAI activo. No se podrá facturar con él hasta registrarlo.', tono: 'rojo', id: 'facturacion' });
     } else {
       const venc = fa.dias < 0; const agot = fa.restantes <= 0; const urg = venc || agot || fa.restantes <= 5 || fa.dias <= 7;
       tarjetas.push({

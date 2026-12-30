@@ -31,6 +31,7 @@ const ACCIONES = [
   { clave: 'eliminar', etiqueta: 'Eliminar' },
   { clave: 'ver_propias', etiqueta: 'Solo propias' },
   { clave: 'anular', etiqueta: 'Anular' },
+  { clave: 'factura_interna', etiqueta: 'Factura interna' },
 ];
 
 function crearUsuarioSesion(f) {

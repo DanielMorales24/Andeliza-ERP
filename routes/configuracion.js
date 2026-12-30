@@ -36,7 +36,9 @@ router.put('/catalogo', ...g('editar'), C.guardarCatalogo);
 
 // Facturación (Fase B1): el CAI, los establecimientos y los puntos de emisión
 router.get('/facturacion', ...g('ver'), F.pagina);
-router.put('/facturacion', ...g('editar'), F.guardarFacturacion);
+router.post('/cai', ...g('editar'), F.crearCai);
+router.put('/cai/:id(\\d+)', ...g('editar'), F.actualizarCai);
+router.put('/cai/:id(\\d+)/activo', ...g('editar'), F.cambiarEstadoCai);
 router.post('/establecimientos', ...g('crear'), F.crearEstablecimiento);
 router.put('/establecimientos/:id(\\d+)', ...g('editar'), F.actualizarEstablecimiento);
 router.delete('/establecimientos/:id(\\d+)', ...g('eliminar'), F.eliminarEstablecimiento);

@@ -29,10 +29,14 @@ function traducirErrorDB(err) {
     if (c.startsWith('variantes_producto_producto_id_nombre')) return 'Ya existe una variante con ese nombre en este producto.';
     if (c === 'categorias_nombre_key') return 'Ya existe una categoría con ese nombre.';
     if (c === 'establecimientos_codigo_key') return 'Ya existe un establecimiento con ese código.';
+    if (c === 'uq_configuracion_fiscal_activo') return 'Ese punto de emisión ya tiene un CAI activo: apágalo antes de activar otro.';
     if (c === 'puntos_emision_establecimiento_id_codigo_key') return 'Ese establecimiento ya tiene un punto de emisión con ese código.';
     return 'Ya existe un registro con esos datos.';
   }
   if (err.code === '23503') return 'Uno de los datos elegidos (categoría, proveedor o producto) ya no existe.';
+  if (err.code === '23P01' && err.constraint === 'exc_configuracion_fiscal_numeros') {
+    return 'Ese rango repite números que otro CAI de este punto ya usó: el próximo número a emitir tiene que ser posterior al último usado.';
+  }
   if (err.code === '22003') return 'Un número es demasiado grande.';
   return null;
 }

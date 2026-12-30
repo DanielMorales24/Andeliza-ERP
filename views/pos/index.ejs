@@ -244,8 +244,15 @@
 
         <!-- Totales y cobro -->
         <footer class="border-t border-borde bg-white px-4 pb-4 pt-3" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px))">
+          <%# Fase B1: fiscal o interna. Solo con un CAI activo y el permiso pos.factura_interna; si no, no hay nada que elegir %>
+          <div class="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-fondo p-1 text-sm" role="radiogroup" aria-label="Tipo de comprobante" x-show="d.facturacion && d.facturacion.puedeElegir" x-cloak>
+            <template x-for="o in [['fiscal', 'Factura fiscal'], ['interna', 'Comprobante interno']]" :key="o[0]">
+              <button type="button" role="radio" :aria-checked="tipoFactura === o[0]" class="h-9 rounded-md px-2 font-medium transition"
+                      :class="tipoFactura === o[0] ? 'bg-white text-primario shadow-sm' : 'text-gray-600'" @click="tipoFactura = o[0]; cambioDatos()" x-text="o[1]"></button>
+            </template>
+          </div>
           <p class="mb-2 flex items-center gap-1.5 text-xs" :class="avisoFacturacion ? 'text-amber-700' : 'text-gray-500'" x-show="etiquetaFacturacion">
-            <span class="inline-block h-1.5 w-1.5 rounded-full" :class="avisoFacturacion ? 'bg-amber-500' : (d.facturacion && d.facturacion.modo === 'interno' ? 'bg-gray-400' : 'bg-emerald-500')"></span>
+            <span class="inline-block h-1.5 w-1.5 rounded-full" :class="avisoFacturacion ? 'bg-amber-500' : (tipoFactura === 'interna' ? 'bg-gray-400' : 'bg-emerald-500')"></span>
             <span x-text="etiquetaFacturacion"></span>
           </p>
 

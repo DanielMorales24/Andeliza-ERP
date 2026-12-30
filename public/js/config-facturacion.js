@@ -5,12 +5,9 @@ document.addEventListener('alpine:init', function () {
 
   Alpine.data('configFacturacion', function () {
     return {
-      d: { fiscal: null, modo: null, tasaPorDefecto: null, tasasImpuesto: [], direccionNegocio: '', hoy: '' },
-      sar: false,
-      f: { cai: '', rango_inicio: '', rango_fin: '', fecha_limite: '', tasa: '', pie_legal: '' },
-      guardandoF: false,
-      errF: '',
-
+      d: { modo: null, regimen: '', direccionNegocio: '', hoy: '' },
+      cais: [],
+      fc: null,             // el formulario del CAI
       establecimientos: [],
       ventana: null,        // 'establecimiento' o 'punto'
       v: {},
@@ -19,34 +16,56 @@ document.addEventListener('alpine:init', function () {
 
       init() {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
+        this.cais = this.d.cais;
         this.establecimientos = this.d.establecimientos;
-        const fi = this.d.fiscal;
-        this.sar = Boolean(fi && fi.activo);
-        this.f = {
-          cai: fi ? fi.cai : '', rango_inicio: fi ? String(fi.rangoInicio) : '', rango_fin: fi ? String(fi.rangoFin) : '',
-          fecha_limite: fi ? fi.fechaLimite : '', tasa: String(fi ? fi.tasaPct : this.d.tasaPorDefecto), pie_legal: fi ? fi.pieLegal : '',
-        };
       },
 
+      // ---------- CAI ----------
       get modoTexto() {
         const m = this.d.modo;
         if (!m) return '';
-        if (m.modo === 'sar') return 'Modo actual: facturación con CAI del SAR. Quedan ' + m.restantes + ' números y vence el ' + window.fechaTexto(m.fechaLimite) + '.';
-        return 'Modo actual: comprobantes internos' + (m.siguiente ? ' (el siguiente es ' + m.siguiente + ')' : '') + '.';
+        if (m.modo === 'interno') return 'Las ventas salen con comprobante interno. El siguiente es ' + m.siguiente + '.';
+        if (m.sinCai) return 'El punto predeterminado (' + m.punto + ') no tiene un CAI activo: la caja no puede dar facturas hasta que lo tenga.';
+        return 'Las ventas salen con factura del SAR. La siguiente es ' + m.siguiente + '.';
       },
-
-      async guardarFacturacion() {
-        this.errF = '';
-        this.guardandoF = true;
+      get puntos() {
+        return this.establecimientos.filter(function (e) { return e.activo; })
+          .reduce(function (todos, e) { return todos.concat(e.puntos.filter(function (p) { return p.activo; })); }, []);
+      },
+      ejemplo(n) {
+        const id = this.fc.punto_emision_id;
+        const p = this.puntos.find(function (x) { return String(x.id) === id; });
+        return p ? p.prefijo + '-01-' + String(n).padStart(8, '0') : '';
+      },
+      abrirCai(k) {
+        this.err = '';
+        const predeterminado = this.puntos.find(function (p) { return p.predeterminado; }) || this.puntos[0];
+        this.fc = k
+          ? { id: k.id, punto_emision_id: String(k.puntoId), cai: k.cai, rango_inicio: k.rangoInicio, rango_fin: k.rangoFin, primer_numero: k.proximo || '', fecha_limite: k.fechaLimite, pie_legal: k.pieLegal }
+          : { id: null, punto_emision_id: String(predeterminado.id), cai: '', rango_inicio: '', rango_fin: '', primer_numero: '', fecha_limite: '', pie_legal: '' };
+        this.$nextTick(function () { document.getElementById('c-cai').focus(); });
+      },
+      recibirCais(r) { this.cais = r.cais; this.d.modo = r.modo; },
+      async guardarCai() {
+        this.err = '';
+        this.guardando = true;
         try {
-          const r = await api('/configuracion/facturacion', { method: 'PUT', body: Object.assign({ sar: this.sar }, this.sar ? this.f : {}) });
-          this.d.modo = r.modo;
-          this.d.fiscal = r.fiscal;
-          aviso(this.sar ? 'Facturación con CAI del SAR activada' : 'Facturación interna activada');
+          this.recibirCais(await api('/configuracion/cai' + (this.fc.id ? '/' + this.fc.id : ''), { method: this.fc.id ? 'PUT' : 'POST', body: this.fc }));
+          this.fc = null;
+          aviso('CAI guardado');
         } catch (e) {
-          this.errF = e.message;
+          this.err = e.message;
         } finally {
-          this.guardandoF = false;
+          this.guardando = false;
+        }
+      },
+      async estadoCai(k) {
+        if (k.activo && !window.confirm('¿Apagar este CAI? Mientras no haya otro activo en el punto, sus ventas no saldrán con factura del SAR.')) return;
+        try {
+          this.recibirCais(await api('/configuracion/cai/' + k.id + '/activo', { method: 'PUT', body: { activo: !k.activo } }));
+          aviso(k.activo ? 'CAI apagado' : 'CAI activado');
+        } catch (e) {
+          aviso(e.message, 'error');
         }
       },
 
@@ -69,7 +88,7 @@ document.addEventListener('alpine:init', function () {
         this.ventana = que;
         this.$nextTick(function () { document.getElementById('e-codigo').focus(); });
       },
-      cerrar() { if (!this.guardando) { this.ventana = null; this.err = ''; } },
+      cerrar() { if (!this.guardando) { this.ventana = null; this.fc = null; this.err = ''; } },
 
       async guardar() {
         this.err = '';

@@ -8,7 +8,7 @@ document.addEventListener('alpine:init', function () {
   Alpine.data('configNegocio', function () {
     return {
       d: { negocio: {} },
-      n: { nombre: '', rtn: '', direccion: '', telefono: '', correo: '', logoPropio: false },
+      n: { nombre: '', razon_social: '', rtn: '', direccion: '', telefono: '', correo: '', logoPropio: false },
       logoVista: '',
       logoArchivo: null,
       quitarLogo: false,
@@ -18,7 +18,7 @@ document.addEventListener('alpine:init', function () {
       init() {
         this.d = leer();
         const b = this.d.negocio;
-        this.n = { nombre: b.nombre || '', rtn: b.rtn || '', direccion: b.direccion || '', telefono: b.telefono || '', correo: b.correo || '', logoPropio: Boolean(b.logoPropio) };
+        this.n = { nombre: b.nombre || '', razon_social: b.razonSocial || '', rtn: b.rtn || '', direccion: b.direccion || '', telefono: b.telefono || '', correo: b.correo || '', logoPropio: Boolean(b.logoPropio) };
         this.logoVista = b.logoUrl || '';
       },
 
@@ -43,7 +43,7 @@ document.addEventListener('alpine:init', function () {
         this.guardandoN = true;
         try {
           const fd = new FormData();
-          ['nombre', 'rtn', 'direccion', 'telefono', 'correo'].forEach((k) => fd.append(k, this.n[k] || ''));
+          ['nombre', 'razon_social', 'rtn', 'direccion', 'telefono', 'correo'].forEach((k) => fd.append(k, this.n[k] || ''));
           if (this.logoArchivo) fd.append('logo', this.logoArchivo);
           if (this.quitarLogo) fd.append('quitar_logo', 'true');
           const r = await api('/configuracion/negocio', { method: 'PUT', formData: fd });

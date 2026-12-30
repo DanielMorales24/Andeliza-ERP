@@ -1,9 +1,10 @@
 // Arma los datos de un documento (factura, comprobante interno o cotización) y genera su PDF.
 const config = require('../client.config');
 const Negocio = require('../models/negocio');
+const Fiscal = require('../models/fiscal');
 const Pdf = require('../services/pdfService');
 const Catalogo = require('../utils/catalogo');
-const { partirNumero } = require('../utils/documentos');
+const { partirNumero, numeroCorto } = require('../utils/documentos');
 const { fecha, fechaHora, sumarDias, hoyISO } = require('../utils/formato');
 
 const tasaPorcentaje = (impuesto, subtotal) => (subtotal > 0 ? +((impuesto * 100) / subtotal).toFixed(2) : 0);
@@ -24,8 +25,16 @@ async function documentoDeVenta(venta) {
   const partes = partirNumero(venta.numero_factura);
 
   let fiscal = null;
-  if (esFiscal) {
-    const f = await Negocio.fiscalPorCai(partes.prefijo); // el CAI con el que se emitió, aunque después cambie
+  let cliente = venta.cliente_id
+    ? { nombre: venta.cliente_nombre, rtn: venta.cliente_rtn, telefono: venta.cliente_telefono, direccion: venta.cliente_direccion, correo: venta.cliente_correo }
+    : null;
+  if (esFiscal && partes.dieciseis) {
+    // La copia del día de la emisión: si el cliente o el negocio cambiaron sus datos, esta factura no
+    const doc = await Fiscal.documentoDeVenta(venta.id);
+    fiscal = { cai: doc.cai, rangoInicio: doc.rango_desde, rangoFin: doc.rango_hasta, fechaLimite: doc.fecha_limite, pieLegal: doc.pie_legal, emisor: doc.emisor };
+    if (cliente) cliente = { ...cliente, nombre: doc.receptor_nombre, rtn: doc.receptor_identificacion, direccion: doc.receptor_direccion };
+  } else if (esFiscal) {
+    const f = await Fiscal.porCai(partes.prefijo); // anterior a la Fase B1: el CAI va en el número
     fiscal = { cai: partes.prefijo };
     if (f) {
       Object.assign(fiscal, { rangoInicio: f.rango_inicio, rangoFin: f.rango_fin, fechaLimite: f.fecha_limite, pieLegal: f.pie_legal });
@@ -35,7 +44,7 @@ async function documentoDeVenta(venta) {
   return {
     ...(await base()),
     tipo: esFiscal ? 'fiscal' : 'interno',
-    numero: esFiscal ? partes.correlativo : venta.numero_factura,
+    numero: numeroCorto(venta.numero_factura, venta.tipo_documento),
     numeroCompleto: venta.numero_factura,
     fecha: venta.creado_en,
     estado: venta.estado,
@@ -45,9 +54,7 @@ async function documentoDeVenta(venta) {
     anulada: venta.anulada
       ? { fecha: fechaHora(venta.anulada_en), por: venta.anulada_por_nombre || '', motivo: venta.motivo_anulacion || '' }
       : null,
-    cliente: venta.cliente_id
-      ? { nombre: venta.cliente_nombre, rtn: venta.cliente_rtn, telefono: venta.cliente_telefono, direccion: venta.cliente_direccion, correo: venta.cliente_correo }
-      : null,
+    cliente,
     vendedor: venta.vendedor,
     items: venta.items.map((i) => ({
       nombre: i.nombre,

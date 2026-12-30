@@ -26,7 +26,7 @@ function idDeRuta(req) { return Number(req.params.id); }
 const negocio = aprobar(async (req, res) => {
   const [efectivo, usoUnidades, tasasImpuesto] = await Promise.all([Negocio.obtener(), Negocio.usoUnidades(), Parametros.tasasDeImpuestoVigentes()]);
   const datos = {
-    negocio: { nombre: efectivo.nombre, rtn: efectivo.rtn, direccion: efectivo.direccion, telefono: efectivo.telefono, correo: efectivo.correo, logoUrl: efectivo.logoUrl, logoPropio: efectivo.logoPropio },
+    negocio: { nombre: efectivo.nombre, razonSocial: efectivo.razonSocial, rtn: efectivo.rtn, direccion: efectivo.direccion, telefono: efectivo.telefono, correo: efectivo.correo, logoUrl: efectivo.logoUrl, logoPropio: efectivo.logoPropio },
     // Fase 6.5: lo que EXISTE (catálogo maestro) y lo que este negocio ELIGIÓ
     maestro: { ...Catalogo.paraVista(), tasasImpuesto },   // las tasas, de la tabla parametros (Fase A)
     catalogo: efectivo.catalogo,
@@ -41,6 +41,7 @@ const negocio = aprobar(async (req, res) => {
 const guardarNegocio = aprobar(async (req, res) => {
   const d = {
     nombre: V.requerido(req.body.nombre, 'El nombre del negocio', 150),
+    razonSocial: V.opcional(req.body.razon_social, 'La razón social', 200),
     rtn: V.rtn(req.body.rtn),
     direccion: V.opcional(req.body.direccion, 'La dirección', 255),
     telefono: V.opcional(req.body.telefono, 'El teléfono', 40),

@@ -6,6 +6,7 @@ const { unidadesDecimales } = require('../utils/unidades');
 const Pos = require('../models/pos');
 const Ventas = require('../models/ventas');
 const Negocio = require('../models/negocio');
+const Fiscal = require('../models/fiscal');
 const Clientes = require('../models/clientes');
 const { normalizar: normalizarCliente } = require('./clientes');
 const Documentos = require('./documentos');
@@ -13,10 +14,17 @@ const Telegram = require('../services/telegramService');
 const Avisos = require('../services/avisosService');
 const { enSegundoPlano } = require('../utils/segundoPlano');
 
+// Con qué se factura, y si la persona puede elegir: el selector «fiscal o interna» solo existe con un CAI
+// activo y para quien tiene el permiso (Fase B1)
+async function facturacionPara(usuario) {
+  const f = await Fiscal.modoFacturacion();
+  return { ...f, puedeElegir: f.modo === 'sar' && usuario.tiene('pos', 'factura_interna') };
+}
+
 async function index(req, res, next) {
   try {
     const [productos, clientes, facturacion, tasa] = await Promise.all([
-      Pos.catalogo(), Pos.clientes(), Negocio.modoFacturacion(), Negocio.tasaImpuesto(),
+      Pos.catalogo(), Pos.clientes(), facturacionPara(req.user), Negocio.tasaImpuesto(),
     ]);
     const datos = {
       productos,
@@ -45,10 +53,11 @@ async function index(req, res, next) {
   }
 }
 
-// Para refrescar el stock sin recargar la pantalla
+// Para refrescar el stock y el próximo número sin recargar la pantalla
 async function catalogo(req, res, next) {
   try {
-    res.json({ productos: await Pos.catalogo() });
+    const [productos, facturacion] = await Promise.all([Pos.catalogo(), facturacionPara(req.user)]);
+    res.json({ productos, facturacion });
   } catch (err) {
     next(err);
   }
@@ -135,11 +144,18 @@ async function cobrar(req, res, next) {
       throw new V.ErrorValidacion('La fecha de vencimiento debe ser de hoy en adelante.');
     }
 
+    // Fiscal o interna (Fase B1). Sin elegir, decide la base: fiscal si hay un CAI activo. Pedir una interna
+    // necesita su permiso solo cuando hay un CAI: sin él, todas las ventas son internas.
+    const eleccion = V.texto(b.tipo_factura) ? V.eleccion(b.tipo_factura, 'El tipo de factura', ['fiscal', 'interna']) : null;
+    if (eleccion === 'interna' && !req.user.tiene('pos', 'factura_interna') && (await Fiscal.modoFacturacion()).modo === 'sar') {
+      return res.status(403).json({ error: 'Tu rol no puede dar un comprobante interno cuando el negocio factura con CAI.' });
+    }
+
     // «Notificar por Telegram» (Semana 9, ADR-004): no cambia la venta, solo si se avisa al cliente
     const notificar = V.booleano(b.notificar_telegram);
 
     const r = await Ventas.crear({
-      clienteId, usuarioId: req.user.id, items, pendiente, clave, fechaVencimiento, metodoPago,
+      clienteId, usuarioId: req.user.id, items, pendiente, clave, fechaVencimiento, metodoPago, tipo: { fiscal: 'fiscal', interna: 'interno' }[eleccion] || null,
     });
 
     // Solo una venta NUEVA avisa: el reintento de un cobro que ya había llegado (repetida) no avisa otra vez.

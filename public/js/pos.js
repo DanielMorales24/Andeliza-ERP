@@ -49,6 +49,7 @@ document.addEventListener('alpine:init', function () {
       pendiente: false,
       notificar: false,    // «Notificar por Telegram» (Semana 9, ADR-004): desmarcada en cada venta nueva
       metodo: '',          // método de pago de la venta de contado
+      tipoFactura: 'interna',   // 'fiscal' con un CAI activo; la persona puede cambiarlo si tiene el permiso
       fechaVenc: '',
       clave: null,
       consumo: {},
@@ -83,6 +84,7 @@ document.addEventListener('alpine:init', function () {
       init() {
         this.d = JSON.parse(document.getElementById('datos-pagina').textContent);
         this.metodo = this.metodoInicial();
+        this.tipoFactura = this.tipoInicial();
         this.clientes = this.d.clientes.map((c) => this.prepararCliente(c));
         this.cargarProductos(this.d.productos);
 
@@ -327,15 +329,24 @@ document.addEventListener('alpine:init', function () {
 
       // =============== Carrito ===============
       get unidades() { return this.carrito.reduce((s, l) => s + l.cantidad, 0); },
+      // Con un CAI activo cada venta nueva empieza como factura fiscal: la interna se elige una por una
+      tipoInicial() { return this.d.facturacion && this.d.facturacion.modo === 'sar' ? 'fiscal' : 'interna'; },
+      recibirFacturacion(f) {
+        const cambio = !this.d.facturacion || this.d.facturacion.modo !== f.modo || !f.puedeElegir;
+        this.d.facturacion = f;
+        if (cambio) this.tipoFactura = this.tipoInicial();
+      },
       get etiquetaFacturacion() {
         const f = this.d.facturacion;
         if (!f) return '';
-        if (f.modo === 'interno') return 'Comprobante interno' + (f.siguiente ? ' ' + f.siguiente : '');
-        return f.restantes <= 5 ? 'Factura con CAI (quedan ' + f.restantes + ')' : 'Factura con CAI';
+        if (this.tipoFactura === 'interna') return 'Comprobante interno ' + (f.modo === 'sar' ? f.siguienteInterna : f.siguiente);
+        if (f.sinCai) return 'El punto ' + f.punto + ' no tiene un CAI activo: no se puede dar factura';
+        if (f.dias < 0) return 'El CAI venció: no se puede dar factura';
+        return 'Factura ' + f.siguiente + (f.restantes <= 5 ? ' (quedan ' + f.restantes + ')' : '');
       },
       get avisoFacturacion() {
         const f = this.d.facturacion;
-        return !!f && f.modo === 'sar' && (f.restantes <= 5 || f.dias < 0);
+        return !!f && this.tipoFactura === 'fiscal' && (f.sinCai || f.restantes <= 5 || f.dias < 0);
       },
       get tasaPorcentaje() { return +(this.d.tasa * 100).toFixed(2); },
 
@@ -626,7 +637,7 @@ document.addEventListener('alpine:init', function () {
             method: 'POST',
             body: Object.assign(this.datosVenta(), {
               pendiente: this.pendiente, clave: this.clave, metodo_pago: this.pendiente ? null : this.metodo,
-              notificar_telegram: this.notificar && !!this.cliente,
+              notificar_telegram: this.notificar && !!this.cliente, tipo_factura: this.tipoFactura,
             }),
           });
           // repetida: el servidor ya tenía esta clave, así que devolvió la venta del primer intento sin tocarla
@@ -636,6 +647,7 @@ document.addEventListener('alpine:init', function () {
           this.pendiente = false;
           this.notificar = false;
           this.metodo = this.metodoInicial();
+          this.tipoFactura = this.tipoInicial();
           this.fechaVenc = '';
           this.clave = null;
           this.recalcular();
@@ -673,6 +685,7 @@ document.addEventListener('alpine:init', function () {
         try {
           const r = await api('/pos/catalogo');
           this.cargarProductos(r.productos);
+          this.recibirFacturacion(r.facturacion);
           this.reconciliar(conAviso);
         } catch (e) { /* si no hay red se sigue con lo que hay cargado */ }
       },

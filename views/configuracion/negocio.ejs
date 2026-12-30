@@ -27,8 +27,13 @@
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <label for="n-nombre" class="etiqueta">Nombre del negocio</label>
+        <label for="n-nombre" class="etiqueta">Nombre comercial</label>
         <input id="n-nombre" class="campo" x-model="n.nombre" maxlength="150" required autocomplete="off">
+      </div>
+      <div class="sm:col-span-2">
+        <label for="n-razon" class="etiqueta">Razón social</label>
+        <input id="n-razon" class="campo" x-model="n.razon_social" maxlength="200" autocomplete="off" aria-describedby="a-razon">
+        <p id="a-razon" class="mt-1 text-xs text-gray-500">Como aparece en el RTN: el nombre de la empresa o de la persona. Es obligatoria para facturar con CAI.</p>
       </div>
       <div>
         <label for="n-rtn" class="etiqueta">RTN</label>
