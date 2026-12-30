@@ -14,7 +14,9 @@
     "test:unit": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integracion",
     "test:e2e": "playwright test",
-    "test:db": "node tests/soporte/preparar-base.js"
+    "test:compat": "node tests/compatibilidad/correr.js",
+    "test:db": "node tests/soporte/preparar-base.js",
+    "migrar": "node db/migrar.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

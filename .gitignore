@@ -6,3 +6,7 @@ node_modules/
 test-results/
 playwright-report/
 .vscode/
+
+# Investigación de mercado y notas de trabajo: locales, no van al repositorio
+reports/
+research_notes/

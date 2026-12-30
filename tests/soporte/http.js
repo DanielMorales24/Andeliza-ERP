@@ -21,6 +21,7 @@ const json = {
   get: (agente, ruta) => agente.get(ruta).set('Accept', 'application/json'),
   post: (agente, ruta, cuerpo = {}) => agente.post(ruta).set('Accept', 'application/json').send(cuerpo),
   patch: (agente, ruta, cuerpo = {}) => agente.patch(ruta).set('Accept', 'application/json').send(cuerpo),
+  put: (agente, ruta, cuerpo = {}) => agente.put(ruta).set('Accept', 'application/json').send(cuerpo),
 };
 
 // Clave única de cobro (el POS manda una para que un doble clic no cree dos ventas)

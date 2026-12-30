@@ -91,8 +91,9 @@
         <input id="f-fecha" class="campo" type="date" x-model="f.fecha_limite" :min="d.hoy">
       </div>
       <div>
-        <label for="f-tasa" class="etiqueta">Impuesto (%)</label>
-        <input id="f-tasa" class="campo tabular-nums" inputmode="decimal" x-model="f.tasa" maxlength="6" autocomplete="off">
+        <label for="f-tasa" class="etiqueta">Impuesto</label>
+        <select id="f-tasa" class="campo" x-model="f.tasa"><template x-for="t in d.tasasImpuesto" :key="t.valor"><option :value="String(t.valor)" x-text="t.nombre" :selected="String(t.valor) === String(f.tasa)"></option></template></select>
+        <p class="mt-1 text-xs text-gray-500">Las tasas vigentes, con su fuente, están en Configuración, Parámetros.</p>
       </div>
       <div class="sm:col-span-2">
         <label for="f-pie" class="etiqueta">Pie legal (opcional)</label>

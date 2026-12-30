@@ -1,21 +1,21 @@
-// La base de pruebas: se arma desde cero con las mismas migraciones que producción y con datos
-// propios (tests/fixtures/datos-prueba.sql). Ningún dato sale de una base real.
+// La base de pruebas: se arma desde cero con la MISMA herramienta que instala y actualiza cada instancia
+// real (db/migrar.js, Fase A) y con datos propios (tests/fixtures/datos-prueba.sql). Ningún dato sale de
+// una base real.
 require('./entorno');
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const Migrar = require('../../db/migrar');
 
 const RAIZ = path.join(__dirname, '..', '..');
 const DB = path.join(RAIZ, 'db');
+const DATOS_DE_PRUEBA = path.join(__dirname, '..', 'fixtures', 'datos-prueba.sql');
 
-// Migraciones 01, 02, … en orden, después functions.sql y al final los datos de prueba
+// Lo que se instala, en orden: el plan de la herramienta (migraciones versionadas y repetibles) y al final
+// los datos de prueba
 function archivosDeInstalacion() {
-  const migraciones = fs.readdirSync(path.join(DB, 'migrations'))
-    .filter((f) => /^\d{2}_.*\.sql$/.test(f))
-    .sort()
-    .map((f) => path.join(DB, 'migrations', f));
-  // Igual que una instancia real: migraciones, functions.sql y seguridad.sql (Semana 8), y después los datos
-  return [...migraciones, path.join(DB, 'functions.sql'), path.join(DB, 'seguridad.sql'), path.join(__dirname, '..', 'fixtures', 'datos-prueba.sql')];
+  const plan = Migrar.leerPlan(DB);
+  return [...plan.versionadas, ...plan.repetibles].map((x) => path.join(DB, ...x.archivo.split('/'))).concat(DATOS_DE_PRUEBA);
 }
 
 // Borra el esquema y lo vuelve a crear. Antes de borrar, la propia base confirma que es de pruebas.
@@ -26,13 +26,12 @@ async function prepararBase() {
     const { rows } = await c.query('SELECT current_database() AS base');
     if (!/_test$/.test(rows[0].base)) throw new Error(`La base "${rows[0].base}" no es de pruebas: no se borra nada.`);
     await c.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
-    for (const archivo of archivosDeInstalacion()) {
-      try {
-        await c.query(fs.readFileSync(archivo, 'utf8'));
-      } catch (err) {
-        err.message = `${path.relative(RAIZ, archivo)}: ${err.message}`;
-        throw err;
-      }
+    await Migrar.aplicar({ cliente: c, raiz: DB, autor: 'pruebas' });   // sus errores ya dicen qué archivo falló
+    try {
+      await c.query(fs.readFileSync(DATOS_DE_PRUEBA, 'utf8'));
+    } catch (err) {
+      err.message = `${path.relative(RAIZ, DATOS_DE_PRUEBA)}: ${err.message}`;
+      throw err;
     }
   } finally {
     await c.end();

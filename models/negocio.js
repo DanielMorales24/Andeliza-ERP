@@ -45,7 +45,8 @@ function armar(fila) {
     zonaHoraria: texto(fila.zona_horaria) || FABRICA.zonaHoraria,
     moneda: texto(fila.moneda) || FABRICA.moneda,
     formatoFecha: texto(fila.formato_fecha) || FABRICA.formatoFecha,
-    tasaImpuesto: fila.tasa_impuesto === undefined || fila.tasa_impuesto === null ? FABRICA.tasasImpuesto : Number(fila.tasa_impuesto),
+    // Sin valor de fábrica: una tasa de impuesto es un dato legal (Fase A, ADR 007). Sin la base, no hay tasa.
+    tasaImpuesto: fila.tasa_impuesto === undefined || fila.tasa_impuesto === null ? null : Number(fila.tasa_impuesto),
     paletaId: Catalogo.paleta(fila.paleta_id) ? fila.paleta_id : FABRICA.paleta,
     colores: Colores.derivar(primario, acento),   // { primario, acento, acentoFuerte }
     catalogo: Catalogo.resolver(fila),            // lo que este negocio tiene activo
@@ -72,14 +73,18 @@ async function fiscalPorCai(cai) {
 async function tasaImpuesto() {
   const fiscal = await fiscalActiva();
   // Con CAI manda la tasa del CAI. Sin CAI (facturación interna), la tasa por defecto que eligió el negocio.
-  return fiscal ? Number(fiscal.tasa_impuesto) : (await obtener()).tasaImpuesto;
+  const tasa = fiscal ? Number(fiscal.tasa_impuesto) : (await obtener()).tasaImpuesto;
+  // Si no se pudo leer, la venta no se calcula con una tasa adivinada: mejor un error que cobrar mal
+  if (tasa === null || !Number.isFinite(tasa)) throw new Error('No se pudo leer la tasa de impuesto del negocio. Inténtalo de nuevo.');
+  return tasa;
 }
 
 // Modo de facturación: SAR (hay CAI activo) o interno (sin CAI, números INT-000001)
 async function modoFacturacion() {
   try {
     const fiscal = await db.query(
-      'SELECT rango_fin - numero_actual AS restantes, fecha_limite, (fecha_limite - CURRENT_DATE) AS dias FROM configuracion_fiscal WHERE activo'
+      // Días que le quedan al CAI contados con la fecha de Honduras (hoy_negocio), no con la de la sesión (Fase A)
+      'SELECT rango_fin - numero_actual AS restantes, fecha_limite, (fecha_limite - hoy_negocio()) AS dias FROM configuracion_fiscal WHERE activo'
     );
     if (fiscal.rows[0]) {
       const f = fiscal.rows[0];

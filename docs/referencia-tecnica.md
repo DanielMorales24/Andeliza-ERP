@@ -24,7 +24,7 @@ Stack: Node.js 20 + Express, EJS, PostgreSQL (Supabase), Tailwind y Alpine.js po
 
 ## Puesta en marcha local
 
-La instalación paso a paso está en el [README](../README.md#instalación). Resumen del orden de la base de datos: `db/migrations/01` a `09`, luego `db/functions.sql`, `db/seguridad.sql` y al final **un** seed: `db/seed.sql` para desarrollo o `db/seed-produccion.sql` para la instancia de un cliente. El detalle de cada caso está en [db/README.md](../db/README.md).
+La instalación paso a paso está en el [README](../README.md#instalación). Resumen del orden de la base de datos: desde la Fase A, `npm run migrar -- --aplicar` aplica `db/migrations/` en orden, las funciones de `db/funciones/` y `db/seguridad.sql`; al final va **un** seed: `db/seed.sql` para desarrollo o `db/seed-produccion.sql` para la instancia de un cliente. El detalle de cada caso está en [db/README.md](../db/README.md).
 
 ## Estructura
 
@@ -56,7 +56,7 @@ models/dashboard.js     Panel de inicio: ventas del día, cobranza, stock, factu
 public/js/iconos.js     Íconos de línea compartidos por el servidor (EJS) y el navegador (Alpine)
 public/js/estadisticas.js, dashboard.js   Filtros y gráficos de Chart.js
 views/                 EJS: layouts, partials y una carpeta por módulo
-db/                    migrations/ (01 a 11), functions.sql, seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
+db/                    migrar.js (herramienta de migraciones), migrations/ (01 a 12), funciones/ (por módulo), seguridad.sql, exportar-esquema.js, seed.sql (desarrollo), seed-produccion.sql (un cliente) y README.md
 docs/arquitectura.md   Contexto, contenedores, capas y carpetas (Semana 6); docs/decisiones/ guarda los ADR
 ```
 
@@ -561,14 +561,14 @@ El código no contiene nada propio de un negocio.
 
 **Cómo se instala un cliente nuevo.**
 
-1. **Supabase.** Crear un proyecto nuevo y guardar la contraseña de la base. En *SQL Editor* ejecutar en orden `db/migrations/01` a `09`, `db/functions.sql`, `db/seguridad.sql` y `db/seed-produccion.sql`. **Antes de ejecutar el seed**, reemplazar en una copia local el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal (8 caracteres o más, con letras y números): si se ejecuta sin reemplazarlo, la política de contraseñas lo detiene y no se crea ningún usuario. El seed también se detiene con un mensaje si falta la migración 07 o `functions.sql`, y no cambia nada si la base ya tiene usuarios.
+1. **Supabase.** Crear un proyecto nuevo y guardar la contraseña de la base. Instalar la base con la herramienta (`npm run migrar -- --aplicar --url-env <variable> --confirmar "base postgres"`, [db/README.md](../db/README.md#instalación-de-una-instancia-nueva-producción)) y después, en *SQL Editor*, `db/seed-produccion.sql`. **Antes de ejecutar el seed**, reemplazar en una copia local el marcador `CAMBIAR_ESTA_CLAVE_ANTES_DE_EJECUTAR` por una contraseña temporal (8 caracteres o más, con letras y números): si se ejecuta sin reemplazarlo, la política de contraseñas lo detiene y no se crea ningún usuario. El seed también se detiene con un mensaje si falta la migración 07 o las funciones, y no cambia nada si la base ya tiene usuarios.
 2. **Vercel.** Crear un proyecto nuevo e importarle **este mismo repositorio**. Configurar sus cuatro variables: la `DATABASE_URL` del *Transaction pooler* de la base nueva (puerto 6543), un `SESSION_SECRET` largo y distinto del de las otras instancias, y la `SUPABASE_URL` y la `SUPABASE_KEY` (`service_role`, solo en el servidor) de ese mismo proyecto.
 3. **Primer despliegue.** Abrir `/salud`: debe decir `ok` y `conectada`.
 4. **Cuentas.** Antes de compartir la dirección, entrar con `soporte` (con la contraseña temporal que se puso en el seed) y cambiarla; después con `admin` y cambiarla. El sistema obliga a las dos cosas.
 5. **Configuración del negocio.** El administrador del cliente ve el asistente de configuración inicial (sección siguiente). `soporte` no lo ve.
 6. **Dominio propio** (opcional): Vercel > *Settings* > *Domains*.
 
-**Cómo se actualizan todas las instancias.** Una migración nueva se ejecuta **en cada base** (en una base en uso, solo la migración: no hace falta volver a correr `functions.sql`, y en una base con productos y sin contabilidad iniciada no conviene, porque la inicia por su cuenta): primero en desarrollo y después en la de cada cliente, y recién entonces se hace el `git push` (las migraciones aditivas, como la 06 y la 07, van antes del código). Si los dos proyectos de Vercel siguen la misma rama, un `push` despliega en los dos a la vez: por eso la migración tiene que estar en ambas bases antes. Lo recomendable es que el proyecto de producción siga una rama propia (por ejemplo `produccion`) y se promueva con un *merge* cuando desarrollo esté verificado.
+**Cómo se actualizan todas las instancias.** Desde la Fase A, con la herramienta en cada base (`npm run migrar -- --aplicar`): primero en desarrollo y después en la de cada cliente, y recién entonces se fusiona el código. Las migraciones son aditivas y van antes del código ([operacion.md](operacion.md#3-publicar-una-versión)). Si los dos proyectos de Vercel siguen la misma rama, un `push` despliega en los dos a la vez: por eso la migración tiene que estar en ambas bases antes. Lo recomendable es que el proyecto de producción siga una rama propia (por ejemplo `produccion`) y se promueva con un *merge* cuando desarrollo esté verificado.
 
 ## `client.config.js` como catálogo maestro
 

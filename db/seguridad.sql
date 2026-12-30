@@ -20,9 +20,12 @@
 --      Las funciones de extensiones (pgcrypto) no se tocan.
 --
 -- Cuándo se ejecuta
---   En cada base, DESPUÉS de functions.sql (instalación nueva: migraciones 01 a 11, functions.sql, este
---   archivo y el seed). Hay que repetirlo cada vez que se vuelva a correr functions.sql, porque una función
---   nueva nace con los permisos por defecto. Se puede repetir sin problema y trae BEGIN y COMMIT.
+--   Lo aplica la herramienta de migraciones (db/migrar.js, ADR 006) como archivo repetible, siempre al final
+--   y cada vez que algo cambió, porque una función o una tabla nueva nace con los permisos por defecto.
+--   La herramienta lo envuelve en su transacción: por eso ya no trae BEGIN y COMMIT propios. Se puede
+--   repetir sin problema (también suelto, en el SQL Editor: un script de varias sentencias corre completo o nada).
+--   Solo cambia lo que falta (tablas sin RLS, vistas sin security_invoker): repetirlo no toma bloqueos
+--   exclusivos ni espera a las consultas de la aplicación. Los REVOKE no bloquean tablas.
 --   Se ejecuta con el MISMO usuario de DATABASE_URL (en el SQL Editor de Supabase, postgres). Si quien lo
 --   ejecuta no es dueño de las tablas, se detiene antes de cambiar nada.
 --
@@ -36,8 +39,6 @@
 --     LOOP EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY', t); END LOOP; END $$;
 --   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO PUBLIC;
 -- =====================================================================
-
-BEGIN;
 
 -- ---------------------------------------------------------------------
 -- 0. Quien lo ejecuta debe ser el dueño de las tablas (o poder saltarse RLS): si no, la aplicación
@@ -69,14 +70,23 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------
--- 2. Las vistas se consultan con los permisos de quien pregunta (PostgreSQL 15 o superior)
+-- 2. Las vistas se consultan con los permisos de quien pregunta (PostgreSQL 15 o superior).
+--    Solo las que todavía no lo tienen (Fase A): ALTER VIEW toma un bloqueo exclusivo de la vista y espera a
+--    cualquier consulta en curso sobre ella; repetido en cada despliegue, dejaba en cola a la aplicación.
+--    Igual que el punto 1, que solo toca las tablas sin RLS.
 -- ---------------------------------------------------------------------
 DO $$
 DECLARE
   v TEXT;
 BEGIN
   IF current_setting('server_version_num')::INT >= 150000 THEN
-    FOR v IN SELECT viewname FROM pg_views WHERE schemaname = 'public' ORDER BY viewname LOOP
+    FOR v IN
+      SELECT c.relname
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind = 'v'
+         AND NOT EXISTS (SELECT 1 FROM unnest(COALESCE(c.reloptions, '{}')) o WHERE o ~* '^security_invoker=(true|on|yes|1)$')
+       ORDER BY c.relname
+    LOOP
       EXECUTE format('ALTER VIEW public.%I SET (security_invoker = true)', v);
     END LOOP;
   END IF;
@@ -120,5 +130,3 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
-
-COMMIT;

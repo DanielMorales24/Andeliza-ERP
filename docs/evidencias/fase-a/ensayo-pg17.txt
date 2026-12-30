@@ -1,0 +1,77 @@
+# Fase A: ensayo de la migración sobre PostgreSQL 17.12 con el esquema «extensions», como Supabase (29-dic-2026)
+#
+# Por qué: producción corre PostgreSQL 17 en Supabase, con las extensiones en el esquema «extensions» y ese esquema
+# en el search_path. El primer ensayo (ensayo-migracion.txt) fue en la 15 y sin ese esquema, así que la rama de la
+# migración 12 que instala btree_gist «WITH SCHEMA extensions» no se había ejecutado.
+#
+# La copia: PostgreSQL 17.12 portable (EnterpriseDB, firma verificada), base andeliza_ensayo con el esquema extensions,
+# pgcrypto en él y search_path "$user", public, extensions. Encima, a mano, como las bases reales: migraciones 01-11,
+# functions.sql y seguridad.sql de semana-10, y db/seed.sql (negocio «SportCenter Demo»).
+
+## 0. La copia
+  ✓ esquema extensions con pgcrypto (como Supabase)
+  ✓ db/migrations/01_schema_inicial.sql (de semana-10, a mano)
+  ✓ db/migrations/02_migracion_fase2.sql (de semana-10, a mano)
+  ✓ db/migrations/03_migracion_fase3.sql (de semana-10, a mano)
+  ✓ db/migrations/04_migracion_fase4.sql (de semana-10, a mano)
+  ✓ db/migrations/05_migracion_fase7.sql (de semana-10, a mano)
+  ✓ db/migrations/06_migracion_fase6.sql (de semana-10, a mano)
+  ✓ db/migrations/07_migracion_fase6.5.sql (de semana-10, a mano)
+  ✓ db/migrations/08_migracion_fase6.5_categorias.sql (de semana-10, a mano)
+  ✓ db/migrations/09_migracion_semana6.sql (de semana-10, a mano)
+  ✓ db/migrations/10_migracion_semana9_telegram.sql (de semana-10, a mano)
+  ✓ db/migrations/11_migracion_semana9_duenos.sql (de semana-10, a mano)
+  ✓ db/functions.sql (de semana-10, a mano)
+  ✓ db/seguridad.sql (de semana-10, a mano)
+  ✓ db/seed.sql (de semana-10, a mano)
+Base de ensayo lista: {"negocio":"SportCenter Demo","tablas":27,"ventas":4,"partidas":29,"inicio":"2026-08-31"}
+
+## 1. Línea base y aplicar
+$ npm run migrar -- --url-env ENSAYO_URL --linea-base 11 --confirmar "SportCenter Demo"
+Base: «SportCenter Demo» (andeliza_ensayo)
+Línea base registrada: 11 migraciones (migrations/01_schema_inicial.sql a migrations/11_migracion_semana9_duenos.sql). No se ejecutó ninguna.
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"
+Base: «SportCenter Demo» (andeliza_ensayo)
+  ✓ migrations/12_fase_a_parametros.sql (129 ms)
+  ✓ funciones/05_parametros.sql (4 ms)
+  ✓ funciones/10_facturacion.sql (2 ms)
+  ✓ funciones/20_ventas.sql (3 ms)
+  ✓ funciones/30_contabilidad.sql (4 ms)
+  ✓ funciones/40_ingresos_gastos.sql (2 ms)
+  ✓ funciones/50_compras.sql (2 ms)
+  ✓ funciones/60_cxc_cxp.sql (3 ms)
+  ✓ funciones/70_seguridad_usuarios.sql (4 ms)
+  ✓ seguridad.sql (14 ms)
+Listo: 1 migraciones y 9 repetibles aplicados.
+(salida 0)
+
+$ npm run migrar -- --url-env ENSAYO_URL --aplicar --confirmar "SportCenter Demo"   # otra vez
+Base: «SportCenter Demo» (andeliza_ensayo)
+La base ya estaba al día: no se aplicó nada.
+
+## 2. Verificación
+btree_gist en: extensions
+pgcrypto en: extensions
+parametros: [{"clave":"impuestos.isv_especial","valor":0.18,"vigente_desde":"2014-01-01"},{"clave":"impuestos.isv_general","valor":0.15,"vigente_desde":"2014-01-01"}]
+traslape rechazado: 23P01 exc_parametros_traslape
+registrar_parametro en 17: id 4 [{"d":"2014-01-01","h":"2026-12-31"},{"d":"2027-01-01","h":null}]
+login (crypt de extensions): true
+tablas sin RLS: 0
+
+## 3. Los datos antes y después
+Tablas: 27 antes, 30 después. Nuevas: migraciones_aplicadas (21 filas), parametros (2 filas), parametros_definicion (2 filas)
+Filas que cambiaron en las 27 tablas de antes: permisos 28 -> 30, roles_permisos 62 -> 66
+Inicio de la contabilidad: 2026-08-31 -> 2026-08-31 (igual)
+Debe / Haber: 276275.00/276275.00 -> 276275.00/276275.00 (igual)
+Stock total: 415.00 -> 415.00 (igual)
+
+## 4. Las pruebas sobre PostgreSQL 17.12 (base andeliza_test, sin esquema extensions)
+## Jest sobre PostgreSQL 17.12
+Tests:       539 passed, 539 total
+## Compatibilidad sobre PostgreSQL 17.12
+Tests:       476 passed, 476 total
+Compatible: el código publicado (semana-10) pasa todas sus pruebas contra la base migrada por este código.
+
+## 5. CI de la rama (GitHub Actions, run 52596797129, commit ba5394a)
+Pruebas (Node 20): success | Pruebas (Node 24): success | Compatibilidad con el código publicado: success

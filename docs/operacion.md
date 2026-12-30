@@ -20,6 +20,16 @@ Cada negocio tiene su propia instancia: un proyecto de Vercel y un proyecto de S
 | JCL Sport | `andeliza-jcl-sport.vercel.app` | Producción (comprobante interno) |
 | Las Flores | Su propio proyecto | Producción (factura con CAI del SAR) |
 
+**Rotación de bases: el plan free de Supabase permite 2 proyectos activos, y hay 3.** Por diseño, una base queda pausada:
+- cuando se trabaja en desarrollo, se pausa JCL Sport o Las Flores;
+- cuando se trabaja en producción, se pausa desarrollo.
+
+**Una base pausada no está rota.**
+- Su `/salud` responde `500 "sin conexión"`.
+- Si es JCL Sport o Las Flores, el workflow *Salud de producción* falla, y la alerta de Telegram también sale.
+- **Las bases inactivas generan alertas de salud esperadas.** Una caída real es la de una base activa que no responde; por ejemplo, una que se acaba de activar y sigue sin conexión.
+- Una base solo se puede migrar o verificar mientras está activa.
+
 **En producción no se hacen ventas de prueba.** En Las Flores, una venta de prueba consume un número del rango CAI autorizado por el SAR, que no se puede devolver; en cualquier instancia deja un asiento contable que después hay que anular. Lo que exige cobrar, anular o subir archivos se prueba en desarrollo.
 
 ## 2. Variables de entorno
@@ -28,7 +38,7 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 
 | Variable | ¿Obligatoria? | Qué es |
 |---|---|---|
-| `DATABASE_URL` | Sí | Cadena del *Transaction pooler* de Supabase (puerto 6543) de **esta** instancia |
+| `DATABASE_URL` | Sí | Cadena del *Transaction pooler* de Supabase (puerto 6543) de **esta** instancia. La herramienta de migraciones no la usa tal cual: con `--sesion` se conecta al mismo host por el puerto 5432 (sección 3) |
 | `SESSION_SECRET` | Sí | Texto largo y aleatorio, distinto en cada instancia. Firma la cookie de sesión. Sin él, la aplicación no arranca en producción |
 | `SUPABASE_URL` | Sí | URL del proyecto de Supabase, para las imágenes |
 | `SUPABASE_KEY` | Sí | Llave secreta (`service_role`). Solo en el servidor |
@@ -47,18 +57,62 @@ Se configuran en Vercel, en *Settings → Environment Variables* de cada proyect
 
 ## 3. Publicar una versión
 
-1. **Pull Request hacia `main`.** El pipeline ([`ci.yml`](../.github/workflows/ci.yml)) corre las pruebas con Node 20 y 24 sobre un PostgreSQL 15 desechable. Un PR en rojo no se fusiona.
-2. **Si la versión trae una migración**, se ejecuta en cada base **antes** del `git push`: primero desarrollo y después cada cliente, con una copia de seguridad previa (sección 8). Las migraciones son aditivas: el código anterior sigue funcionando con ellas. El paso a paso de cada una está en [`db/README.md`](../db/README.md). Si se volvió a correr `functions.sql`, después va `db/seguridad.sql`.
-3. **Fusionar.** Vercel despliega solo cada proyecto que sigue la rama.
-4. **Verificar** cada instancia con la sección 4.
+### Orden de un despliegue
 
-**Volver atrás.** En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las migraciones son aditivas, el código anterior funciona con la base ya migrada. Lo que no se deshace así son los datos: una venta o un asiento se corrigen con su anulación, nunca borrándolos.
+**Regla: primero la base, después el código.** Los tres proyectos de Vercel siguen `main`: cuando se fusiona, cada uno publica el código nuevo. Si la base todavía no tiene la migración que ese código necesita, algo falla. Por eso:
 
-**La semana 9 no trae migración.** La exportación CSV usa `estadisticas_lineas`, que ya existe, y el tipo de cambio vive en la memoria del servidor.
+1. **Pull Request hacia `main`.** El pipeline ([`ci.yml`](../.github/workflows/ci.yml)) corre dos trabajos:
+   - **las pruebas,** con Node 20 y 24 sobre un PostgreSQL 15 desechable;
+   - **la compatibilidad con el código publicado,** que corre las pruebas de la última etiqueta contra la base que deja la rama.
+
+   Un PR en rojo no se fusiona.
+2. **Si la versión trae migraciones**, se aplican con la herramienta en cada base **antes** de fusionar: primero desarrollo y después cada cliente.
+   - Antes, una copia de seguridad (sección 8).
+   - Después, `npm run migrar -- --aplicar --sesion --url-env <variable de esa base> --confirmar "<nombre del negocio>"`. La URL va en una variable de la terminal, nunca en el repositorio.
+   - Entre este paso y el siguiente la base va **adelantada**: es normal, y el código publicado sigue funcionando porque las migraciones son aditivas (`npm run test:compat` lo comprobó en el PR).
+3. **Fusionar.** Vercel publica cada proyecto que sigue la rama.
+4. **Verificar** cada instancia con la sección 4. `/salud` responde 500 con el campo `esquema` si a la base le falta una migración que el código necesita, y el monitoreo (sección 12) lo marca en rojo.
+
+**Deuda anotada: el despliegue de migraciones es manual.**
+- **Cómo se salda:** un flujo de GitHub Actions lanzado a mano, con aprobación por instancia. Para eso, las cadenas de conexión de producción tendrían que estar como secretos de GitHub, y esa decisión es del autor ([ADR 006](decisiones/006-herramienta-de-migraciones.md)).
+- **Mientras tanto:** este orden, y el monitoreo, que avisa si se olvida.
+
+**La herramienta no se corre al arrancar la aplicación.** En Vercel cada arranque en frío es un «inicio» y pueden arrancar varios a la vez; además, `DATABASE_URL` es el pooler en modo transacción, donde el candado no funciona.
+
+**Caída planificada: ninguna.**
+- Las migraciones son aditivas. Las funciones se reemplazan sin bloquear tablas: las llamadas en curso terminan con la versión anterior.
+- `seguridad.sql` solo toca lo que falta (tablas sin RLS, vistas sin `security_invoker`), así que repetirlo no toma bloqueos exclusivos.
+- La herramienta fija un `lock_timeout` de 3 s: si una tabla está ocupada, aborta ese archivo limpio en vez de dejar a la aplicación en cola. Se vuelve a correr cuando la tabla se libere.
+- Aun así, las migraciones se programan fuera del horario de atención; toman unos segundos por base.
+
+### Si una migración falla
+
+**Cada archivo es una transacción, junto con su registro.** Si una migración falla a la mitad:
+
+- **De ese archivo no queda nada:** ni sus tablas, ni sus datos, ni su fila en `migraciones_aplicadas`. Lo comprueba `tests/integration/migraciones.test.js`.
+- **Los archivos anteriores de la misma corrida sí quedan aplicados,** porque cada uno hizo su `COMMIT`, y la corrida se detiene. La base queda en un estado válido: el de la última migración que terminó. Como son aditivas, el código publicado sigue funcionando.
+- **El mensaje dice qué archivo falló y por qué.** `npm run migrar` muestra qué quedó aplicado y qué sigue pendiente.
+
+**Cómo se resuelve:**
+
+1. **El código no se fusiona.** Sin la migración, el código nuevo fallaría.
+2. **Se corrige hacia adelante:**
+   - Si el archivo que falló **nunca se aplicó** en ninguna base, se puede corregir ese mismo archivo.
+   - Si ya se aplicó en otra base (por ejemplo, en desarrollo sí y en un cliente no), no se edita: la herramienta lo rechazaría por checksum. Se escribe una migración nueva que haga lo que falta.
+3. **`--aplicar` se vuelve a correr** y retoma desde la que falló.
+4. **Si falló por `lock_timeout`** (una tabla ocupada), no hay nada que corregir: se vuelve a correr en un momento más tranquilo.
+
+**No hay migraciones «hacia atrás».** En una base con ventas y partidas, deshacer una migración puede perder datos. Si una migración aplicada resultó equivocada, se corrige con otra. Si el daño es de datos, se restaura la copia de seguridad del paso 2 (sección 8), sabiendo que se pierde lo registrado después.
+
+**Una migración heredada (01 a 11) que falla en una base nueva** se comporta igual: trae su propio `BEGIN`/`COMMIT`, así que su `ROLLBACK` la deja sin nada, y la herramienta registra el archivo solo si terminó bien.
+
+### Volver atrás el código
+
+En Vercel, *Deployments*, el despliegue anterior y *Instant Rollback*. Como las migraciones son aditivas, el código anterior funciona con la base ya migrada; lo comprueba `npm run test:compat`. Lo que no se deshace así son los datos: una venta o un asiento se corrigen con su anulación, nunca borrándolos.
 
 ## 4. Verificar una instancia
 
-Después de cada despliegue, en cada instancia (cambia `<instancia>` por su dirección). Todo esto es de solo lectura: se puede hacer en producción.
+Después de cada despliegue se verifica cada instancia; `<instancia>` es su dirección. Todas estas comprobaciones son de solo lectura, así que se pueden hacer en producción.
 
 ```bash
 I=https://<instancia>.vercel.app
@@ -66,6 +120,11 @@ I=https://<instancia>.vercel.app
 # La base responde y el PDF se genera
 curl -s $I/salud                 # {"ok":true,"base_de_datos":"conectada"}
 curl -s "$I/salud?pdf=1"         # además "pdf":"ok (… bytes)"
+# Fase A: si a la base le falta una migración que el código necesita, 500 con
+# {"ok":false,"base_de_datos":"conectada","esquema":"desfasado: faltan migraciones"}
+
+# Desde la terminal, solo lectura (sección 3): qué tiene aplicado esa base
+npm run migrar -- --sesion --url-env <variable de esa base>
 
 # Cabeceras de seguridad (semana 8)
 curl -sI $I/login | grep -iE "x-content-type|x-frame|content-security|referrer|permissions|strict-transport"
@@ -85,7 +144,7 @@ curl -s -H "Authorization: Bearer <CRON_SECRET>" $I/api/cron/salud         # {"o
 curl -s -o /dev/null -w "%{http_code}\n" $I/suscripcion                    # 200 con el bot; 404 sin él
 ```
 
-**En el navegador:** iniciar sesión, abrir el panel de inicio (con la tarjeta del dólar de referencia), abrir Estadísticas y descargar un CSV. En **desarrollo**, además: cobrar una venta, imprimir su PDF y subir un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
+**En el navegador** se comprueban el inicio de sesión, el panel de inicio (con la tarjeta del dólar de referencia), Estadísticas y la descarga de un CSV. En **desarrollo**, además, el cobro de una venta, su PDF y la subida de un logo. En Chrome, el ícono de instalar aparece en la barra de direcciones.
 
 ## 5. Aplicación instalable y caché del dispositivo
 
@@ -317,7 +376,7 @@ Desde entonces, cada venta nueva le llega como «💰 Nueva venta: INT-000123 - 
 ### Activar los avisos en una instancia
 
 1. **Crear el bot**, uno por instancia: en Telegram, [@BotFather](https://t.me/BotFather) → `/newbot`. Da el token y el usuario.
-2. **Aplicar las migraciones 10 y 11** en la base de la instancia, en ese orden: `db/migrations/10_migracion_semana9_telegram.sql` (clientes) y `db/migrations/11_migracion_semana9_duenos.sql` (administradores), en el SQL Editor de Supabase. Ver [`db/README.md`](../db/README.md).
+2. **Las migraciones 10 y 11** (`10_migracion_semana9_telegram.sql` para los clientes y `11_migracion_semana9_duenos.sql` para los administradores). Desde la Fase A las aplica la herramienta junto con el resto de la cadena, así que toda base al día ya las tiene ([`db/README.md`](../db/README.md)).
 3. **El chat de alertas.** El administrador le escribe `/start` a su bot y obtiene el número de su chat **antes** de registrar el webhook. Mientras no haya webhook, Telegram guarda los mensajes y los entrega con `getUpdates`:
 
    ```bash
@@ -365,9 +424,11 @@ El workflow [`.github/workflows/cron-salud.yml`](../.github/workflows/cron-salud
 
 El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la dirección, y GitHub lo oculta en los registros. **Si el secret llegara a faltar en GitHub, el workflow no comprueba nada**: deja un aviso y queda en verde, en lugar de ponerse en rojo cada 5 minutos.
 
-**Probarlo a mano:** `gh workflow run cron-salud.yml` y después `gh run watch`. En el resumen de la ejecución aparece el estado de cada instancia.
+**Prueba manual:** `gh workflow run cron-salud.yml` lanza una ejecución y `gh run watch` la sigue. En el resumen de la ejecución aparece el estado de cada instancia.
 
 **Estado (13 de diciembre de 2026): verificado y activo.** Ejecución manual exitosa, respondiendo 200 en ambas instancias. `CRON_SECRET` está configurado en Vercel (JCL Sport y Las Flores) y en los secrets de GitHub.
+
+**Una ejecución en rojo puede ser la rotación de bases** (sección 1): la instancia cuya base está pausada falla a propósito. No es una alerta que requiera acción.
 
 **Qué significa una ejecución en rojo:**
 
@@ -385,3 +446,7 @@ El workflow lo manda en la cabecera `Authorization: Bearer`, nunca en la direcci
 - En un repositorio público, GitHub **apaga el workflow programado si el repositorio pasa 60 días sin actividad**. Se vuelve a encender desde *Actions → Salud de producción → Enable workflow*, o con un push.
 
 **Si Vercel entero cae**, ninguna instancia responde y Telegram no puede avisar. En ese caso, la ejecución del workflow queda en rojo con «sin respuesta».
+
+## 13. Archivos locales que no van al repositorio
+
+**La investigación de mercado, el análisis de brechas y los planes de trabajo son locales y no van al repositorio.** Las carpetas `reports/` y `research_notes/` están en `.gitignore`. El repositorio guarda el código, las decisiones tomadas (ADR), la documentación del sistema, las bitácoras y la evidencia de lo hecho.

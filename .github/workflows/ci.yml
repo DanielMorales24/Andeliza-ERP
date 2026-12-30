@@ -1,6 +1,7 @@
 # Integración continua de Andeliza ERP: en cada push y en cada Pull Request hacia main se instalan las
-# dependencias, se levanta un PostgreSQL 15 desechable, se aplican las migraciones 01 → 09, functions.sql y
-# seguridad.sql, y se corren las pruebas unitarias, de integración y de extremo a extremo (E2E).
+# dependencias, se levanta un PostgreSQL 15 desechable, se instala la base con la herramienta de migraciones
+# (db/migrar.js: migraciones versionadas, funciones y seguridad.sql) y se corren las pruebas unitarias, de
+# integración y de extremo a extremo (E2E).
 #
 # La base es SIEMPRE la del contenedor de este job (localhost, nombre andeliza_test): no hay secretos ni
 # URL de Supabase en este archivo, y tests/soporte/guardas.js detiene las pruebas si la URL no es local.
@@ -78,18 +79,16 @@ jobs:
       - name: Comprobar que la base es local y de pruebas
         run: node -e "console.log('Base de pruebas:', require('./tests/soporte/guardas').validarBaseDePruebas(process.env.DATABASE_URL))"
 
-      - name: Aplicar las migraciones (01 → 11), functions.sql y seguridad.sql
+      # La misma herramienta que instala y actualiza cada instancia real (ADR 006). La base es de pruebas
+      # (termina en _test), así que no pide --confirmar. La segunda corrida comprueba que no queda nada pendiente.
+      - name: Instalar la base con la herramienta de migraciones
         env:
           PGOPTIONS: -c client_min_messages=warning   # sin los avisos de "ya existe, se omite"
         run: |
-          for f in $(ls db/migrations/[0-9][0-9]_*.sql | sort); do
-            echo "▶ $f"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
-          done
-          echo "▶ db/functions.sql"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/functions.sql
-          echo "▶ db/seguridad.sql"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/seguridad.sql
+          npm run migrar -- --aplicar
+          npm run migrar -- --aplicar | tee /tmp/segunda.txt
+          grep -q "ya estaba al día" /tmp/segunda.txt
+          npm run migrar
           psql "$DATABASE_URL" -At -c "SELECT 'Tablas y vistas: ' || COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'"
 
       - name: Pruebas unitarias y de integración
@@ -110,3 +109,49 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Fase A: ¿el código publicado (la última etiqueta, hoy semana-10) funciona contra la base que deja este
+  # código? Es el momento entre migrar producción y publicar (docs/operacion.md, «Orden de un despliegue»).
+  # Corre las pruebas de Jest del código publicado, sin tocarlas, contra la base armada por la herramienta.
+  compatibilidad:
+    name: Compatibilidad con el código publicado
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: andeliza
+          POSTGRES_PASSWORD: andeliza_ci
+          POSTGRES_DB: andeliza_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U andeliza -d andeliza_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      TZ: America/Tegucigalpa
+      DATABASE_URL: postgresql://andeliza:andeliza_ci@localhost:5432/andeliza_test
+      SESSION_SECRET: solo-para-ci
+      SUPABASE_URL: ''
+      SUPABASE_KEY: ''
+    steps:
+      - name: Descargar el código con sus etiquetas
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Preparar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas del código publicado contra la base nueva
+        run: npm run test:compat

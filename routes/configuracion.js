@@ -11,6 +11,7 @@ const { requireAuth, requirePermiso } = require('../middlewares/auth');
 const { ErrorValidacion } = require('../utils/validar');
 const { TAMANO_MAXIMO } = require('../services/storageService');
 const C = require('../controllers/configuracion');
+const P = require('../controllers/parametros');
 
 // El logo llega en memoria y se sube a Supabase Storage. El PDF solo admite PNG y JPEG.
 // storageService.validarImagen revisa después el tipo exacto, el peso (< 3 MB) y el contenido real.
@@ -50,5 +51,12 @@ router.put('/roles/:id(\\d+)/permisos', ...g('editar'), C.guardarPermisosRol);
 
 router.get('/auditoria', ...g('ver'), C.auditoria);
 router.get('/auditoria/datos', ...g('ver'), C.auditoriaDatos);
+
+// Parámetros legales y del negocio (Fase A, ADR 007): permisos propios, que se pueden dar a cualquier rol
+const p = (accion) => [requireAuth, requirePermiso('parametros', accion)];
+router.get('/parametros', ...p('ver'), P.pagina);
+router.get('/parametros/datos', ...p('ver'), P.datos);
+router.post('/parametros', ...p('editar'), P.registrar);
+router.post('/parametros/:id(\\d+)/anular', ...p('editar'), P.anular);
 
 module.exports = router;

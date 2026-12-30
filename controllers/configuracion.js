@@ -13,6 +13,7 @@ const Roles = require('../models/roles');
 const Auditoria = require('../models/auditoria');
 const Storage = require('../services/storageService');
 const Catalogo = require('../utils/catalogo');
+const Parametros = require('../models/parametros');
 const { ACCIONES } = require('../utils/permisos');
 const { hoyISO, fechaHora } = require('../utils/formato');
 
@@ -34,14 +35,17 @@ const formatoFiscal = (f) => (f ? {
 } : null);
 
 const negocio = aprobar(async (req, res) => {
-  const [efectivo, fiscal, modo, usoUnidades] = await Promise.all([Negocio.obtener(), Negocio.fiscalParaFormulario(), Negocio.modoFacturacion(), Negocio.usoUnidades()]);
+  const [efectivo, fiscal, modo, usoUnidades, tasasImpuesto] = await Promise.all([
+    Negocio.obtener(), Negocio.fiscalParaFormulario(), Negocio.modoFacturacion(), Negocio.usoUnidades(), Parametros.tasasDeImpuestoVigentes(),
+  ]);
   const datos = {
     negocio: { nombre: efectivo.nombre, rtn: efectivo.rtn, direccion: efectivo.direccion, telefono: efectivo.telefono, correo: efectivo.correo, logoUrl: efectivo.logoUrl, logoPropio: efectivo.logoPropio },
     fiscal: formatoFiscal(fiscal),
     modo,
     tasaPorDefecto: Math.round(efectivo.tasaImpuesto * 10000) / 100,
     // Fase 6.5: lo que EXISTE (catálogo maestro) y lo que este negocio ELIGIÓ
-    maestro: Catalogo.paraVista(),
+    maestro: { ...Catalogo.paraVista(), tasasImpuesto },   // las tasas, de la tabla parametros (Fase A)
+    tasasImpuesto,
     catalogo: efectivo.catalogo,
     paletaId: efectivo.paletaId,
     regional: { moneda: efectivo.moneda, formatoFecha: efectivo.formatoFecha, zonaHoraria: efectivo.zonaHoraria, tasaImpuesto: Math.round(efectivo.tasaImpuesto * 10000) / 100 },
@@ -95,7 +99,7 @@ const guardarPaleta = aprobar(async (req, res) => {
 });
 
 const guardarRegional = aprobar(async (req, res) => {
-  const d = Catalogo.validarRegional(req.body);
+  const d = Catalogo.validarRegional(req.body, await Parametros.tasasDeImpuestoVigentes());
   await Negocio.guardarRegional(d);
   await Auditoria.registrar({
     usuarioId: req.user.id, accion: 'actualizar_regional', entidad: 'configuracion_negocio', entidadId: 1,
@@ -137,7 +141,11 @@ const guardarFacturacion = aprobar(async (req, res) => {
   const fechaLimite = V.fechaISO(req.body.fecha_limite, 'La fecha límite');
   if (!fechaLimite) throw new V.ErrorValidacion('La fecha límite de emisión es obligatoria.');
   if (fechaLimite < hoyISO()) throw new V.ErrorValidacion('La fecha límite del CAI ya venció: no se puede activar un CAI vencido.');
-  const tasaPct = V.numero(req.body.tasa, 'La tasa de impuesto', { min: 0, max: 100, defecto: res.locals.negocioActual.tasaImpuesto * 100 });
+  // Solo una tasa vigente de la tabla parametros (Fase A): antes se escribía a mano, de 0 a 100
+  const tasaPct = Number(String(req.body.tasa === undefined || req.body.tasa === null ? '' : req.body.tasa).replace(',', '.'));
+  if (!(await Parametros.tasasDeImpuestoVigentes()).some((t) => t.valor === tasaPct)) {
+    throw new V.ErrorValidacion('La tasa de impuesto no es válida: elige una de las vigentes (Configuración, Parámetros).');
+  }
   const pieLegal = V.opcional(req.body.pie_legal, 'El pie legal', 500);
 
   const r = await Negocio.guardarFiscal({ cai, rangoInicio, rangoFin, fechaLimite, tasa: Math.round(tasaPct * 100) / 10000, pieLegal });

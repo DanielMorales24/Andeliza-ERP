@@ -5,7 +5,7 @@
 -- (representante de Las Flores) entre y configure el negocio con el
 -- asistente. NO es el seed de desarrollo (seed.sql).
 --
--- Orden: migraciones 01 a 08, después functions.sql y al final este archivo.
+-- Orden: primero la herramienta de migraciones (npm run migrar -- --aplicar, ADR 006) y al final este archivo.
 --
 -- Diferencias con el seed de JCL Sport
 --   * Nombre: Las Flores
@@ -50,7 +50,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'hash_contrasena'
                   AND pronamespace = 'public'::regnamespace) THEN
-    RAISE EXCEPTION 'Falta functions.sql. Ejecútalo antes que este archivo.';
+    RAISE EXCEPTION 'Faltan las funciones del sistema: instala primero la base con la herramienta (npm run migrar -- --aplicar).';
   END IF;
 
   IF EXISTS (SELECT 1 FROM usuarios) THEN

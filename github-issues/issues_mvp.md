@@ -1,8 +1,8 @@
 # Historias de usuario para GitHub Issues
 
-Treinta y una historias del producto con criterios de aceptación en formato **Dado / Cuando / Entonces**, listas para copiar a GitHub Issues. Cada bloque `## HU-XX` es un issue: el título es el encabezado y el cuerpo es todo lo que sigue.
+Treinta y una historias del producto con criterios de aceptación en formato **Dado / Cuando / Entonces**, en el formato de GitHub Issues. Cada bloque `## HU-XX` es un issue: el título es el encabezado y el cuerpo es todo lo que sigue.
 
-**Cómo usarlas.** Crea los milestones `Corte 1: Ventas e inventario`, `Corte 2: Finanzas y contabilidad` y `Corte 3: Análisis, seguridad y móvil`. Crea las etiquetas `corte-1`, `corte-2`, `corte-3`, `rol-admin`, `rol-vendedor`, `feature`, `db` y `seguridad`. Las historias marcadas como construidas se pueden crear y cerrar de inmediato para que el tablero refleje el avance real.
+**Organización en GitHub.** Las historias se agrupan en los milestones `Corte 1: Ventas e inventario`, `Corte 2: Finanzas y contabilidad` y `Corte 3: Análisis, seguridad y móvil`, con las etiquetas `corte-1`, `corte-2`, `corte-3`, `rol-admin`, `rol-vendedor`, `feature`, `db` y `seguridad`. Una historia ya construida se registra como issue cerrado, para que el tablero refleje el avance real.
 
 El mapa completo está en [docs/mapa-historias.md](../docs/mapa-historias.md).
 

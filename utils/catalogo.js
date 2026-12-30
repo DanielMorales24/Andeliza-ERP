@@ -76,7 +76,8 @@ function paraVista() {
     categoriasGasto: M.categoriasGasto.map((x) => ({ clave: x.clave, nombre: x.nombre })),
     tiposIngreso: M.tiposIngreso.map((x) => ({ clave: x.clave, nombre: x.nombre })),
     metodosPago: M.metodosPago.map((x) => ({ clave: x.clave, nombre: x.nombre, cuenta: x.cuenta })),
-    monedas: M.monedas, formatosFecha: M.formatosFecha, zonasHorarias: M.zonasHorarias, tasasImpuesto: M.tasasImpuesto,
+    monedas: M.monedas, formatosFecha: M.formatosFecha, zonasHorarias: M.zonasHorarias,
+    // Las tasas de impuesto no están en el maestro: las agrega el controlador desde la tabla parametros (Fase A)
     paletas: paletasEvaluadas(),
   };
 }
@@ -115,7 +116,8 @@ function validarEleccion(cuerpo) {
   };
 }
 
-function validarRegional(cuerpo) {
+// tasasVigentes: las de models/parametros.js, tasasDeImpuestoVigentes() ([{ valor: 15, ... }]). Fase A.
+function validarRegional(cuerpo, tasasVigentes = []) {
   const b = cuerpo || {};
   const uno = (valor, maestro, etiqueta) => { const v = String(valor === undefined || valor === null ? '' : valor); if (!maestro.includes(v)) throw new ErrorValidacion(`${etiqueta} no es ${etiqueta.startsWith('El ') ? 'válido' : 'válida'}: elige ${etiqueta.startsWith('El ') ? 'uno' : 'una'} del catálogo.`); return v; };
   // Se valida en el orden en que aparecen los campos, para que el mensaje hable del primero que está mal
@@ -123,7 +125,7 @@ function validarRegional(cuerpo) {
   const formatoFecha = uno(b.formatoFecha, claves(M.formatosFecha), 'El formato de fecha');
   const zonaHoraria = uno(b.zonaHoraria, claves(M.zonasHorarias), 'La zona horaria');
   const tasa = Number(b.tasaImpuesto);
-  if (!M.tasasImpuesto.some((t) => t.valor === tasa)) throw new ErrorValidacion('La tasa de impuesto no es válida: elige una del catálogo.');
+  if (!tasasVigentes.some((t) => t.valor === tasa)) throw new ErrorValidacion('La tasa de impuesto no es válida: elige una de las vigentes (Configuración, Parámetros).');
   return { moneda, formatoFecha, zonaHoraria, tasaImpuesto: Math.round(tasa * 100) / 10000 };   // 15 -> 0.15
 }
 

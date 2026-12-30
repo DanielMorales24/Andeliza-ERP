@@ -1,6 +1,6 @@
 -- =====================================================================
 -- seed.sql  |  Andeliza ERP: datos de ejemplo consolidados (tienda deportiva)
--- Correr DESPUÉS de las migraciones 01 a 04 y de functions.sql. Una sola vez.
+-- Correr DESPUÉS de instalar la base con la herramienta (npm run migrar -- --aplicar). Una sola vez.
 --
 -- Qué carga:
 --   1) Catálogo: usuarios de prueba, datos del negocio, CAI de prueba, categorías,
@@ -133,7 +133,7 @@ UPDATE variantes_producto SET stock = 0 WHERE sku = 'CAM-OLI-LOC-XL';
 
 
 -- ---------------------------------------------------------------------
--- 2) Contabilidad de ejemplo (necesita functions.sql)
+-- 2) Contabilidad de ejemplo (necesita las funciones de db/funciones)
 -- ---------------------------------------------------------------------
 SELECT generar_apertura_contable(hoy_negocio() - 120);
 

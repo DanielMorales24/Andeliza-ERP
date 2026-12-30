@@ -9,6 +9,10 @@ Cada archivo registra una decisión que da forma al sistema: el contexto en que 
 | [003](003-anulacion-por-contrapartida.md) | Una factura se anula con una contrapartida contable, nunca se borra | Vigente |
 | [004](004-notificaciones-telegram.md) | Avisos por Telegram, con el cliente identificado por su número de celular | Vigente |
 | [005](005-alertas-duenos-telegram.md) | Alertas de ventas a los administradores por Telegram, solo para el rol admin | Vigente |
+| [006](006-herramienta-de-migraciones.md) | Una herramienta de migraciones con registro, y las funciones como archivos repetibles | Vigente (Fase A) |
+| [007](007-parametros-con-historial.md) | Los valores legales y del negocio viven en una tabla de parámetros con historial | Vigente (Fase A) |
+| [008](008-diseno-para-escalar.md) | Diseñar cada tabla y cada flujo para una empresa mediana, aunque hoy los use una pyme | Vigente (rige desde la Fase A) |
+| [009](009-alcance-despues-de-la-1-0.md) | Qué queda fuera del alcance después de la versión 1.0, y qué se prepara sin construir | Vigente |
 
 Las decisiones de planificación de las semanas 4 y 5 (D-01 a D-11) están en [`docs/plan.md`](../plan.md) y en las bitácoras. D-07 es el origen del ADR 002.
 

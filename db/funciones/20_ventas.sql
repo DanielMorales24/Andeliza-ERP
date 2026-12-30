@@ -1,0 +1,308 @@
+-- =====================================================================
+-- funciones/20_ventas.sql  |  Venta (crear_venta) y anulación de ventas
+--
+-- Archivo REPETIBLE: lo aplica la herramienta de migraciones (db/migrar.js, ADR 006) cada vez que su
+-- contenido cambia, y después repite db/seguridad.sql. Todo es CREATE OR REPLACE. Reglas:
+--   - Una función que se elimina, o cuya firma o tipo de retorno cambia, necesita su DROP en una migración
+--     versionada (o un DROP FUNCTION IF EXISTS aquí mismo, antes de crearla otra vez).
+--   - Las tablas, columnas y datos nunca van aquí: van en db/migrations.
+-- Antes de la Fase A todas las funciones vivían en db/functions.sql; se dividieron por módulo sin cambiar
+-- ninguna definición (docs/evidencias/fase-a/funciones-antes-despues.txt).
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- 2) crear_venta(...)
+-- Inserta venta + detalle y descuenta stock: del producto, de la variante
+-- o de los componentes si es kit. Todo en una sola transacción: si algo
+-- falla, no queda nada a medias.
+--
+-- p_numero_factura es opcional: si no lo mandas, la función toma el número
+-- aquí adentro: fiscal (CAI) si hay configuracion_fiscal activa, interno
+-- (INT-000001) si no la hay. Así, si la venta falla (ej. stock insuficiente),
+-- el número NO se pierde, porque el rollback lo devuelve.
+--
+-- p_items = [
+--   {"producto_id": 1, "cantidad": 2, "precio_unitario": 150},
+--   {"producto_id": 7, "variante_id": 31, "cantidad": 1}
+-- ]
+-- precio_unitario es opcional (si falta, usa precio_venta del producto).
+-- variante_id es obligatorio si el producto tiene variantes activas, y
+-- no se acepta si no las tiene. Los kits solo admiten componentes sin variantes.
+-- p_estado: 'P' pendiente (default) o 'C' pagada.
+--
+-- Desde Node:
+--   const { rows } = await pool.query(
+--     'SELECT crear_venta($1,$2,$3::jsonb,$4,$5,$6) AS resultado',
+--     [clienteId, usuarioId, JSON.stringify(items), subtotal, impuesto, total]);
+--   rows[0].resultado  ->  { venta_id, numero_factura, tipo_documento }
+-- ---------------------------------------------------------------------
+-- Semana 6: crear_venta recibe el método de pago (parámetro nuevo, al final y con valor por defecto, para que
+-- las llamadas anteriores sigan funcionando). Se elimina la firma vieja para que no queden dos versiones.
+DROP FUNCTION IF EXISTS crear_venta(BIGINT, BIGINT, JSONB, NUMERIC, NUMERIC, NUMERIC, VARCHAR, VARCHAR);
+
+CREATE OR REPLACE FUNCTION crear_venta(
+  p_cliente_id      BIGINT,
+  p_usuario_id      BIGINT,
+  p_items           JSONB,
+  p_subtotal        NUMERIC,
+  p_impuesto        NUMERIC,
+  p_total           NUMERIC,
+  p_numero_factura  VARCHAR DEFAULT NULL,
+  p_estado          VARCHAR DEFAULT 'P',
+  p_metodo_pago     VARCHAR DEFAULT NULL   -- efectivo | tarjeta | transferencia | cheque (solo ventas cobradas)
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_venta_id     BIGINT;
+  v_factura      VARCHAR;
+  v_item         JSONB;
+  v_prod         productos%ROWTYPE;
+  v_var          variantes_producto%ROWTYPE;
+  v_comp         RECORD;
+  v_cantidad     NUMERIC;
+  v_precio       NUMERIC;
+  v_variante_id  BIGINT;
+  v_tipo         VARCHAR;
+  v_costo_unit   NUMERIC;
+  v_metodo       VARCHAR;
+  v_consumo      JSONB;     -- lo que un kit descontó de cada componente (para poder anular la venta con exactitud)
+BEGIN
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) = 0 THEN
+    RAISE EXCEPTION 'La venta no tiene productos.';
+  END IF;
+
+  -- La partida contable de la venta tiene que cuadrar: subtotal + impuesto = total
+  IF ROUND(COALESCE(p_subtotal, 0) + COALESCE(p_impuesto, 0), 2) <> ROUND(COALESCE(p_total, 0), 2) THEN
+    RAISE EXCEPTION 'Los totales de la venta no cuadran: subtotal + impuesto debe ser igual al total.';
+  END IF;
+
+  -- Modo de facturación: con CAI activo es fiscal, sin él es interno
+  -- Método de pago: solo en ventas cobradas. Sin método se asume efectivo (lo que el sistema hacía antes).
+  -- Una venta pendiente no lleva método: se registra en cada abono.
+  IF p_estado = 'C' THEN
+    v_metodo := COALESCE(NULLIF(BTRIM(p_metodo_pago), ''), 'efectivo');
+    PERFORM cuenta_metodo_pago(v_metodo);   -- valida que el método exista
+  END IF;
+
+  v_tipo := CASE WHEN EXISTS (SELECT 1 FROM configuracion_fiscal WHERE activo = TRUE)
+                 THEN 'fiscal' ELSE 'interno' END;
+
+  IF p_numero_factura IS NOT NULL THEN
+    v_factura := p_numero_factura;
+  ELSIF v_tipo = 'fiscal' THEN
+    v_factura := obtener_siguiente_numero_fiscal();
+  ELSE
+    v_factura := obtener_siguiente_numero_interno();
+  END IF;
+
+  INSERT INTO ventas (cliente_id, usuario_id, subtotal, impuesto, total, estado, numero_factura, tipo_documento, metodo_pago)
+  VALUES (p_cliente_id, p_usuario_id, p_subtotal, p_impuesto, p_total, p_estado, v_factura, v_tipo, v_metodo)
+  RETURNING id INTO v_venta_id;
+
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
+
+    v_cantidad    := (v_item->>'cantidad')::NUMERIC;
+    v_variante_id := NULLIF(v_item->>'variante_id', '')::BIGINT;
+
+    IF v_cantidad IS NULL OR v_cantidad <= 0 THEN
+      RAISE EXCEPTION 'Cantidad inválida en el producto %.', v_item->>'producto_id';
+    END IF;
+
+    -- FOR UPDATE: si dos ventas piden el mismo producto, la segunda espera
+    SELECT * INTO v_prod
+    FROM productos
+    WHERE id = (v_item->>'producto_id')::BIGINT AND activo = TRUE
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'El producto % no existe o está inactivo.', v_item->>'producto_id';
+    END IF;
+
+    v_precio := COALESCE((v_item->>'precio_unitario')::NUMERIC, v_prod.precio_venta);
+    v_costo_unit := v_prod.precio_compra;
+    v_consumo := NULL;
+
+    IF v_prod.es_compuesto THEN
+      -- Kit: se descuentan los componentes, el kit en sí no tiene stock
+      IF v_variante_id IS NOT NULL THEN
+        RAISE EXCEPTION 'El kit "%" no admite variantes.', v_prod.nombre;
+      END IF;
+
+      IF NOT EXISTS (SELECT 1 FROM componentes_producto WHERE producto_padre_id = v_prod.id) THEN
+        RAISE EXCEPTION 'El kit "%" no tiene componentes definidos.', v_prod.nombre;
+      END IF;
+
+      v_costo_unit := 0;
+      v_consumo := '[]'::JSONB;
+      FOR v_comp IN
+        SELECT p.id, p.nombre, p.stock, p.precio_compra, cp.cantidad AS cant
+        FROM componentes_producto cp
+        JOIN productos p ON p.id = cp.producto_hijo_id
+        WHERE cp.producto_padre_id = v_prod.id
+        FOR UPDATE OF p
+      LOOP
+        IF EXISTS (SELECT 1 FROM variantes_producto WHERE producto_id = v_comp.id AND activo) THEN
+          RAISE EXCEPTION 'El componente "%" del kit "%" tiene variantes; los kits solo admiten componentes sin variantes.',
+            v_comp.nombre, v_prod.nombre;
+        END IF;
+
+        IF v_comp.stock < v_comp.cant * v_cantidad THEN
+          RAISE EXCEPTION 'Stock insuficiente de "%" (componente del kit "%"). Disponible: %.',
+            v_comp.nombre, v_prod.nombre, trim_scale(v_comp.stock);
+        END IF;
+
+        UPDATE productos SET stock = stock - (v_comp.cant * v_cantidad) WHERE id = v_comp.id;
+        v_consumo := v_consumo || jsonb_build_object('producto_id', v_comp.id, 'cantidad', v_comp.cant * v_cantidad);
+        -- el costo de un kit es la suma de lo que cuestan sus componentes
+        v_costo_unit := v_costo_unit + v_comp.cant * v_comp.precio_compra;
+      END LOOP;
+
+    ELSIF EXISTS (SELECT 1 FROM variantes_producto WHERE producto_id = v_prod.id AND activo) THEN
+      -- Producto con variantes: el stock se descuenta de la variante elegida
+      IF v_variante_id IS NULL THEN
+        RAISE EXCEPTION 'El producto "%" requiere elegir una variante.', v_prod.nombre;
+      END IF;
+
+      SELECT * INTO v_var
+      FROM variantes_producto
+      WHERE id = v_variante_id AND producto_id = v_prod.id AND activo = TRUE
+      FOR UPDATE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'La variante % no existe o no pertenece al producto "%".', v_variante_id, v_prod.nombre;
+      END IF;
+
+      IF v_var.stock < v_cantidad THEN
+        RAISE EXCEPTION 'Stock insuficiente de "%" (%). Disponible: %.',
+          v_prod.nombre, v_var.nombre_variante, trim_scale(v_var.stock);
+      END IF;
+
+      UPDATE variantes_producto SET stock = stock - v_cantidad WHERE id = v_var.id;
+
+    ELSE
+      -- Producto simple
+      IF v_variante_id IS NOT NULL THEN
+        RAISE EXCEPTION 'El producto "%" no tiene variantes.', v_prod.nombre;
+      END IF;
+
+      IF v_prod.stock < v_cantidad THEN
+        RAISE EXCEPTION 'Stock insuficiente de "%". Disponible: %.', v_prod.nombre, trim_scale(v_prod.stock);
+      END IF;
+
+      UPDATE productos SET stock = stock - v_cantidad WHERE id = v_prod.id;
+    END IF;
+
+    INSERT INTO detalle_venta (venta_id, producto_id, variante_id, cantidad, precio_unitario, costo_unitario, subtotal, componentes)
+    VALUES (v_venta_id, v_prod.id, v_variante_id, v_cantidad, v_precio, v_costo_unit, ROUND(v_cantidad * v_precio, 2), v_consumo);
+
+  END LOOP;
+
+  -- Partida de la venta (ingreso, impuesto, costo de ventas y caja o cuenta por cobrar)
+  PERFORM contabilizar_venta(v_venta_id);
+
+  INSERT INTO auditoria (usuario_id, accion, entidad, entidad_id, detalles)
+  VALUES (p_usuario_id, 'crear_venta', 'ventas', v_venta_id,
+          jsonb_build_object('numero_factura', v_factura, 'tipo_documento', v_tipo, 'total', p_total, 'metodo_pago', v_metodo));
+
+  RETURN jsonb_build_object('venta_id', v_venta_id, 'numero_factura', v_factura, 'tipo_documento', v_tipo);
+END;
+$$;
+
+
+-- =====================================================================
+-- Anulación de una venta (Semana 6, decisión ADR-003). NUNCA borra: marca la venta como anulada,
+-- devuelve el stock exactamente como salió, revierte su partida con una contrapartida (anular_partida)
+-- y lo deja en la auditoría. El número de factura no se reutiliza.
+-- Si la factura tiene abonos vigentes, primero se anulan esos abonos (cada uno revierte su propio asiento).
+-- =====================================================================
+CREATE OR REPLACE FUNCTION anular_venta(p_venta_id BIGINT, p_usuario_id BIGINT, p_motivo TEXT, p_ip TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v           ventas%ROWTYPE;
+  d           RECORD;
+  c           RECORD;
+  v_motivo    TEXT := NULLIF(BTRIM(p_motivo), '');
+  v_partida   BIGINT;
+  v_reversa   BIGINT;
+  v_devuelto  JSONB := '[]'::JSONB;
+  v_aprox     BOOLEAN := FALSE;
+  v_contab    TEXT;
+BEGIN
+  IF v_motivo IS NULL OR char_length(v_motivo) < 5 THEN
+    RAISE EXCEPTION 'Escribe el motivo de la anulación (al menos 5 caracteres).';
+  END IF;
+
+  SELECT * INTO v FROM ventas WHERE id = p_venta_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'La factura no existe.'; END IF;
+  IF v.anulada THEN RAISE EXCEPTION 'La factura % ya está anulada.', v.numero_factura; END IF;
+  IF EXISTS (SELECT 1 FROM abonos_clientes WHERE venta_id = p_venta_id AND NOT anulado) THEN
+    RAISE EXCEPTION 'La factura % tiene abonos registrados. Anula primero esos abonos en Finanzas → Cuentas por cobrar.', v.numero_factura;
+  END IF;
+
+  -- 1. El stock vuelve exactamente como salió
+  FOR d IN
+    SELECT dv.id, dv.producto_id, dv.variante_id, dv.cantidad, dv.componentes, p.es_compuesto
+      FROM detalle_venta dv JOIN productos p ON p.id = dv.producto_id
+     WHERE dv.venta_id = p_venta_id ORDER BY dv.id
+  LOOP
+    IF d.componentes IS NOT NULL THEN
+      -- kit: se devuelve lo que la venta descontó de cada componente (guardado al vender)
+      FOR c IN SELECT (x->>'producto_id')::BIGINT AS producto_id, (x->>'cantidad')::NUMERIC AS cantidad
+                 FROM jsonb_array_elements(d.componentes) x
+      LOOP
+        UPDATE productos SET stock = stock + c.cantidad WHERE id = c.producto_id;
+        v_devuelto := v_devuelto || jsonb_build_object('producto_id', c.producto_id, 'cantidad', c.cantidad, 'por_kit', d.producto_id);
+      END LOOP;
+    ELSIF d.es_compuesto THEN
+      -- kit vendido antes de la migración 09 (no guardó su consumo): se usa la composición actual
+      v_aprox := TRUE;
+      FOR c IN SELECT cp.producto_hijo_id AS producto_id, cp.cantidad * d.cantidad AS cantidad
+                 FROM componentes_producto cp WHERE cp.producto_padre_id = d.producto_id
+      LOOP
+        UPDATE productos SET stock = stock + c.cantidad WHERE id = c.producto_id;
+        v_devuelto := v_devuelto || jsonb_build_object('producto_id', c.producto_id, 'cantidad', c.cantidad, 'por_kit', d.producto_id);
+      END LOOP;
+    ELSIF d.variante_id IS NOT NULL THEN
+      UPDATE variantes_producto SET stock = stock + d.cantidad WHERE id = d.variante_id;
+      v_devuelto := v_devuelto || jsonb_build_object('producto_id', d.producto_id, 'variante_id', d.variante_id, 'cantidad', d.cantidad);
+    ELSE
+      UPDATE productos SET stock = stock + d.cantidad WHERE id = d.producto_id;
+      v_devuelto := v_devuelto || jsonb_build_object('producto_id', d.producto_id, 'cantidad', d.cantidad);
+    END IF;
+  END LOOP;
+
+  -- 2. La contabilidad: contrapartida exacta de la partida de la venta (si la tiene)
+  SELECT id INTO v_partida FROM partidas
+   WHERE origen_tipo = 'venta' AND origen_id = p_venta_id AND reversa_de IS NULL
+   ORDER BY id LIMIT 1;
+  IF v_partida IS NOT NULL THEN
+    v_reversa := anular_partida(v_partida, p_usuario_id, 'factura ' || v.numero_factura || ' — ' || v_motivo);
+    v_contab := 'revertida';
+  ELSIF (SELECT contabilidad_inicio FROM configuracion_negocio WHERE id = 1) IS NOT NULL THEN
+    v_contab := 'sin_partida';        -- la venta es anterior al inicio de la contabilidad
+  ELSE
+    v_contab := 'sin_contabilidad';
+  END IF;
+
+  -- 3. La venta queda marcada (no se borra nada)
+  UPDATE ventas
+     SET anulada = TRUE, anulada_en = NOW(), anulada_por = p_usuario_id, motivo_anulacion = LEFT(v_motivo, 300)
+   WHERE id = p_venta_id;
+
+  -- 4. Auditoría
+  PERFORM registrar_auditoria(
+    p_usuario_id, 'anular_venta', 'ventas', p_venta_id,
+    'Anuló la factura ' || v.numero_factura || ' por ' || TO_CHAR(v.total, 'FM999999990.00') || ': ' || LEFT(v_motivo, 200),
+    jsonb_build_object('numero_factura', v.numero_factura, 'total', v.total, 'estado', v.estado, 'metodo_pago', v.metodo_pago,
+                       'motivo', v_motivo, 'partida', v_partida, 'partida_anulacion', v_reversa, 'contabilidad', v_contab,
+                       'stock_devuelto', v_devuelto, 'kit_con_composicion_actual', v_aprox),
+    p_ip);
+
+  RETURN jsonb_build_object('venta_id', p_venta_id, 'numero_factura', v.numero_factura, 'partida_anulacion_id', v_reversa,
+                            'contabilidad', v_contab, 'kit_con_composicion_actual', v_aprox);
+END;
+$$;

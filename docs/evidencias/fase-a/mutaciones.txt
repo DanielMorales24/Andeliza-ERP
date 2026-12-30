@@ -1,0 +1,77 @@
+# Mutaciones de la Fase A (29-dic-2026)
+# id | resultado | regla rota | archivo mutado | pruebas | resultado de Jest
+
+M1 | DETECTADA | La herramienta se detiene si una migración aplicada cambió | db/migrar.js | tests/integration/migraciones.test.js | Tests:       1 failed, 15 passed, 16 total
+      × si un archivo ya aplicado cambió, se detiene antes de aplicar nada (59 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 15 passed, 16 total
+M2 | DETECTADA | Candado: dos corridas a la vez sobre la misma base | db/migrar.js | tests/integration/migraciones.test.js | Tests:       1 failed, 15 passed, 16 total
+      × si otra sesión tiene el candado, sale sin tocar nada (153 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 15 passed, 16 total
+M3 | NO DETECTADA | Cada migración nueva corre en su transacción con su registro | db/migrar.js | tests/integration/migraciones.test.js | Tests:       16 passed, 16 total
+M4 | DETECTADA | seguridad.sql se repite cuando algo cambió | db/migrar.js | tests/integration/migraciones.test.js | Tests:       1 failed, 15 passed, 16 total
+      × un repetible se vuelve a aplicar solo cuando cambia, y seguridad.sql se repite cada vez que algo cambió (109 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 15 passed, 16 total
+M5 | DETECTADA | Funciones sin el inicio automático de la contabilidad | db/funciones/30_contabilidad.sql | tests/integration/migraciones.test.js | Tests:       1 failed, 15 passed, 16 total
+      × reaplicar todas las funciones sobre una base con datos no inicia la contabilidad (1899 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 15 passed, 16 total
+M6 | DETECTADA | El CAI vence con la fecha de Honduras (hoy_negocio) | db/funciones/10_facturacion.sql | tests/integration/fiscal.test.js | Tests:       1 failed, 2 passed, 3 total
+      × un CAI vence según la fecha de Honduras, no la de la sesión (17 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 2 passed, 3 total
+M7 | DETECTADA | Los días que le quedan al CAI, con la fecha de Honduras | models/negocio.js | tests/integration/fiscal.test.js | Tests:       1 failed, 2 passed, 3 total
+      × los días que le quedan al CAI se cuentan con la fecha de Honduras (135 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 2 passed, 3 total
+M8 | DETECTADA | seguridad.sql no bloquea vistas que ya tienen security_invoker | db/seguridad.sql | tests/integration/api-supabase.test.js | Tests:       1 failed, 6 passed, 7 total
+      × repetir seguridad.sql no espera a una consulta en curso sobre las tablas y las vistas (1198 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 6 passed, 7 total
+M9 | DETECTADA | Un valor nuevo cierra el anterior el día antes | db/funciones/05_parametros.sql | tests/integration/parametros.test.js | Tests:       3 failed, 15 passed, 18 total
+      × un valor nuevo cierra el anterior el día antes, y cada fecha devuelve el valor que regía (25 ms)
+      × un valor en medio de un período cerrado dura hasta el siguiente cambio (8 ms)
+      × anular un valor registrado por error devuelve la vigencia al anterior, y queda en la auditoría (8 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       3 failed, 15 passed, 18 total
+M10 | DETECTADA | Un parámetro legal exige su fuente | db/funciones/05_parametros.sql | tests/integration/parametros.test.js | Tests:       2 failed, 16 passed, 18 total
+      × un parámetro legal exige su fuente (15 ms)
+      × los errores de la base llegan como mensaje claro (29 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       2 failed, 16 passed, 18 total
+M11 | DETECTADA | Un valor registrado no se edita (trigger) | db/migrations/12_fase_a_parametros.sql | tests/integration/parametros.test.js | Tests:       1 failed, 17 passed, 18 total
+      × un valor registrado no se edita ni se borra (21 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 17 passed, 18 total
+M12 | DETECTADA | Anular un valor devuelve la vigencia al anterior | db/funciones/05_parametros.sql | tests/integration/parametros.test.js | Tests:       1 failed, 17 passed, 18 total
+      × anular un valor registrado por error devuelve la vigencia al anterior, y queda en la auditoría (12 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 17 passed, 18 total
+M13 | DETECTADA | La tasa de Configuración solo acepta tasas vigentes | utils/catalogo.js | tests/integration/parametros.test.js | Tests:       1 failed, 17 passed, 18 total
+      × el formato regional solo acepta las tasas vigentes (47 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 17 passed, 18 total
+M14 | DETECTADA | /salud detecta un repetible que nunca se aplicó | db/migrar.js | tests/integration/salud-esquema.test.js | Tests:       1 failed, 4 passed, 5 total
+      × si un repetible nunca se aplicó en esta versión, también es desfase (29 ms)
+      Test Suites: 1 failed, 1 total
+      Tests:       1 failed, 4 passed, 5 total
+M15 | DETECTADA | El código publicado sigue funcionando contra la base migrada (una migración que rompe compatibilidad) | db/migrations/13_mutacion_incompatible.sql | npm run test:compat | Tests:       233 failed, 243 passed, 476 total
+      ● Test suite failed to run
+      ● Test suite failed to run
+      Test Suites: 14 failed, 11 passed, 25 total
+      Tests:       233 failed, 243 passed, 476 total
+      El código publicado (semana-10) NO pasa sus pruebas contra la base nueva: no publiques la migración antes que el código sin revisar esto.
+
+14 de 15 mutaciones detectadas.
+
+# Segunda ronda (después de reforzar la prueba de M3 y de los dos fixes del ensayo de la fase 2)
+M3 | DETECTADA | Cada migración nueva corre en su transacción con su registro (prueba reforzada en 03c3474) | db/migrar.js | tests/integration/migraciones.test.js | Tests:       1 failed, 17 passed, 18 total
+          × el archivo y su registro van juntos: si el registro falla, el archivo tampoco queda (48 ms)
+M16 | DETECTADA | Una base con tablas y sin registro exige la línea base (fix cabe4bb) | db/migrar.js | tests/integration/migraciones.test.js | Tests:       1 failed, 17 passed, 18 total
+          × una base con tablas y sin registro exige la línea base antes de aplicar (114 ms)
+M17 | DETECTADA | Un valor que todavía no rige se muestra como programado (fix bbeeaef) | models/parametros.js | tests/integration/parametros.test.js | Tests:       1 failed, 18 passed, 19 total
+          × un valor que todavía no rige se muestra como programado (70 ms)
+M15 (primera ronda): Jest del código publicado no terminaba al fallar la preparación de su base (conexiones abiertas);
+      se detuvo a mano a los 9 min con 233 fallidas de 476 ya contadas. Desde 0c2f114 corre con --forceExit.

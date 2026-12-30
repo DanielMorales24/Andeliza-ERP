@@ -202,7 +202,7 @@ andeliza-erp/
 ├── views/                EJS: layouts, partials, una carpeta por módulo y la pantalla sin conexión
 ├── public/               css/app.css, js/ (un componente de Alpine por pantalla), img/, icons/, y en la raíz
 │                         sw.js, manifest.json (base del manifiesto dinámico), robots.txt y favicon.ico
-├── db/                   migrations/ 01 a 10, functions.sql, seguridad.sql, exportar-esquema.js, seeds y su README
+├── db/                   migrar.js (herramienta), migrations/ 01 a 12, funciones/ por módulo, seguridad.sql, exportar-esquema.js, seeds y su README
 ├── docs/                 Visión, plan, arquitectura, ADR, modelo de datos, pruebas, bitácoras
 ├── tests/                unit/, integration/, e2e/, fixtures/ (datos inventados) y soporte/ (guardas y base)
 ├── .github/workflows/    ci.yml: las pruebas en cada push y Pull Request; cron-salud.yml: la salud de producción cada 5 min
@@ -217,7 +217,7 @@ andeliza-erp/
 | `utils/` | Funciones puras y sin estado, fáciles de probar sin servidor ni base: validación, formato de dinero y fechas, cálculo de totales en centavos, contraste de colores. |
 | `views/` y `public/js/` | Una carpeta de vistas y un archivo de Alpine por pantalla. Sin compilación: lo que está en el repositorio es lo que llega al navegador. |
 | `client.config.js` | El **catálogo maestro** compartido por todas las instancias: dice qué opciones existen. Lo que cada negocio eligió vive en su base ([decisión D-08](plan.md)). Por eso el archivo no contiene ningún dato de un cliente. |
-| `db/` | El esquema versionado: migraciones numeradas que solo se agregan, nunca se editan, y `functions.sql` con todas las funciones (`CREATE OR REPLACE`). Una base nueva se instala con la cadena completa; una en uso recibe solo las migraciones que le faltan. |
+| `db/` | El esquema versionado: migraciones numeradas que solo se agregan, nunca se editan, y las funciones por módulo en `funciones/` (`CREATE OR REPLACE`). Desde la Fase A, `migrar.js` instala una base nueva con la cadena completa y a una en uso le aplica solo lo que le falta, con registro en `migraciones_aplicadas` ([ADR 006](decisiones/006-herramienta-de-migraciones.md)). |
 | `api/` y `vercel.json` | Lo único propio de Vercel. Si el despliegue cambiara de plataforma, `app.js` sigue igual. |
 | `docs/` | Lo que un evaluador o un desarrollador nuevo necesita para entender el sistema sin leer el código. |
 | `tests/` | Una carpeta por nivel de prueba. Las de integración llaman a la app con Supertest (por eso `app.js` solo abre el puerto cuando se ejecuta directamente) y usan una base local que se arma desde `db/` igual que una instancia nueva. `soporte/guardas.js` impide que corran contra una base que no sea local y `_test` ([estrategia](pruebas.md)). |

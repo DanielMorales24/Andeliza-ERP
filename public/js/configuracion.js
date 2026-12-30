@@ -7,7 +7,7 @@ document.addEventListener('alpine:init', function () {
   // =============== NEGOCIO ===============
   Alpine.data('configNegocio', function () {
     return {
-      d: { negocio: {}, fiscal: null, modo: null, tasaPorDefecto: 15, hoy: '' },
+      d: { negocio: {}, fiscal: null, modo: null, tasaPorDefecto: null, tasasImpuesto: [], hoy: '' },
       n: { nombre: '', rtn: '', direccion: '', telefono: '', correo: '', logoPropio: false },
       logoVista: '',
       logoArchivo: null,
@@ -15,7 +15,7 @@ document.addEventListener('alpine:init', function () {
       guardandoN: false,
       errN: '',
       sar: false,
-      f: { cai: '', rango_inicio: '', rango_fin: '', fecha_limite: '', tasa: '15', pie_legal: '' },
+      f: { cai: '', rango_inicio: '', rango_fin: '', fecha_limite: '', tasa: '', pie_legal: '' },
       guardandoF: false,
       errF: '',
 

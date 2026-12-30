@@ -19,7 +19,9 @@ const modulos = [
   { clave: 'facturas',      ruta: '/facturas',      nombre: 'Facturas',       permisos: [['facturas', 'ver'], ['facturas', 'ver_propias']], funcionalidad: 'facturas', fase: 3 },
   { clave: 'finanzas',      ruta: '/finanzas',      nombre: 'Finanzas',       permisos: [['finanzas', 'ver']], funcionalidad: 'finanzas', fase: 4 },
   { clave: 'estadisticas',  ruta: '/estadisticas',  nombre: 'Estadísticas',   permisos: [['estadisticas', 'ver']], funcionalidad: 'estadisticas', fase: 6 },
-  { clave: 'configuracion', ruta: '/configuracion', nombre: 'Configuración',  permisos: [['configuracion', 'ver']], fase: 7 },
+  // Quien solo tiene los parámetros (el contador) entra directo a esa pestaña (Fase A)
+  { clave: 'configuracion', ruta: '/configuracion', nombre: 'Configuración',  permisos: [['configuracion', 'ver'], ['parametros', 'ver']], fase: 7,
+    rutaSegun: [[['configuracion', 'ver'], '/configuracion'], [['parametros', 'ver'], '/configuracion/parametros']] },
 ];
 
 function habilitado(modulo) {
@@ -28,7 +30,11 @@ function habilitado(modulo) {
 
 // Los módulos que esta persona puede ver en el menú
 function modulosVisibles(usuario) {
-  return modulos.filter((m) => habilitado(m) && usuario.tieneAlguno(m.permisos));
+  return modulos.filter((m) => habilitado(m) && usuario.tieneAlguno(m.permisos)).map((m) => {
+    if (!m.rutaSegun) return m;
+    const primera = m.rutaSegun.find(([permiso]) => usuario.tieneAlguno([permiso]));
+    return primera ? { ...m, ruta: primera[1] } : m;
+  });
 }
 
 // A dónde llega al iniciar sesión: el primero de esta lista al que tenga acceso

@@ -9,7 +9,10 @@
           "views/**",
           "public/**",
           "client.config.js",
-          "node_modules/pdfkit/**"
+          "node_modules/pdfkit/**",
+          "db/migrations/**",
+          "db/funciones/**",
+          "db/seguridad.sql"
         ]
       }
     }

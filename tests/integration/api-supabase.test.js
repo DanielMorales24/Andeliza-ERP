@@ -81,3 +81,42 @@ test('seguridad.sql se puede repetir sin errores', async () => {
   await B.consulta(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'seguridad.sql'), 'utf8'));
   expect(await B.consulta("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity")).toEqual([]);
 });
+
+// Fase A: la herramienta de migraciones repite seguridad.sql en cada despliegue, con la aplicación atendiendo.
+// Si falla: repetirlo toma un bloqueo exclusivo (antes, ALTER VIEW en cada vista) y deja en cola las consultas
+// de la aplicación detrás de cualquier consulta larga; con el lock_timeout de la herramienta, el despliegue fallaría.
+test('repetir seguridad.sql no espera a una consulta en curso sobre las tablas y las vistas', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { Client } = require('pg');
+  // Con los roles de la Data API presentes, para que también corran sus REVOKE (si ya existían, no se tocan)
+  const creados = [];
+  for (const r of ['anon', 'authenticated']) {
+    if (!(await B.valor('SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)', [r]))) {
+      await B.consulta(`CREATE ROLE ${r} NOLOGIN`);
+      creados.push(r);
+    }
+  }
+  const otra = new Client({ connectionString: process.env.DATABASE_URL });
+  await otra.connect();
+  try {
+    await otra.query('BEGIN');
+    await otra.query('SELECT * FROM v_cxc LIMIT 1');           // bloqueo de lectura sobre la vista y sus tablas
+    await otra.query('SELECT * FROM v_cxp LIMIT 1');
+    await otra.query('SELECT 1 FROM productos LIMIT 1');
+    await B.consulta("BEGIN; SET LOCAL lock_timeout = '1s'");
+    await B.consulta(fs.readFileSync(path.join(__dirname, '..', '..', 'db', 'seguridad.sql'), 'utf8'));
+    await B.consulta('COMMIT');
+  } catch (err) {
+    await B.consulta('ROLLBACK');
+    throw err;
+  } finally {
+    await otra.query('ROLLBACK');
+    await otra.end();
+    for (const r of creados) await B.consulta(`DROP OWNED BY ${r}; DROP ROLE ${r}`);
+  }
+  // Y las vistas siguen con security_invoker
+  expect(await B.consulta(
+    "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'v' AND NOT ('security_invoker=true' = ANY(COALESCE(c.reloptions, '{}')))"
+  )).toEqual([]);
+});
