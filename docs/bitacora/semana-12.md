@@ -1,6 +1,6 @@
 # Bitácora de la semana 12: facturación conforme al SAR
 
-**Periodo:** 30 de diciembre de 2026  ·  **Rama:** `feature/erp-fase-b1-factura-sar`
+**Periodo:** 30 y 31 de diciembre de 2026  ·  **Rama:** `feature/erp-fase-b1-factura-sar`
 
 **Meta.** Que una factura con CAI lleve lo que piden los artículos 10 y 11 del Acuerdo 481-2017, y que el ISV se calcule, se contabilice y se reporte por tasa. Sin cambiarle un centavo a lo que JCL Sport y Las Flores ya vendieron.
 
@@ -14,6 +14,7 @@
 - **Factura en PDF** con el desglose por tasa, los datos del emisor y los del cliente exonerado.
 - **Compras con factura del proveedor.** Si trae CAI, el ISV va a crédito fiscal y no al costo. Una compra mal registrada ya se puede anular.
 - **Reporte de ISV del mes,** en PDF y en CSV, comparado con el libro diario.
+- **Migración de las tres bases.** Las migraciones 13 a 16 ya están en desarrollo, en JCL Sport y en Las Flores. Las ventas, los clientes y las partidas quedaron idénticos, y las balanzas no se movieron. JCL Sport quedó como no registrado en el SAR y Las Flores como registrado, según lo que cada uno ya cobraba.
 
 En el camino corregí un error que ya existía: en *Movimientos*, el total de la lista sumaba también lo anulado. Ninguna otra pantalla ni reporte usaba ese número.
 
@@ -52,7 +53,6 @@ Usé Claude (Anthropic) como asistente de programación, sobre una copia local d
 
 ## Lo que falta y deuda declarada
 
-- **Las migraciones 13 a 16 ya están en la base de desarrollo.** Faltan las bases de los dos clientes.
 - **El contador tiene que validar** el formato de la factura, el redondeo del ISV y en qué casos usar la interna cuando hay CAI. El total en letras está hecho y apagado hasta entonces.
 - **El ISV de los gastos** no se separa, y el crédito fiscal no se prorratea cuando hay ventas exentas. El reporte lo advierte.
 - **No hay cierre de períodos:** una compra con fecha anterior cambia el reporte de ese mes.
