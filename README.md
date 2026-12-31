@@ -193,7 +193,7 @@ andeliza-erp/
 │   ├── seguridad.md           Revisión OWASP, 5 flujos completos y auditoría
 │   ├── operacion.md           Publicar, verificar, vigilar y resolver incidentes en producción
 │   ├── resumen.md             El proyecto en una página
-│   ├── db-export.json         Esquema de la base en JSON: 27 tablas de la versión 1.0, sin datos (db/exportar-esquema-universidad.sql)
+│   ├── db-export.json         Esquema de la base en JSON: 36 tablas, sin datos (db/exportar-esquema-universidad.sql)
 │   ├── evidencias/            Capturas y documentos de respaldo
 │   └── bitacora/              Una bitácora por semana
 ├── db/

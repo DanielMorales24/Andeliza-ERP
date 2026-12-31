@@ -76,7 +76,7 @@ flowchart TB
     end
 
     subgraph supabase["Supabase (un proyecto por cliente)"]
-        pg[("<b>PostgreSQL</b><br/>27 tablas, 2 vistas<br/>funciones y triggers: venta, stock,<br/>numeración fiscal, partida doble,<br/>anulación, auditoría")]
+        pg[("<b>PostgreSQL</b><br/>36 tablas, 2 vistas<br/>funciones y triggers: venta, stock,<br/>numeración fiscal, partida doble,<br/>anulación, auditoría")]
         storage[("<b>Storage</b><br/>imágenes de productos<br/>y logo del negocio")]
     end
 

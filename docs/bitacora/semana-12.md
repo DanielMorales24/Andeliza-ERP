@@ -52,7 +52,7 @@ Usé Claude (Anthropic) como asistente de programación, sobre una copia local d
 
 ## Lo que falta y deuda declarada
 
-- **Las migraciones 13 a 16 no se han aplicado en ninguna base real.**
+- **Las migraciones 13 a 16 ya están en la base de desarrollo.** Faltan las bases de los dos clientes.
 - **El contador tiene que validar** el formato de la factura, el redondeo del ISV y en qué casos usar la interna cuando hay CAI. El total en letras está hecho y apagado hasta entonces.
 - **El ISV de los gastos** no se separa, y el crédito fiscal no se prorratea cuando hay ventas exentas. El reporte lo advierte.
 - **No hay cierre de períodos:** una compra con fecha anterior cambia el reporte de ese mes.
